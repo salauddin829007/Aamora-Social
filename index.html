@@ -135,13 +135,18 @@ ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b>
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
 if(!su){$("#findaccount").onclick=async()=>{const identifier=$("#em").value.trim();if(!identifier)return toast("Enter your username, email or phone first");const {error}=await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo:location.origin+location.pathname}});if(error)return toast("Recovery service is not deployed yet. Please contact support.");toast("If the account exists and has a registered email, a password reset link has been sent.")}}
-$("#ok").onclick=async()=>{const identity=$("#em").value.trim(),password=$("#pw").value;
-if(!identity||password.length<6)return toast("Enter email or phone and a password of 6+ characters");
+$("#ok").onclick=async()=>{const btn=$("#ok"),identity=$("#em").value.trim(),password=$("#pw").value;
+if(!identity||password.length<6)return toast("Enter your email/phone and password (at least 6 characters).");
 const isPhone=/^\+?[0-9][0-9\s()-]{6,20}$/.test(identity),phone=identity.replace(/[\s()-]/g,"");
-if(su){const username=$("#un").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g,"");if(username.length<3)return toast("Username needs 3+ letters or numbers");
+btn.disabled=true;btn.textContent=su?"Creating account…":"Logging in…";
+try{
+if(su){const username=$("#un").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g,"");if(username.length<3)throw new Error("Username needs 3+ letters or numbers.");
 const payload={password,options:{data:{username,full_name:$("#fn").value.trim()}}};if(isPhone)payload.phone=phone;else payload.email=identity;
-const {data,error}=await sb.auth.signUp(payload);if(error)return toast(error.message);if(!data.session){const token=prompt(isPhone?"SMS verification code লিখুন:":"Email verification code লিখুন:");if(token){const verify=isPhone?await sb.auth.verifyOtp({phone,token:token.trim(),type:"sms"}):await sb.auth.verifyOtp({email:identity,token:token.trim(),type:"email"});if(verify.error)return toast(verify.error.message);toast("Account verified")}else toast("Verification code দিয়ে account verify করুন") }}
-else{if(!isPhone&&!identity.includes("@")){const {data,error}=await sb.functions.invoke("account-access",{body:{action:"login",identifier,password}});if(error||!data?.session)return toast("Username/password did not match, or username login service is not deployed.");const {error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError)return toast(sessionError.message)}else{const credentials=isPhone?{phone,password}:{email:identity,password};const {error}=await sb.auth.signInWithPassword(credentials);if(error)return toast(error.message)}}}}
+const {data,error}=await sb.auth.signUp(payload);if(error)throw error;if(!data.session){const token=prompt(isPhone?"SMS verification code লিখুন:":"Email verification code লিখুন:");if(token){const verify=isPhone?await sb.auth.verifyOtp({phone,token:token.trim(),type:"sms"}):await sb.auth.verifyOtp({email:identity,token:token.trim(),type:"email"});if(verify.error)throw verify.error;toast("Account verified")}else toast("Verification code দিয়ে account verify করুন")}}
+else{if(!isPhone&&!identity.includes("@")){const {data,error}=await sb.functions.invoke("account-access",{body:{action:"login",identifier,password}});if(error)throw error;if(!data?.session)throw new Error("Username/password did not match, or username login service is not deployed.");const {error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError)throw sessionError}else{const credentials=isPhone?{phone,password}:{email:identity,password};const {error}=await sb.auth.signInWithPassword(credentials);if(error)throw error}}
+}catch(e){console.error("AAMORA authentication error:",e);toast(e?.message||"Login failed. Check your internet connection and try again.");}
+finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
+}}
 
 /* ---------- shell ---------- */
 const NAV=[["home","Home","home"],["reels","Reels","reels"],["create","","plus"],["chat","Inbox","inbox"],["me","Profile","user"]];

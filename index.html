@@ -123,7 +123,7 @@ function openAamoraAIChat(){
   const add=(who,msg)=>{const row=document.createElement("div");row.style.cssText="margin:8px 0;padding:9px 11px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;"+(who==="You"?"background:var(--accent);color:white;margin-left:24px":"background:var(--bg);margin-right:24px");const b=document.createElement("b");b.textContent=who+" ";const span=document.createElement("span");span.textContent=msg;row.append(b,span);log.append(row);log.scrollTop=log.scrollHeight;return row};
   form.onsubmit=async e=>{e.preventDefault();const question=input.value.trim();if(!question||send.disabled)return;if(question.length>1200)return toast("Please keep your question under 1200 characters");add("You",question);history.push({role:"user",text:question});input.value="";send.disabled=true;send.textContent="…";const wait=add("AAMORA AI","Thinking…");
     try{const {data,error}=await sb.functions.invoke("aamora-ai-support",{body:{messages:history.slice(-10)}});if(error)throw error;const answer=String(data?.answer||"I couldn't prepare an answer. Please try again.");wait.querySelector("span").textContent=answer;history.push({role:"model",text:answer});if(history.length>10)history.splice(0,history.length-10)}
-    catch(err){wait.querySelector("span").textContent="AI support is temporarily unavailable. "+(err?.message||"Please try again later.");}
+    catch(err){let detail=err?.message||"Please try again later.";try{if(err?.context){const payload=await err.context.clone().json();if(payload?.error)detail=payload.error;}}catch(_e){}wait.querySelector("span").textContent="AI support error: "+detail;}
     finally{send.disabled=false;send.textContent="Send";input.focus();log.scrollTop=log.scrollHeight}
   };
 }

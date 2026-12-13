@@ -97,6 +97,33 @@ const SUPABASE_URL="https://hkjclwfvxvkelwgswxgt.supabase.co", SUPABASE_ANON_KEY
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+
+/* ---------- privacy-safe AI diagnostics ---------- */
+const aamoraDiag=[];
+function diagRecord(kind,message,stack){
+  try{
+    const clean=v=>String(v||"").replace(/https?:\\/\\/[^\\s)]+/g,"[URL]").replace(/(token|password|authorization|apikey|api_key)\\s*[:=]\\s*[^\\s,;]+/ig,"$1=[REDACTED]").slice(0,900);
+    aamoraDiag.push({kind,message:clean(message),stack:clean(stack)});
+    if(aamoraDiag.length>8)aamoraDiag.shift();
+  }catch(_){}
+}
+window.addEventListener("error",e=>diagRecord("javascript",e.message||"Script error",e.error&&e.error.stack));
+window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e.reason.message||e.reason||"Unhandled promise rejection",e.reason&&e.reason.stack));
+async function runAamoraAI(){
+  if(!me)return toast("Please log in first");
+  const b=$("#aamora-ai-check");if(b){b.disabled=true;b.textContent="AI is analysing…"}
+  try{
+    const report=aamoraDiag.slice(-8);
+    if(!report.length)report.push({kind:"manual-check",message:"User requested a basic application health review. No browser errors have been captured in this session.",stack:""});
+    const {data,error}=await sb.functions.invoke("aamora-ai-diagnostics",{body:{errors:report,app:"AAMORA Social",platform:/Android|iPhone|iPad/i.test(navigator.userAgent)?"mobile":"web"}});
+    if(error)throw error;
+    const result=data&&data.analysis?data.analysis:"AI returned no analysis.";
+    const a=sheet(`<h3 style="margin-bottom:10px">AAMORA AI diagnosis</h3><p class="setting-note">This is an AI suggestion, not an automatic code or account repair.</p><div style="white-space:pre-wrap;line-height:1.6;font-size:14px;padding:10px 2px">${esc(result)}</div><button class="go alt" id="aamora-ai-close">Close</button>`);
+    a.querySelector("#aamora-ai-close").onclick=()=>a.remove();
+  }catch(e){toast("AI analysis failed: "+(e&&e.message||"Check Edge Function deployment and Gemini quota"))}
+  finally{if(b){b.disabled=false;b.textContent="Run AI system check"}}
+}
+
 let me=null,prof=null,chatWith=null,reelTab="foryou",unread=0,pPosts=[];
 const P={home:'<path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',reels:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18M9 3l3 6M15 3l3 6M10 13l5 3-5 3z"/>',inbox:'<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',bell:'<path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 0 0 4 0"/>',heart:'<path d="M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z"/>',like:'<path d="M7 11v9H3v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>',share:'<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',play:'<path d="M8 5v14l11-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -269,6 +296,7 @@ const s=sheet(`<div class="settings-head"><h2>Settings & privacy</h2><button cla
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Data saver</b><small>Reduce automatic video playback</small></span><input id="dataSaver" type="checkbox" style="width:20px;height:20px"></div>
 </div>
 <div class="setting-group"><h4>Support</h4>
+<button class="setting-row" id="aamora-ai-check"><span class="si">✦</span><span class="st"><b>AI system check</b><small>Analyse recent app and website errors</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="help"><span class="si">?</span><span class="st"><b>Help & support</b><small>Get help using AAMORA Social</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="about"><span class="si">ⓘ</span><span class="st"><b>About AAMORA Social</b><small>App information</small></span><span class="arr">›</span></button>
 </div>
@@ -291,6 +319,7 @@ $s("#pages").onclick=()=>{s.remove();pagesPage()};
 $s("#live").onclick=()=>{s.remove();livePage()};
 $s("#deactivate").onclick=async()=>{if(!confirm("Deactivate your account temporarily? You will be signed out."))return;const {error}=await sb.from("profiles").update({is_active:false}).eq("id",me.id);if(error)return toast(error.message);await sb.auth.signOut();toast("Account deactivated. Contact support to reactivate.")};
 $s("#deleteaccount").onclick=async()=>{if(!confirm("Permanently delete your account? This cannot be undone."))return;const {data,error}=await sb.functions.invoke("delete-account");if(error)return toast("Delete account needs the secure delete-account function deployed in Supabase.");await sb.auth.signOut();toast("Account deletion requested")};
+$s("#aamora-ai-check").onclick=runAamoraAI;
 $s("#help").onclick=()=>{const h=sheet(`<h3 style="margin-bottom:12px">Help & support</h3><div class="setting-group"><b>How do I use AAMORA?</b><p class="setting-note">Use the bottom navigation to open Home, Reels, Inbox and Profile. Use the + button to create a post.</p></div><div class="setting-group"><b>Login problem?</b><p class="setting-note">Sign in with your username, email or phone number and your password. If you cannot sign in, use the Forgot password option on the login screen.</p></div><div class="setting-group"><b>Privacy and account help</b><p class="setting-note">Open Settings & privacy to manage your profile, notifications and account information.</p></div><p class="setting-note">In-app support contact is not configured yet. Please contact the app administrator.</p><button class="go alt" id="helpclose">Close</button>`);h.querySelector("#helpclose").onclick=()=>h.remove()};
 $s("#about").onclick=()=>{const a=sheet(`<h3 style="margin-bottom:12px">About AAMORA Social</h3><div style="text-align:center;padding:14px"><img src="icon-192.png" alt="AAMORA" style="width:76px;height:76px;border-radius:20px"><h2 style="margin:10px 0 4px">AAMORA Social</h2><p class="setting-note">Connect. Share. Discover.</p><p class="setting-note">Version 1.0 · Web app</p></div><button class="go alt" id="aclose">Close</button>`);a.querySelector("#aclose").onclick=()=>a.remove()};
 $s("#logout").onclick=async()=>{if(!confirm("Log out of AAMORA Social?"))return;const b=$s("#logout");b.disabled=true;b.querySelector(".st small").textContent="Signing out…";try{const {error}=await sb.auth.signOut({scope:"local"});if(error)throw error;me=null;prof=null;root.innerHTML="";authView()}catch(e){b.disabled=false;b.querySelector(".st small").textContent="Sign out of this account";toast("Could not log out: "+(e?.message||"Please try again"))}};

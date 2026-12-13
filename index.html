@@ -84,6 +84,11 @@ body{display:block;background:var(--bg)}
 .reels{border-radius:18px;height:calc(100% - 12px)}
 .sheet{align-items:center;justify-content:center}.sheet>div{width:min(560px,92%);border-radius:22px}
 .auth{max-width:420px}
+
+/* Center the complete login/signup screen on the full display */
+body:has(#app .auth){display:flex;justify-content:center;align-items:center;background:radial-gradient(1000px 600px at 20% 0,#6a2bd9,#2a0f7a 45%,#0d0a3a)}
+#app:has(.auth){display:flex;justify-content:center;align-items:center;width:100%;max-width:none;height:100%;border-radius:0}
+#app:has(.auth) .auth{width:100%;max-width:420px;margin:auto}
 }
 </style>
 </head>

@@ -1,12 +1,13 @@
 // AAMORA Social service worker: opens instantly and keeps working on a weak connection.
 // Change VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION="v8";
+const VERSION="v9";
 const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media-"+VERSION;
 const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png"];
 
 self.addEventListener("install",e=>{
-  e.waitUntil(caches.open(SHELL).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))));
 });
+self.addEventListener("message",e=>{if(e.data==="AAMORA_SKIP_WAITING")self.skipWaiting()});
 self.addEventListener("activate",e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==SHELL&&k!==MEDIA).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });

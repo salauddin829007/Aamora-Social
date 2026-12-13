@@ -177,12 +177,28 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 
 /* ---------- shell ---------- */
 const NAV=[["home","Home","home"],["reels","Reels","reels"],["create","","plus"],["chat","Inbox","inbox"],["me","Profile","user"]];
-async async function start(){applyTheme(localStorage.getItem("aamora-theme")||"system");if(!me)return authView();
-const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data;if(prof&&prof.is_active===false){if(!confirm("This account is deactivated. Reactivate it now?")){await sb.auth.signOut();return authView()}const {error}=await sb.from("profiles").update({is_active:true}).eq("id",me.id);if(error){toast(error.message);await sb.auth.signOut();return authView()}prof.is_active=true;toast("Account reactivated successfully")}if(prof)sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id);
-root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
-$("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t)};
-$("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>go("chat"),gear:settings})[b.dataset.a]()};
-$("#view").onclick=viewClick;go("home");listen();countUnread()}
+async async function start(){
+applyTheme(localStorage.getItem("aamora-theme")||"system");
+if(!me)return authView();
+root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Loading your account…</p></div>';
+try{
+ const result=await Promise.race([sb.from("profiles").select("*").eq("id",me.id).single(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Account loading timed out. Check your internet and try again.")),15000))]);
+ if(result.error)throw result.error;
+ if(!result.data)throw new Error("Your profile could not be found. Please contact support.");
+ prof=result.data;
+ if(prof.is_active===false){if(!confirm("This account is deactivated. Reactivate it now?")){await sb.auth.signOut();return authView()}const {error}=await sb.from("profiles").update({is_active:true}).eq("id",me.id);if(error)throw error;prof.is_active=true;toast("Account reactivated successfully")}
+ sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id).then(()=>{}).catch(e=>console.warn("Last active update failed",e));
+ root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
+ $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t)};
+ $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>go("chat"),gear:settings})[b.dataset.a]()};
+ $("#view").onclick=viewClick;go("home");listen();countUnread();
+}catch(e){
+ console.error("AAMORA account startup failed",e);
+ root.innerHTML=`<div class="auth"><h1 class="logo">AAMORA Social</h1><h3>Could not load your account</h3><p style="margin:12px 0;color:var(--mute);text-align:center">${esc(e&&e.message||"Please check your internet connection.")}</p><button class="go" id="retry-start">Try again</button><button class="go alt" id="logout-start" style="margin-top:8px">Log out</button></div>`;
+ $("#retry-start").onclick=()=>start();
+ $("#logout-start").onclick=async()=>{await sb.auth.signOut({scope:"local"});me=null;prof=null;authView()};
+}
+}
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
 $("#top").innerHTML=L+(t==="me"?`<div class="tools"><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`:`<div class="tools"><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button></div>`);paintUnread()}
@@ -204,7 +220,10 @@ async function home(){
  feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_PAGE-1);
  const sharedPost=new URLSearchParams(location.search).get("post");
  if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
- const {data,error}=await feedQ;
+ let feedResult;
+ try{feedResult=await Promise.race([feedQ,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Feed loading timed out. Check your internet and tap Home again.")),15000))])}
+ catch(e){v.innerHTML=`<p class="mut">${esc(e&&e.message||"Could not load feed.")}<br><button class="go alt" style="margin:14px auto;max-width:180px" onclick="location.reload()">Retry</button></p>`;return}
+ const {data,error}=feedResult;
  if(error)return v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button></div>`;
  v.innerHTML=stories+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!sharedPost?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
@@ -460,9 +479,10 @@ if("serviceWorker" in navigator)addEventListener("load",async()=>{
   }catch(e){console.warn("AAMORA update check failed",e)}
 });
 (async()=>{if(SUPABASE_URL.startsWith("PASTE")){root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Open index.html in a text editor and paste your Supabase URL and key at the top of the script.</p></div>';return}
-const {data}=await sb.auth.getSession();me=data.session?data.session.user:null;
-sb.auth.onAuthStateChange((_e,s)=>{const u=s?s.user:null;if((u&&u.id)!==(me&&me.id)){me=u;start()}});
-if(data.session&&location.hash.includes("type=recovery")){root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><h3>Set a new password</h3><input id="rp1" type="password" placeholder="New password (6+ characters)"><input id="rp2" type="password" placeholder="Confirm new password"><button class="go" id="rpsave">Update password</button></div>';$("#rpsave").onclick=async()=>{const p=$("#rp1").value;if(p.length<6)return toast("Password must be at least 6 characters");if(p!==$("#rp2").value)return toast("Passwords do not match");const {error}=await sb.auth.updateUser({password:p});if(error)return toast(error.message);history.replaceState(null,"",location.pathname);toast("Password updated");start()};return}start()})();
+const sessionResult=await Promise.race([sb.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Connection timed out. Please refresh the page.")),15000))]);
+const {data}=sessionResult;me=data.session?data.session.user:null;
+sb.auth.onAuthStateChange((_e,s)=>{const u=s?s.user:null;if((u&&u.id)!==(me&&me.id)){me=u;start().catch(e=>{console.error("AAMORA auth refresh failed",e);authView()})}});
+if(data.session&&location.hash.includes("type=recovery")){root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><h3>Set a new password</h3><input id="rp1" type="password" placeholder="New password (6+ characters)"><input id="rp2" type="password" placeholder="Confirm new password"><button class="go" id="rpsave">Update password</button></div>';$("#rpsave").onclick=async()=>{const p=$("#rp1").value;if(p.length<6)return toast("Password must be at least 6 characters");if(p!==$("#rp2").value)return toast("Passwords do not match");const {error}=await sb.auth.updateUser({password:p});if(error)return toast(error.message);history.replaceState(null,"",location.pathname);toast("Password updated");start()};return}start().catch(e=>{console.error("AAMORA startup failed",e);root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>App connection failed. Please refresh and try again.</p></div>'})})();
 </script>
 </body>
 </html>

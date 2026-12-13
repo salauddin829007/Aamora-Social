@@ -113,6 +113,11 @@ html.nav-right .nav .dot,html.nav-left .nav .dot{top:-2px;right:10px}
 #creator-splash .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #creator-splash .nm{font-size:20px;font-weight:700}
 @keyframes cfade{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#creator-splash{animation-duration:.01s}}
+.moods{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;scrollbar-width:none}.moods button{flex:none;padding:7px 13px;border-radius:16px;background:var(--chip);font-size:17px}.moods button.on{background:var(--brand);color:#fff}
+.fest{margin:8px 16px;padding:12px 14px;border-radius:16px;color:#fff;font-weight:700;text-align:center;background:linear-gradient(90deg,#006a4e,#f42a41)}
+html.fest-on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #006a4e,0 0 0 6px #f42a41}
+.dsv{width:100%;padding:60px 10px;background:var(--chip);color:var(--mute);font-weight:600}
+.bnsug{display:flex;gap:6px;padding:4px 0}.bnsug[hidden]{display:none}.bnsug button{padding:6px 14px;border-radius:14px;background:var(--chip);font-size:18px;font-weight:600}
 .skel{padding:14px 16px;display:grid;gap:10px}.skel i{display:block;border-radius:12px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:skl 1.2s linear infinite}@keyframes skl{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel i{animation:none}}
 </style>
 </head>
@@ -177,7 +182,7 @@ const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?"Just now":s<3600
 const kf=n=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1).replace(".0","")+"K":n;
 function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=document.createElement("div");e.className="toast";e.textContent=t;root.append(e);setTimeout(()=>e.remove(),2600)}
 const av=(p,c="")=>p&&p.avatar_url?`<img loading="lazy" decoding="async" class="av ${c}" src="${esc(p.avatar_url)}" alt="">`:`<div class="av ${c}">${esc(((p&&p.username)||"?")[0].toUpperCase())}</div>`;
-const media=p=>p.media_type==="image"?`<img class="m" src="${esc(p.media_url)}" alt="" loading="lazy" draggable="false">`:p.media_type==="video"?`<video class="m" src="${esc(p.media_url)}" controls playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture></video>`:"";
+const media=p=>p.media_type==="image"&&saver()?`<button class="dsv" data-src="${esc(p.media_url)}">📶 Tap to load photo</button>`:p.media_type==="image"?`<img class="m" src="${esc(p.media_url)}" alt="" loading="lazy" draggable="false">`:p.media_type==="video"?`<video class="m" src="${esc(p.media_url)}" controls playsinline preload="${saver()?"none":"metadata"}" controlsList="nodownload noplaybackrate" disablePictureInPicture></video>`:"";
 
 /* ---------- media rules: photo max 5 MB, video max 100 MB and 1080p; big photos shrink to 1080p ---------- */
 const MAX_PHOTO=5*1024*1024,MAX_VIDEO=100*1024*1024,MAX_SIDE=1080;
@@ -232,7 +237,7 @@ function refreshProf(){
  }).catch(()=>{});
 }
 async function start(){
-applyTheme(localStorage.getItem("aamora-theme")||"system");
+applyTheme(localStorage.getItem("aamora-theme")||"system");document.documentElement.classList.toggle("fest-on",!!festival());
 if(!me)return authView();
 let warm=null;try{const c=JSON.parse(localStorage.getItem("aamora-prof-"+me.id)||"null");if(c&&c.id===me.id&&c.is_active!==false)warm=c}catch(_){}
 if(!warm)root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Loading your account…</p></div>';
@@ -272,7 +277,7 @@ let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button></div>`;
- v.innerHTML=stories+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ v.innerHTML=stories+festBanner()+moodBar()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(data.map(p=>p.id)).then(m=>{
   data.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
  }).catch(()=>{});
@@ -287,23 +292,26 @@ async function home(){
  const sharedPost=new URLSearchParams(location.search).get("post");
  const ck="aamora-feed-"+me.id+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
- if(!sharedPost){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length)paintFeed(v,c,false);else cachedStr=null}catch(_){cachedStr=null}}
+ if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length)paintFeed(v,c,false);else cachedStr=null}catch(_){cachedStr=null}}
  if(!cachedStr)v.innerHTML=FEED_SKEL;
  let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");
  if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);
+ feedQ=schedQ(feedQ);
  feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_PAGE-1);
  if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
+ if(moodFilter&&!sharedPost){const {data:lk}=await sb.from("likes").select("post_id").eq("reaction",moodFilter).limit(300);const ids=[...new Set((lk||[]).map(x=>x.post_id))];feedQ=ids.length?feedQ.in("id",ids):null}
  let feedResult;
- try{feedResult=await Promise.race([feedQ,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Feed loading timed out. Check your internet and tap Home again.")),15000))])}
+ try{feedResult=feedQ===null?{data:[],error:null}:await Promise.race([feedQ,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Feed loading timed out. Check your internet and tap Home again.")),15000))])}
  catch(e){if(cachedStr||!stillHome())return;v.innerHTML=`<p class="mut">${esc(e&&e.message||"Could not load feed.")}<br><button class="go alt" style="margin:14px auto;max-width:180px" onclick="location.reload()">Retry</button></p>`;return}
  if(!stillHome())return;
  const {data,error}=feedResult;
+ if(error&&SCHED_OK&&/publish_at/.test(error.message||"")){SCHED_OK=false;return home()}
  if(error){if(!cachedStr)v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;return}
- if(!sharedPost){try{const s=JSON.stringify(data);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
+ if(!sharedPost&&!moodFilter){try{const s=JSON.stringify(data);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
  paintFeed(v,data,!!sharedPost);
 }
 const FEED_PAGE=8;
-async function loadMore(btn){const from=+btn.dataset.more;btn.disabled=true;btn.textContent="Loading…";let q=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
+async function loadMore(btn){const from=+btn.dataset.more;btn.disabled=true;btn.textContent="Loading…";let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video"));if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
 const {data,error}=await q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(from,from+FEED_PAGE-1);if(error){btn.disabled=false;btn.textContent="Load more";return toast(error.message)}
 const m=await mineLikes(data.map(p=>p.id));btn.insertAdjacentHTML("beforebegin",data.map(p=>card(p,m.has(p.id))).join(""));if(data.length<FEED_PAGE)btn.remove();else{btn.dataset.more=from+FEED_PAGE;btn.disabled=false;btn.textContent="Load more"}}
 
@@ -375,6 +383,7 @@ const s=sheet(`<div class="settings-head"><h2>Settings & privacy</h2><button cla
 <div class="setting-group"><h4>Preferences</h4>
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Tab bar position</b><small>Phone only: bottom, right or left</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav")||"bottom")==="bottom"?"selected":""}>Bottom</option><option value="right" ${localStorage.getItem("aamora-nav")==="right"?"selected":""}>Right</option><option value="left" ${localStorage.getItem("aamora-nav")==="left"?"selected":""}>Left</option></select></div>
+<div class="setting-row"><span class="si">📶</span><span class="st"><b>Data Saver</b><small>Photos load only when you tap them; videos do not preload</small></span><select id="saver"><option value="0" ${saver()?"":"selected"}>Off</option><option value="1" ${saver()?"selected":""}>On</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
 <div class="setting-row"><span class="si">🔔</span><span class="st"><b>Notification sound</b><small>Play a sound for new notifications</small></span><input id="notifSound" type="checkbox" style="width:20px;height:20px"></div>
 <div class="setting-row"><span class="si">💬</span><span class="st"><b>Message sound</b><small>Play a sound for incoming messages</small></span><input id="msgSound" type="checkbox" style="width:20px;height:20px"></div>
@@ -398,6 +407,7 @@ for(const [id,key] of [["notifSound","aamora-notif-sound"],["msgSound","aamora-m
 $s("#hideadult").onchange=e=>{localStorage.setItem("aamora-hide-adult",e.target.checked?"1":"0");toast("Content filter updated");s.remove();home()};
 $s("#privacy").onclick=async()=>{const {data:p,error}=await sb.from("profiles").select("profile_locked,follow_policy,friend_request_policy").eq("id",me.id).single();if(error)return toast(error.message);const a=sheet(`<h3 style="margin-bottom:12px">Profile privacy</h3><label class="setting-note">Who can follow me</label><select id="followpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends">Friends</option><option value="nobody">Nobody</option></select><label class="setting-note">Who can send friend requests</label><select id="friendpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends_of_friends">Friends of friends</option><option value="nobody">Nobody</option></select><label style="display:flex;gap:10px;align-items:center;padding:12px 0"><input id="lockprofile" type="checkbox" style="width:20px;height:20px"> Lock my profile</label><p class="setting-note">Views As preview is available from your profile. Locking is enforced for profile/post visibility by the SQL migration policies.</p><button class="go" id="saveprivacy">Save privacy settings</button>`);a.querySelector("#followpolicy").value=p.follow_policy||"everyone";a.querySelector("#friendpolicy").value=p.friend_request_policy||"everyone";a.querySelector("#lockprofile").checked=!!p.profile_locked;a.querySelector("#saveprivacy").onclick=async()=>{const {error}=await sb.from("profiles").update({follow_policy:a.querySelector("#followpolicy").value,friend_request_policy:a.querySelector("#friendpolicy").value,profile_locked:a.querySelector("#lockprofile").checked}).eq("id",me.id);if(error)return toast(error.message);a.remove();toast("Privacy settings saved")}};
 $s("#theme").onchange=e=>{applyTheme(e.target.value);toast("Appearance updated")};
+$s("#saver").onchange=e=>{localStorage.setItem("aamora-saver",e.target.value);toast("Data Saver "+(e.target.value==="1"?"on":"off"))};
 $s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Tab bar moved")};
 $s("#notify").onclick=async()=>{if(!("Notification" in window))return toast("This browser does not support notifications");if(Notification.permission==="denied")return toast("Allow notifications in your browser site settings");const permission=await Notification.requestPermission();toast(permission==="granted"?"Browser notifications allowed":permission==="denied"?"Notifications blocked":"No change");settings()};
 $s("#friends").onclick=()=>{s.remove();friendsPage()};
@@ -453,13 +463,13 @@ function editProfile(){const s=sheet(`<h3 style="margin-bottom:12px">Edit profil
 $("#es").onclick=async()=>{const {error}=await sb.from("profiles").update({full_name:$("#en").value.trim(),bio:$("#eb").value.trim()}).eq("id",me.id);if(error)return toast(error.message);s.remove();toast("Saved");start()}}
 
 /* ---------- reels ---------- */
-async function reels(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';let q=sb.from("posts").select(Q).eq("archived",false).eq("media_type","video");if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);q=q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(8);
+async function reels(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';let q=schedQ(sb.from("posts").select(Q).eq("archived",false).eq("media_type","video"));if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);q=q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(8);
 if(reelTab==="following"){const {data:f}=await sb.from("follows").select("following").eq("follower",me.id);const ids=(f||[]).map(x=>x.following);if(!ids.length)q=null;else q=q.in("user_id",ids)}
 const tabs=`<div class="rt"><button data-rt="following" class="${reelTab==="following"?"on":""}">Following</button><button data-rt="foryou" class="${reelTab==="foryou"?"on":""}">For You</button><button class="s" data-sa="1" aria-label="Search">${ic("search")}</button></div>`;
 const res=q?await q:{data:[]};if(res.error)return v.innerHTML=`<p class="mut">${esc(res.error.message)}</p>`;const data=res.data;
 if(!data.length){v.innerHTML=`<div style="height:100%;background:#000">${tabs}<p class="mut" style="padding-top:45%">${reelTab==="following"?"Follow people to see their reels here.":"No reels yet. Post a video with +."}</p></div>`;return}
 const m=await mineLikes(data.map(p=>p.id));
-v.innerHTML=`${tabs}<div class="reels">${data.map(p=>`<div class="reel" data-post="${p.id}"><button class="post-menu reel-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button><video src="${esc(p.media_url)}" loop muted playsinline preload="metadata" controlsList="nodownload" disablePictureInPicture></video>${p.is_18_plus?`<span style="position:absolute;top:52px;left:14px;color:#fff;background:#9a3412;padding:5px 9px;border-radius:12px;font-size:12px;z-index:3">18+ Sensitive</span>`:""}<div class="side"><button class="fa" data-rf="${p.profiles.id}" data-u="${p.profiles.id}" aria-label="Follow">${av(p.profiles)}${p.profiles.id!==me.id?"<i>+</i>":""}</button><button data-like="${p.id}" class="${m.has(p.id)?"liked":""}">${ic("heart")}<span class="lc">${p.likes[0].count}</span></button><button data-cm="${p.id}">${ic("inbox")}<span>${p.comments[0].count}</span></button><button data-share="${p.id}">${ic("share")}<span>Share</span></button></div><div class="info"><b>@${esc(p.profiles.username)}</b>${esc(p.caption||"")}<small>🎵 Original Sound – ${esc(p.profiles.username)}</small></div></div>`).join("")}</div>`;
+v.innerHTML=`${tabs}<div class="reels">${data.map(p=>`<div class="reel" data-post="${p.id}"><button class="post-menu reel-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button><video src="${esc(p.media_url)}" loop muted playsinline preload="${saver()?"none":"metadata"}" controlsList="nodownload" disablePictureInPicture></video>${p.is_18_plus?`<span style="position:absolute;top:52px;left:14px;color:#fff;background:#9a3412;padding:5px 9px;border-radius:12px;font-size:12px;z-index:3">18+ Sensitive</span>`:""}<div class="side"><button class="fa" data-rf="${p.profiles.id}" data-u="${p.profiles.id}" aria-label="Follow">${av(p.profiles)}${p.profiles.id!==me.id?"<i>+</i>":""}</button><button data-like="${p.id}" class="${m.has(p.id)?"liked":""}">${ic("heart")}<span class="lc">${p.likes[0].count}</span></button><button data-cm="${p.id}">${ic("inbox")}<span>${p.comments[0].count}</span></button><button data-share="${p.id}">${ic("share")}<span>Share</span></button></div><div class="info"><b>@${esc(p.profiles.username)}</b>${esc(p.caption||"")}<small>🎵 Original Sound – ${esc(p.profiles.username)}</small></div></div>`).join("")}</div>`;
 $$(".fa").forEach(b=>{if(b.dataset.u===me.id)b.removeAttribute("data-rf");else b.removeAttribute("data-u")});
 const io=new IntersectionObserver(es=>es.forEach(x=>{const vd=x.target.querySelector("video");x.isIntersecting?vd.play().catch(()=>{}):vd.pause()}),{threshold:.7});$$(".reel").forEach(r=>io.observe(r));
 $$(".reel video").forEach(vd=>vd.onclick=()=>{vd.muted=!vd.muted})}
@@ -470,14 +480,17 @@ function create(){$("#view").innerHTML=`<div class="f"><textarea id="cp" maxleng
 <input id="pfeel" maxlength="60" placeholder="😊 Feeling / activity (e.g. Feeling happy)">
 <input id="ptags" maxlength="160" placeholder="@ Tag usernames, comma separated">
 <select id="pvisibility" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);margin-bottom:10px;color:var(--ink)"><option value="public">🌐 Public — সবাই দেখতে পারবে</option><option value="friends">👥 Friends — শুধু বন্ধুরা</option><option value="only_me">🔒 Only Me — শুধু আমি</option></select>
+<label style="display:block;margin:8px 0;font-size:14px">⏰ Time capsule: publish later (optional)<input id="psched" type="datetime-local"></label>
 <label style="display:flex;gap:9px;align-items:center;margin:8px 0 12px;font-size:14px"><input id="adultflag" type="checkbox" style="width:19px;height:19px"> Mark this post 18+ / sensitive</label><label class="pick">📷 Add photo or video<input id="cf" type="file" accept="image/*,video/*" hidden></label><div id="pv"></div><button class="go" id="pb">Post</button></div>`;
 let f=null;$("#cf").onchange=async e=>{f=e.target.files[0];if(!f)return;{const r=await prepareMedia(f);if(r.error){f=null;e.target.value="";$("#pv").innerHTML="";return toast(r.error)}f=r.file;if(r.resized)toast("Photo reduced to 1080p")}const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img loading="lazy" decoding="async" class="pv" src="${u}" alt="Preview">`};
 $("#pb").onclick=async()=>{const caption=$("#cp").value.trim();if(!caption&&!f)return toast("Write something or add a photo or video");
+const sv0=$("#psched").value;
+if(!navigator.onLine){if(f)return toast("You are offline. Photos and videos need internet; text posts can be saved.");const qq=queueGet();qq.push({caption,media_type:"text",location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value,is_18_plus:$("#adultflag").checked,...(sv0?{publish_at:new Date(sv0).toISOString()}:{})});localStorage.setItem("aamora-q",JSON.stringify(qq));go("home");return toast("Offline: post saved, it will upload when you are online")}
 if(f&&f.size>(f.type.startsWith("video/")?MAX_VIDEO:MAX_PHOTO))return toast("File is too large");const b=$("#pb");b.disabled=true;b.textContent="Posting…";
 let media_url=null,media_type="text";
 if(f){const path=`${me.id}/${Date.now()}.${(f.name.split(".").pop()||"bin").toLowerCase()}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});
 if(up.error){b.disabled=false;b.textContent="Post";return toast(up.error.message)}media_url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;media_type=f.type.startsWith("video")?"video":"image"}
-const {error}=await sb.from("posts").insert({caption,media_url,media_type,location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value,is_18_plus:$("#adultflag").checked});if(error){b.disabled=false;b.textContent="Post";return toast(error.message)}go("home");toast("Posted")}}
+const sch=sv0?new Date(sv0).toISOString():null;const {error}=await sb.from("posts").insert({caption,media_url,media_type,...(sch?{publish_at:sch}:{}),location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value,is_18_plus:$("#adultflag").checked});if(error){b.disabled=false;b.textContent="Post";return toast(error.message)}go("home");toast(sch?"Scheduled ⏰ It will appear at that time":"Posted")}}
 
 /* ---------- profile & follow ---------- */
 function paintGrid(t){$$(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.ptab===t));const list=pPosts.filter(x=>t==="archive"?x.archived===true:x.archived!==true&&(t==="photos"?x.media_type==="image":x.media_type==="video"));
@@ -521,6 +534,33 @@ function listen(){sb.channel("dm-"+me.id).on("postgres_changes",{event:"INSERT",
 document.addEventListener("contextmenu",e=>{if(e.target.closest("img,video,.post,.reel"))e.preventDefault()});
 document.addEventListener("dragstart",e=>{if(e.target.closest("img,video"))e.preventDefault()});
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["s","S"].includes(e.key)&&e.target.closest("#app"))e.preventDefault()});
+/* ---------- extras: data saver, moods, festivals, offline queue, Bangla typing ---------- */
+const saver=()=>localStorage.getItem("aamora-saver")==="1";
+let moodFilter=null,SCHED_OK=true;
+const schedQ=q=>SCHED_OK?q.or("publish_at.is.null,publish_at.lte."+new Date().toISOString()):q;
+const MOODS=[["funny","😂"],["haha","😆"],["sad","😢"],["love","❤️"],["kiss","😘"],["punch","👊"],["slap","🖐️"],["angry","😡"]];
+const moodBar=()=>`<div class="moods"><button data-mood="" class="${moodFilter?"":"on"}">All</button>${MOODS.map(m=>`<button data-mood="${m[0]}" class="${moodFilter===m[0]?"on":""}">${m[1]}</button>`).join("")}</div>`;
+function festival(){const d=new Date(),k=(d.getMonth()+1)*100+d.getDate();
+ const fx={221:"🇧🇩 শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস",326:"🇧🇩 শুভ স্বাধীনতা দিবস",414:"🎉 শুভ নববর্ষ — Pohela Boishakh",501:"May Day",1216:"🇧🇩 শুভ বিজয় দিবস",1225:"🎄 Merry Christmas"};
+ if(fx[k])return fx[k];
+ try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",day:"numeric"}).formatToParts(d).map(x=>[x.type,x.value])),m=+p.month,n=+p.day;
+ if(m===10&&n<=2)return"🌙 ঈদ মোবারক — Eid Mubarak!";if(m===12&&n>=10&&n<=12)return"🐐 ঈদ মোবারক — Eid ul-Adha Mubarak!"}catch(_){}
+ return""}
+const festBanner=()=>{const f=festival();return f?`<div class="fest">${esc(f)}</div>`:""};
+const queueGet=()=>{try{return JSON.parse(localStorage.getItem("aamora-q")||"[]")}catch(_){return[]}};
+async function flushQ(){if(!navigator.onLine||!me)return;const q=queueGet();if(!q.length)return;localStorage.setItem("aamora-q","[]");let ok=0;const left=[];for(const x of q){const {error}=await sb.from("posts").insert(x);error?left.push(x):ok++}if(left.length)localStorage.setItem("aamora-q",JSON.stringify(left));if(ok)toast(ok+" saved post(s) uploaded")}
+addEventListener("online",flushQ);setTimeout(flushQ,5000);
+const BN={ami:"আমি",tumi:"তুমি",apni:"আপনি",bhalo:"ভালো",valo:"ভালো",achi:"আছি",acho:"আছো",ache:"আছে",kemon:"কেমন",ki:"কি",kothay:"কোথায়",dhonnobad:"ধন্যবাদ",shubho:"শুভ",subho:"শুভ",shubhecchha:"শুভেচ্ছা",bondhu:"বন্ধু",bhai:"ভাই",apu:"আপু",mon:"মন",valobasha:"ভালোবাসা",bhalobasha:"ভালোবাসা",sundor:"সুন্দর",darun:"দারুণ",khub:"খুব",ajke:"আজকে",kal:"কাল",ekhon:"এখন",thik:"ঠিক",na:"না",hya:"হ্যাঁ",bangladesh:"বাংলাদেশ",eid:"ঈদ",mubarak:"মোবারক",jonmodin:"জন্মদিন",alhamdulillah:"আলহামদুলিল্লাহ",mashallah:"মাশাআল্লাহ",dua:"দোয়া",rakhben:"রাখবেন",korbo:"করবো",kore:"করে",hobe:"হবে",ar:"আর",ei:"এই",tomar:"তোমার",amar:"আমার",tomake:"তোমাকে",amake:"আমাকে",kotha:"কথা",desh:"দেশ",maa:"মা",baba:"বাবা",onek:"অনেক",sobai:"সবাই",dekhte:"দেখতে",chai:"চাই",jabo:"যাবো",ashbo:"আসবো"};
+document.addEventListener("click",e=>{
+ const d=e.target.closest&&e.target.closest(".dsv");if(d){e.preventDefault();e.stopPropagation();const i=new Image();i.className="m";i.alt="";i.src=d.dataset.src;d.replaceWith(i);return}
+ const mb=e.target.closest&&e.target.closest("[data-mood]");if(mb){e.stopPropagation();moodFilter=mb.dataset.mood||null;home()}
+},true);
+document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches("textarea,input[type=text],input:not([type])")||!(t.tagName==="TEXTAREA"||/comment|message|write|reply/i.test(t.placeholder||"")))return;
+ let bar=t._bn;const w=(t.value.slice(0,t.selectionStart).match(/([A-Za-z]+)$/)||[])[1],bn=w&&BN[w.toLowerCase()];
+ if(!bn){if(bar)bar.hidden=true;return}
+ if(!bar){bar=t._bn=document.createElement("div");bar.className="bnsug";t.insertAdjacentElement("afterend",bar)}
+ bar.hidden=false;bar.innerHTML=`<button type="button">${bn}</button>`;const b=bar.firstChild;b.onmousedown=ev=>ev.preventDefault();
+ b.onclick=()=>{const i=t.selectionStart,pre=t.value.slice(0,i).replace(/[A-Za-z]+$/,bn+" ");t.value=pre+t.value.slice(i);t.setSelectionRange(pre.length,pre.length);bar.hidden=true;t.focus()}});
 /* ---------- boot ---------- */
 if("serviceWorker" in navigator)addEventListener("load",async()=>{
   try{

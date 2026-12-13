@@ -407,7 +407,30 @@ document.addEventListener("contextmenu",e=>{if(e.target.closest("img,video,.post
 document.addEventListener("dragstart",e=>{if(e.target.closest("img,video"))e.preventDefault()});
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["s","S"].includes(e.key)&&e.target.closest("#app"))e.preventDefault()});
 /* ---------- boot ---------- */
-if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator)addEventListener("load",async()=>{
+  try{
+    const reg=await navigator.serviceWorker.register("sw.js");
+    let reloading=false;
+    const showUpdate=()=>{
+      if(document.getElementById("aamora-update-banner"))return;
+      const bar=document.createElement("div");bar.id="aamora-update-banner";
+      bar.style.cssText="position:fixed;z-index:99999;left:12px;right:12px;bottom:16px;max-width:520px;margin:auto;padding:13px 14px;border-radius:16px;background:#17152f;color:#fff;box-shadow:0 8px 32px #0005;display:flex;align-items:center;gap:12px;font:14px system-ui";
+      const msg=document.createElement("span");msg.textContent="A new AAMORA update is available.";msg.style.cssText="flex:1";
+      const btn=document.createElement("button");btn.textContent="Update Now";btn.style.cssText="border:0;border-radius:10px;padding:10px 14px;background:#8b6cff;color:#fff;font-weight:700";
+      btn.onclick=()=>{btn.disabled=true;btn.textContent="Updating…";if(reg.waiting)reg.waiting.postMessage("AAMORA_SKIP_WAITING");else reg.update().catch(()=>{})};
+      bar.append(msg,btn);document.body.append(bar);
+    };
+    if(reg.waiting)showUpdate();
+    reg.addEventListener("updatefound",()=>{
+      const worker=reg.installing;if(!worker)return;
+      worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)showUpdate()});
+    });
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{
+      if(reloading)return;reloading=true;location.reload();
+    });
+    reg.update().catch(()=>{});
+  }catch(e){console.warn("AAMORA update check failed",e)}
+});
 (async()=>{if(SUPABASE_URL.startsWith("PASTE")){root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Open index.html in a text editor and paste your Supabase URL and key at the top of the script.</p></div>';return}
 const {data}=await sb.auth.getSession();me=data.session?data.session.user:null;
 sb.auth.onAuthStateChange((_e,s)=>{const u=s?s.user:null;if((u&&u.id)!==(me&&me.id)){me=u;start()}});

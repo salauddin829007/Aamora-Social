@@ -177,7 +177,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 
 /* ---------- shell ---------- */
 const NAV=[["home","Home","home"],["reels","Reels","reels"],["create","","plus"],["chat","Inbox","inbox"],["me","Profile","user"]];
-async function start(){applyTheme(localStorage.getItem("aamora-theme")||"system");if(!me)return authView();
+async async function start(){applyTheme(localStorage.getItem("aamora-theme")||"system");if(!me)return authView();
 const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data;if(prof&&prof.is_active===false){if(!confirm("This account is deactivated. Reactivate it now?")){await sb.auth.signOut();return authView()}const {error}=await sb.from("profiles").update({is_active:true}).eq("id",me.id);if(error){toast(error.message);await sb.auth.signOut();return authView()}prof.is_active=true;toast("Account reactivated successfully")}if(prof)sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id);
 root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
 $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t)};

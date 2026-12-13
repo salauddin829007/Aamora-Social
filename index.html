@@ -90,11 +90,36 @@ body:has(#app .auth){display:flex;justify-content:center;align-items:center;back
 #app:has(.auth){display:flex;justify-content:center;align-items:center;width:100%;max-width:none;height:100%;border-radius:0}
 #app:has(.auth) .auth{width:100%;max-width:420px;margin:auto}
 }
+@media(max-width:899px){
+html.nav-right #app,html.nav-left #app{display:grid;grid-template-rows:auto minmax(0,1fr)}
+html.nav-right #app{grid-template-columns:minmax(0,1fr) 58px}
+html.nav-left #app{grid-template-columns:58px minmax(0,1fr)}
+html.nav-right .top,html.nav-right #view{grid-column:1}
+html.nav-left .top,html.nav-left #view{grid-column:2}
+html.nav-right .top,html.nav-left .top{grid-row:1}
+html.nav-right #view,html.nav-left #view{grid-row:2}
+html.nav-right .nav,html.nav-left .nav{grid-row:1/3;flex-direction:column;justify-content:center;gap:16px;padding:10px 2px calc(10px + env(safe-area-inset-bottom,0px));border-top:0}
+html.nav-right .nav{grid-column:2;border-left:1px solid var(--line)}
+html.nav-left .nav{grid-column:1;border-right:1px solid var(--line)}
+html.nav-right .nav button,html.nav-left .nav button{width:100%;font-size:10px}
+html.nav-right .nav .add,html.nav-left .nav .add{width:44px;height:44px;margin:0 auto}
+html.nav-right .nav .dot,html.nav-left .nav .dot{top:-2px;right:10px}
+}
+.acts .reaction-pop,.side .reaction-pop,.reaction-pop{gap:4px;padding:8px 10px}.acts .reaction-pop button,.side .reaction-pop button,.reaction-pop button{flex:none;display:block;width:auto;padding:5px 6px;font-size:32px;line-height:1.1;font-weight:400}
+#creator-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(1000px 600px at 20% 0,#6a2bd9,#2a0f7a 45%,#0d0a3a);color:#fff;text-align:center;pointer-events:none;animation:cfade .5s ease 1.7s forwards}
+#creator-splash img.lg{width:84px;height:84px;border-radius:22px}#creator-splash .ap{font-size:26px;font-weight:800;letter-spacing:.3px}
+#creator-splash .by{margin-top:34px;font-size:12px;opacity:.7;letter-spacing:1px;text-transform:uppercase}
+#creator-splash .ph{position:relative;width:96px;height:96px;border-radius:50%;border:3px solid #ffffff55;background:#ffffff22;display:grid;place-items:center;font-size:30px;font-weight:800;overflow:hidden;padding:0}
+#creator-splash .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#creator-splash .nm{font-size:20px;font-weight:700}
+@keyframes cfade{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#creator-splash{animation-duration:.01s}}
 .skel{padding:14px 16px;display:grid;gap:10px}.skel i{display:block;border-radius:12px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:skl 1.2s linear infinite}@keyframes skl{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel i{animation:none}}
 </style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
+<div id="creator-splash"><img class="lg" src="icon.svg" alt=""><div class="ap">AAMORA Social</div><div class="by">Created by</div><div class="ph">SH<img src="creator.jpg" alt="" onerror="this.remove()"></div><div class="nm">Salauddin Hossen</div></div>
+<script>try{if(sessionStorage.getItem("aamora-cs"))document.getElementById("creator-splash").remove();else{sessionStorage.setItem("aamora-cs","1");setTimeout(function(){var e=document.getElementById("creator-splash");e&&e.remove()},2400)}}catch(_){}</script>
 <script src="supabase.js"></script>
 <script>
 // 1) Paste your own values from Supabase > Project Settings > API
@@ -103,6 +128,8 @@ const SUPABASE_URL="https://hkjclwfvxvkelwgswxgt.supabase.co", SUPABASE_ANON_KEY
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+function applyNavPos(p){try{if(p==="left"||p==="right")localStorage.setItem("aamora-nav",p);else{p="bottom";localStorage.removeItem("aamora-nav")}}catch(_){p="bottom"}document.documentElement.classList.toggle("nav-left",p==="left");document.documentElement.classList.toggle("nav-right",p==="right")}
+try{applyNavPos(new URLSearchParams(location.search).get("nav")||localStorage.getItem("aamora-nav")||"bottom")}catch(_){}
 
 /* ---------- privacy-safe AI diagnostics ---------- */
 const aamoraDiag=[];
@@ -347,6 +374,7 @@ const s=sheet(`<div class="settings-head"><h2>Settings & privacy</h2><button cla
 </div>
 <div class="setting-group"><h4>Preferences</h4>
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
+<div class="setting-row"><span class="si">▥</span><span class="st"><b>Tab bar position</b><small>Phone only: bottom, right or left</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav")||"bottom")==="bottom"?"selected":""}>Bottom</option><option value="right" ${localStorage.getItem("aamora-nav")==="right"?"selected":""}>Right</option><option value="left" ${localStorage.getItem("aamora-nav")==="left"?"selected":""}>Left</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
 <div class="setting-row"><span class="si">🔔</span><span class="st"><b>Notification sound</b><small>Play a sound for new notifications</small></span><input id="notifSound" type="checkbox" style="width:20px;height:20px"></div>
 <div class="setting-row"><span class="si">💬</span><span class="st"><b>Message sound</b><small>Play a sound for incoming messages</small></span><input id="msgSound" type="checkbox" style="width:20px;height:20px"></div>
@@ -370,6 +398,7 @@ for(const [id,key] of [["notifSound","aamora-notif-sound"],["msgSound","aamora-m
 $s("#hideadult").onchange=e=>{localStorage.setItem("aamora-hide-adult",e.target.checked?"1":"0");toast("Content filter updated");s.remove();home()};
 $s("#privacy").onclick=async()=>{const {data:p,error}=await sb.from("profiles").select("profile_locked,follow_policy,friend_request_policy").eq("id",me.id).single();if(error)return toast(error.message);const a=sheet(`<h3 style="margin-bottom:12px">Profile privacy</h3><label class="setting-note">Who can follow me</label><select id="followpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends">Friends</option><option value="nobody">Nobody</option></select><label class="setting-note">Who can send friend requests</label><select id="friendpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends_of_friends">Friends of friends</option><option value="nobody">Nobody</option></select><label style="display:flex;gap:10px;align-items:center;padding:12px 0"><input id="lockprofile" type="checkbox" style="width:20px;height:20px"> Lock my profile</label><p class="setting-note">Views As preview is available from your profile. Locking is enforced for profile/post visibility by the SQL migration policies.</p><button class="go" id="saveprivacy">Save privacy settings</button>`);a.querySelector("#followpolicy").value=p.follow_policy||"everyone";a.querySelector("#friendpolicy").value=p.friend_request_policy||"everyone";a.querySelector("#lockprofile").checked=!!p.profile_locked;a.querySelector("#saveprivacy").onclick=async()=>{const {error}=await sb.from("profiles").update({follow_policy:a.querySelector("#followpolicy").value,friend_request_policy:a.querySelector("#friendpolicy").value,profile_locked:a.querySelector("#lockprofile").checked}).eq("id",me.id);if(error)return toast(error.message);a.remove();toast("Privacy settings saved")}};
 $s("#theme").onchange=e=>{applyTheme(e.target.value);toast("Appearance updated")};
+$s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Tab bar moved")};
 $s("#notify").onclick=async()=>{if(!("Notification" in window))return toast("This browser does not support notifications");if(Notification.permission==="denied")return toast("Allow notifications in your browser site settings");const permission=await Notification.requestPermission();toast(permission==="granted"?"Browser notifications allowed":permission==="denied"?"Notifications blocked":"No change");settings()};
 $s("#friends").onclick=()=>{s.remove();friendsPage()};
 $s("#groups").onclick=()=>{s.remove();groupsPage()};

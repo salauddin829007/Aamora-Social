@@ -69,6 +69,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cbar{display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}.cbar input{margin:0;border-radius:20px}.cbar button{background:var(--brand);color:#fff;border-radius:20px;padding:0 16px;font-weight:700}
 .sheet{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:16px}.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.settings-head h2{font-size:21px}.settings-close{font-size:26px;color:var(--mute);width:34px;height:34px}.setting-group{border:1px solid var(--line);border-radius:15px;margin:10px 0;overflow:hidden}.setting-group h4{padding:12px 13px 5px;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.7px}.setting-row{width:100%;display:flex;align-items:center;gap:12px;padding:13px;border-top:1px solid var(--line);text-align:left}.setting-row:first-of-type{border-top:0}.setting-row .si{width:34px;height:34px;border-radius:11px;background:var(--chip);display:grid;place-items:center;color:var(--brand);flex:none}.setting-row .st{flex:1;min-width:0}.setting-row b{display:block;font-size:14px}.setting-row small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.setting-row .arr{color:var(--mute);font-size:20px}.setting-note{color:var(--mute);font-size:12px;line-height:1.5;padding:8px 3px}.setting-row select{max-width:120px;padding:7px;border-radius:9px;background:var(--chip);border:1px solid var(--line)}
 .toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#14122b;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;z-index:9;max-width:90%;text-align:center}
+
+/* AAMORA media protection: deter casual saving; cannot guarantee screenshot prevention */
+.post img.m,.post video.m,.reel video,.cover-wrap>img,.grid .cell img,.grid .cell video{ -webkit-user-drag:none;user-select:none;-webkit-user-select:none; }
+.media-protected{ -webkit-user-drag:none;user-select:none;-webkit-user-select:none; }
+
 </style>
 </head>
 <body>
@@ -194,6 +199,9 @@ const s=sheet(`<div class="settings-head"><h2>Settings & privacy</h2><button cla
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
 </div>
+<div class="setting-group"><h4>Privacy & safety</h4>
+<button class="setting-row" id="privacysettings"><span class="si">🔐</span><span class="st"><b>Privacy controls</b><small>Views As, followers, friend requests and profile lock</small></span><span class="arr">›</span></button>
+</div>
 <div class="setting-group"><h4>Support</h4>
 <button class="setting-row" id="help"><span class="si">?</span><span class="st"><b>Help & support</b><small>Get help using AAMORA Social</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="about"><span class="si">ⓘ</span><span class="st"><b>About AAMORA Social</b><small>App information</small></span><span class="arr">›</span></button>
@@ -216,6 +224,7 @@ $s("#pages").onclick=()=>{s.remove();pagesPage()};
 $s("#live").onclick=()=>{s.remove();livePage()};
 $s("#deactivate").onclick=async()=>{if(!confirm("Deactivate your account temporarily? You will be signed out."))return;const {error}=await sb.from("profiles").update({is_active:false}).eq("id",me.id);if(error)return toast(error.message);await sb.auth.signOut();toast("Account deactivated. Contact support to reactivate.")};
 $s("#deleteaccount").onclick=async()=>{if(!confirm("Permanently delete your account? This cannot be undone."))return;const {data,error}=await sb.functions.invoke("delete-account");if(error)return toast("Delete account needs the secure delete-account function deployed in Supabase.");await sb.auth.signOut();toast("Account deletion requested")};
+$s("#privacysettings").onclick=async()=>{const {data:p,error}=await sb.from("profiles").select("profile_locked,who_can_follow,who_can_friend_request").eq("id",me.id).single();if(error)return toast(error.message);const a=sheet(`<h3 style="margin-bottom:12px">Privacy & safety</h3><label class="setting-note">Who can follow me</label><select id="pfollow" style="width:100%;padding:12px;margin:6px 0 14px;border-radius:12px;background:var(--chip);color:var(--ink);border:1px solid var(--line)"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select><label class="setting-note">Who can send friend requests</label><select id="pfriend" style="width:100%;padding:12px;margin:6px 0 14px;border-radius:12px;background:var(--chip);color:var(--ink);border:1px solid var(--line)"><option value="everyone">Everyone</option><option value="friends_of_friends">Friends of friends</option><option value="nobody">Nobody</option></select><label style="display:flex;gap:10px;align-items:center;margin:10px 0 16px"><input id="plock" type="checkbox"> <b>Lock my profile</b></label><p class="setting-note">When locked, people who are not your friends should only see limited profile information. Your post privacy still applies.</p><button class="go" id="psave">Save privacy settings</button><button class="go alt" id="pviews" style="margin-top:8px">Views As — Preview my profile</button>`);a.querySelector("#pfollow").value=p.who_can_follow||"everyone";a.querySelector("#pfriend").value=p.who_can_friend_request||"everyone";a.querySelector("#plock").checked=!!p.profile_locked;a.querySelector("#psave").onclick=async()=>{const {error}=await sb.from("profiles").update({who_can_follow:a.querySelector("#pfollow").value,who_can_friend_request:a.querySelector("#pfriend").value,profile_locked:a.querySelector("#plock").checked}).eq("id",me.id);if(error)return toast(error.message);toast("Privacy settings saved");a.remove()};a.querySelector("#pviews").onclick=()=>{a.remove();profile(me.id);toast("Views As: own profile preview opened. Check visibility using another test account for exact public view.")}};
 $s("#help").onclick=()=>toast("For help, contact the AAMORA Social administrator.");
 $s("#about").onclick=()=>{const a=sheet(`<h3>About AAMORA Social</h3><p class="setting-note">AAMORA Social — Connect. Share. Discover.</p><p class="setting-note">Version 1.0</p><button class="go alt" id="aclose">Close</button>`);a.querySelector("#aclose").onclick=()=>a.remove()};
 $s("#logout").onclick=async()=>{if(confirm("Log out of AAMORA Social?")){const {error}=await sb.auth.signOut();if(error)toast(error.message)}};
@@ -226,7 +235,7 @@ function featureHead(title){return `<div style="padding:14px 16px;display:flex;a
 function backSettings(){const b=$("#backsettings");if(b)b.onclick=settings}
 async function friendsPage(){const v=$("#view");v.innerHTML=featureHead("Friends")+`<div style="padding:14px"><h3>Find friends</h3><div style="display:flex;gap:8px;margin:10px 0"><input id="friendsearch" placeholder="Search by name or username" style="flex:1;min-width:0"><button class="go" id="friendfind" style="width:auto;padding:10px 14px">Search</button></div><div id="friendresults" class="mut"></div><h3 style="margin-top:18px">Friend requests</h3><div id="friendreq" class="mut">Loading…</div><h3 style="margin-top:18px">Your friends</h3><div id="friendlist" class="mut">Loading…</div></div>`;backSettings();
 const findFriends=async()=>{const term=$("#friendsearch").value.trim().replace(/[,%()]/g,"");if(term.length<2){$("#friendresults").innerHTML='<p class="mut">Type at least 2 letters.</p>';return}const {data,error}=await sb.from("profiles").select("id,username,full_name,avatar_url").neq("id",me.id).or(`username.ilike.%${term}%,full_name.ilike.%${term}%`).limit(20);if(error){$("#friendresults").textContent=error.message;return}const ids=(data||[]).map(x=>x.id);let sent=[];if(ids.length){const q=await sb.from("friendships").select("receiver_id,status").eq("sender_id",me.id).in("receiver_id",ids);sent=q.data||[]}$("#friendresults").innerHTML=(data||[]).map(x=>{const f=sent.find(y=>y.receiver_id===x.id);return `<div class="row">${av(x)}<div style="flex:1"><b>${esc(x.full_name||x.username)}</b><br><small>@${esc(x.username)}</small></div>${f?`<small>${f.status==="accepted"?"Friends":"Request sent"}</small>`:`<button class="go" style="width:auto;padding:8px" data-friend="${x.id}">Add Friend</button>`}</div>`}).join("")||'<p class="mut">No users found.</p>'};
-$("#friendfind").onclick=findFriends;$("#friendsearch").onkeydown=e=>{if(e.key==="Enter")findFriends()};$("#friendresults").onclick=async e=>{const b=e.target.closest("[data-friend]");if(!b)return;b.disabled=true;const {error}=await sb.from("friendships").insert({sender_id:me.id,receiver_id:b.dataset.friend});if(error){b.disabled=false;toast(error.code==="23505"?"A request already exists":error.message)}else{b.textContent="Request sent";toast("Friend request sent")}};
+$("#friendfind").onclick=findFriends;$("#friendsearch").onkeydown=e=>{if(e.key==="Enter")findFriends()};$("#friendresults").onclick=async e=>{const b=e.target.closest("[data-friend]");if(!b)return;b.disabled=true;const {data:target}=await sb.from("profiles").select("who_can_friend_request").eq("id",b.dataset.friend).single();if(target?.who_can_friend_request==="nobody"){b.disabled=false;return toast("This user is not accepting friend requests")}if(target?.who_can_friend_request==="friends_of_friends"){const {data:common}=await sb.from("friendships").select("id").eq("status","accepted").or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).limit(1);if(!common?.length){b.disabled=false;return toast("Friend requests are limited to friends of friends")}}const {error}=await sb.from("friendships").insert({sender_id:me.id,receiver_id:b.dataset.friend});if(error){b.disabled=false;toast(error.code==="23505"?"A request already exists":error.message)}else{b.textContent="Request sent";toast("Friend request sent")}};
 const {data:req,error}=await sb.from("friendships").select("id,sender_id,profiles!friendships_sender_id_fkey(id,username,full_name,avatar_url)").eq("receiver_id",me.id).eq("status","pending");
 $("#friendreq").innerHTML=error?`<p class="mut">${esc(error.message)}</p>`:(req||[]).map(x=>`<div class="row">${av(x.profiles)}<b style="flex:1">${esc(x.profiles.full_name||x.profiles.username)}</b><button class="go" style="width:auto;padding:8px" data-faccept="${x.id}">Accept</button><button data-freject="${x.id}">×</button></div>`).join("")||'<p class="mut">No pending requests.</p>';
 const {data:fs}=await sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`);const ids=(fs||[]).map(x=>x.sender_id===me.id?x.receiver_id:x.sender_id);const {data:people}=ids.length?await sb.from("profiles").select("id,username,full_name,avatar_url").in("id",ids):{data:[]};$("#friendlist").innerHTML=(people||[]).map(x=>`<div class="row" data-u="${x.id}">${av(x)}<b>${esc(x.full_name||x.username)}</b></div>`).join("")||'<p class="mut">No friends yet.</p>';
@@ -280,14 +289,14 @@ function create(){$("#view").innerHTML=`<div class="f"><textarea id="cp" maxleng
 <input id="pfeel" maxlength="60" placeholder="😊 Feeling / activity (e.g. Feeling happy)">
 <input id="ptags" maxlength="160" placeholder="@ Tag usernames, comma separated">
 <select id="pvisibility" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);margin-bottom:10px;color:var(--ink)"><option value="public">🌐 Public — সবাই দেখতে পারবে</option><option value="friends">👥 Friends — শুধু বন্ধুরা</option><option value="only_me">🔒 Only Me — শুধু আমি</option></select>
-<label class="pick">📷 Add photo or video<input id="cf" type="file" accept="image/*,video/*" hidden></label><div id="pv"></div><button class="go" id="pb">Post</button></div>`;
+<label style="display:flex;gap:9px;align-items:center;margin:4px 0 12px;font-size:13px"><input id="sensitive" type="checkbox"> Mark as sensitive / 18+ content</label><label class="pick">📷 Add photo or video<input id="cf" type="file" accept="image/*,video/*" hidden></label><div id="pv"></div><button class="go" id="pb">Post</button></div>`;
 let f=null;$("#cf").onchange=e=>{f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img class="pv" src="${u}" alt="Preview">`};
 $("#pb").onclick=async()=>{const caption=$("#cp").value.trim();if(!caption&&!f)return toast("Write something or add a photo or video");
 if(f&&f.size>50*1024*1024)return toast("File is over 50 MB");const b=$("#pb");b.disabled=true;b.textContent="Posting…";
 let media_url=null,media_type="text";
 if(f){const path=`${me.id}/${Date.now()}.${(f.name.split(".").pop()||"bin").toLowerCase()}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});
 if(up.error){b.disabled=false;b.textContent="Post";return toast(up.error.message)}media_url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;media_type=f.type.startsWith("video")?"video":"image"}
-const {error}=await sb.from("posts").insert({caption,media_url,media_type,location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value});if(error){b.disabled=false;b.textContent="Post";return toast(error.message)}go("home");toast("Posted")}}
+const {error}=await sb.from("posts").insert({caption,media_url,media_type,location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value,is_sensitive:$("#sensitive").checked});if(error){b.disabled=false;b.textContent="Post";return toast(error.message)}go("home");toast("Posted")}}
 
 /* ---------- profile & follow ---------- */
 function paintGrid(t){$$(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.ptab===t));const list=pPosts.filter(x=>t==="archive"?x.archived===true:x.archived!==true&&(t==="photos"?x.media_type==="image":x.media_type==="video"));
@@ -301,15 +310,17 @@ if(!p)return v.innerHTML='<p class="mut">Profile not found.</p>';
 pPosts=posts||[];const likes=pPosts.reduce((a,x)=>a+x.likes[0].count,0);
 v.innerHTML=`<div class="cover-wrap">${p.cover_url?`<img src="${esc(p.cover_url)}" alt="Cover photo">`:''}${own?`<label class="cover-edit">📷 ${p.cover_url?'Change cover':'Add cover photo'}<input id="coveri" type="file" accept="image/*" hidden></label>`:''}</div><div class="pf"><div class="ring big">${own?`<label style="cursor:pointer;display:block;width:100%;height:100%">${av(p,"lg")}<input id="avi" type="file" accept="image/*" hidden></label><span class="plus">+</span>`:av(p,"lg")}</div><h2>${esc(p.full_name||p.username)}</h2><div class="h">@${esc(p.username)}</div>
 <div class="cnt"><div><b>${fg}</b><span>Following</span></div><div><b id="fcount">${fr}</b><span>Followers</span></div><div><b>${kf(likes)}</b><span>Likes</span></div></div>
-<div class="btns">${own?'<button class="go" data-edit="1">Edit profile</button>':`<button class="go" data-follow="${id}" data-on="${fl&&fl.length?1:0}">${fl&&fl.length?"Following":"Follow"}</button><button class="go alt" data-friend="${id}">Add Friend</button><button class="go alt" data-chat="${id}">Message</button>`}</div>
+<div class="btns">${own?'<button class="go" data-edit="1">Edit profile</button>':`<button class="go" data-follow="${id}" data-on="${fl&&fl.length?1:0}">${fl&&fl.length?"Following":"Follow"}</button><button class="go alt" data-friend="${id}">Add Friend</button><button class="go alt" data-chat="${id}">Message</button><button class="go alt" data-report-profile="${id}">Report profile</button>`}</div>
 ${p.bio?`<div class="bio">${esc(p.bio)}</div>`:own?'<div class="bio" style="color:var(--mute)">Add a bio with Edit profile.</div>':""}</div>
 <div class="tabs"><button class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button data-ptab="reels">${ic("reels")}<span>Reels</span></button>${own?`<button data-ptab="archive"><span>Archive</span></button>`:""}</div><div class="grid" id="pg"></div>`;paintGrid("photos");
 if(own)$("#avi").onchange=async e=>{const f=e.target.files[0];if(!f)return;const path=`${me.id}/avatar-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`;
 const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);
 const {error}=await sb.from("profiles").update({avatar_url:sb.storage.from("media").getPublicUrl(path).data.publicUrl}).eq("id",me.id);error?toast(error.message):start()};
-if(own)$("#coveri").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");if(f.size>8*1024*1024)return toast("Cover photo must be under 8 MB");const ext=(f.name.split(".").pop()||"jpg").toLowerCase(),path=`${me.id}/cover-${Date.now()}.${ext}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;const {error}=await sb.from("profiles").update({cover_url:url}).eq("id",me.id);if(error)return toast(error.message);toast("Cover photo updated");profile(me.id)}}
+if(own)$("#coveri").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");if(f.size>8*1024*1024)return toast("Cover photo must be under 8 MB");const ext=(f.name.split(".").pop()||"jpg").toLowerCase(),path=`${me.id}/cover-${Date.now()}.${ext}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;const {error}=await sb.from("profiles").update({cover_url:url}).eq("id",me.id);if(error)return toast(error.message);toast("Cover photo updated");profile(me.id)};
+const reportBtn=v.querySelector("[data-report-profile]");if(reportBtn)reportBtn.onclick=async()=>{const reason=prompt("Why are you reporting this profile?","Fake account or harassment");if(reason===null)return;const {error}=await sb.from("reports").insert({reporter_id:me.id,profile_id:id,reason:reason.trim()||"Other",report_type:"profile"});if(error)return toast(error.message);toast("Profile report submitted")};
+}
 async function toggleFollow(b){const id=b.dataset.follow,on=b.dataset.on==="1";
-const r=on?await sb.from("follows").delete().match({follower:me.id,following:id}):await sb.from("follows").insert({following:id});if(r.error)return toast(r.error.message);
+if(!on){const {data:target}=await sb.from("profiles").select("who_can_follow").eq("id",id).single();if(target?.who_can_follow==="nobody")return toast("This user does not accept followers");if(target?.who_can_follow==="friends"){const {data:fr}=await sb.from("friendships").select("id").eq("status","accepted").or(`and(sender_id.eq.${me.id},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${me.id})`).limit(1);if(!fr?.length)return toast("Only friends can follow this profile")}}const r=on?await sb.from("follows").delete().match({follower:me.id,following:id}):await sb.from("follows").insert({following:id});if(r.error)return toast(r.error.message);
 b.dataset.on=on?0:1;b.textContent=on?"Follow":"Following";const n=$("#fcount");n.textContent=+n.textContent+(on?-1:1)}
 
 /* ---------- inbox / chat ---------- */
@@ -324,6 +335,44 @@ const send=async()=>{const body=$("#mi").value.trim();if(!body)return;$("#mi").v
 $("#ms").onclick=send;$("#mi").onkeydown=e=>{if(e.key==="Enter")send()}}
 function bubble(m){const box=$("#msgs");if(!box)return;const d=document.createElement("div");d.className="b"+(m.sender===me.id?" me":"");d.textContent=m.body;box.append(d);box.scrollTop=box.scrollHeight}
 function listen(){sb.channel("dm-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`receiver=eq.${me.id}`},x=>{if(x.new.sender===chatWith)bubble(x.new);else{unread++;paintUnread();toast("New message")}}).subscribe()}
+
+
+/* ---------- media / post save protection ---------- */
+/* Browser-side deterrents only. Screenshot capture cannot be reliably blocked.
+   Configure private Supabase Storage + authenticated access policies for real protection. */
+(function mediaProtection(){
+  const protect = el => {
+    if (!el || !el.tagName) return;
+    const tag = el.tagName.toLowerCase();
+    if (tag === "img" || tag === "video" || tag === "audio") {
+      el.classList.add("media-protected");
+      el.setAttribute("draggable","false");
+      if (tag === "video" || tag === "audio") {
+        el.setAttribute("controlsList","nodownload noplaybackrate");
+        el.setAttribute("disablePictureInPicture","");
+        el.setAttribute("disableRemotePlayback","");
+      }
+    }
+    if (el.querySelectorAll) el.querySelectorAll("img,video,audio").forEach(protect);
+  };
+  document.querySelectorAll("img,video,audio").forEach(protect);
+  new MutationObserver(records => records.forEach(rec => rec.addedNodes.forEach(node => {
+    if (node.nodeType === 1) protect(node);
+  }))).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener("contextmenu", e => {
+    if (e.target.closest("img,video,audio,.post,.reel,.grid,.cover-wrap")) e.preventDefault();
+  }, true);
+  document.addEventListener("dragstart", e => {
+    if (e.target.closest("img,video,audio,.post,.reel,.grid,.cover-wrap")) e.preventDefault();
+  }, true);
+  document.addEventListener("keydown", e => {
+    const k=(e.key||"").toLowerCase();
+    if ((e.ctrlKey||e.metaKey) && ["s","u"].includes(k)) { e.preventDefault();e.stopPropagation(); }
+  }, true);
+  document.addEventListener("click", e => {
+    const a=e.target.closest("a[download]"); if(a){e.preventDefault();if(typeof toast==="function")toast("Downloading media is disabled");}
+  }, true);
+})();
 
 /* ---------- boot ---------- */
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

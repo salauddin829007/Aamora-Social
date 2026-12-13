@@ -10,7 +10,6 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://hkjclwfvxvkelwgswxgt.supabase.co" crossorigin>
-<script src="supabase.js"></script>
 <style>
 :root{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb;--brand:#5b2be0;--brand2:#d63af9}
 @media(prefers-color-scheme:dark){:root{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}}
@@ -90,6 +89,7 @@ body{display:block;background:var(--bg)}
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
+<script src="supabase.js"></script>
 <script>
 // 1) Paste your own values from Supabase > Project Settings > API
 const SUPABASE_URL="https://hkjclwfvxvkelwgswxgt.supabase.co", SUPABASE_ANON_KEY="sb_publishable_Fvw9KpD_Bi_mfCOtOHXAcg_L4MHcSjX";
@@ -162,12 +162,27 @@ async function countUnread(){const seen=+localStorage.getItem("seen"+me.id)||0;c
 const Q="*,profiles!posts_user_id_fkey(id,username,avatar_url),likes(count),comments(count)";
 async function mineLikes(ids){if(!ids.length)return new Set();const {data}=await sb.from("likes").select("post_id").eq("user_id",me.id).in("post_id",ids);return new Set((data||[]).map(x=>x.post_id))}
 function card(p,liked){return`<article class="post" data-post="${p.id}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":"🌐 Public"}</small></div></div>${p.caption?`<p class="cap">${esc(p.caption)}</p>`:""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
-async function home(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';
-let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_PAGE-1);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);const [{data,error},{data:mem}]=await Promise.all([feedQ,sb.from("profiles").select("id,username,avatar_url").neq("id",me.id).order("created_at",{ascending:false}).limit(12)]);
-if(error)return v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;
-const m=await mineLikes(data.map(p=>p.id));
-const stories=`<div class="stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button>${(mem||[]).map(p=>`<button class="story" data-u="${p.id}"><div class="ring">${av(p)}</div><span>${esc(p.username)}</span></button>`).join("")}</div>`;
-v.innerHTML=stories+(data.length?data.map(p=>card(p,m.has(p.id))).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!sharedPost?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"")}
+async function home(){
+ const v=$("#view");
+ v.innerHTML='<p class="mut">Loading your feed…</p>';
+ let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");
+ if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);
+ feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_PAGE-1);
+ const sharedPost=new URLSearchParams(location.search).get("post");
+ if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
+ const {data,error}=await feedQ;
+ if(error)return v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;
+ const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button></div>`;
+ v.innerHTML=stories+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!sharedPost?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ // Non-critical data is loaded after the first posts are already visible.
+ mineLikes(data.map(p=>p.id)).then(m=>{
+  data.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
+ }).catch(()=>{});
+ sb.from("profiles").select("id,username,avatar_url").neq("id",me.id).order("created_at",{ascending:false}).limit(12).then(({data:mem})=>{
+  const box=$("#home-stories");if(!box||!mem)return;
+  box.insertAdjacentHTML("beforeend",mem.map(p=>`<button class="story" data-u="${p.id}"><div class="ring">${av(p)}</div><span>${esc(p.username)}</span></button>`).join(""));
+ }).catch(()=>{});
+}
 const FEED_PAGE=8;
 async function loadMore(btn){const from=+btn.dataset.more;btn.disabled=true;btn.textContent="Loading…";let q=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
 const {data,error}=await q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(from,from+FEED_PAGE-1);if(error){btn.disabled=false;btn.textContent="Load more";return toast(error.message)}

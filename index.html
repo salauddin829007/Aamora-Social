@@ -71,6 +71,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .sheet{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:16px}.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.settings-head h2{font-size:21px}.settings-close{font-size:26px;color:var(--mute);width:34px;height:34px}.setting-group{border:1px solid var(--line);border-radius:15px;margin:10px 0;overflow:hidden}.setting-group h4{padding:12px 13px 5px;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.7px}.setting-row{width:100%;display:flex;align-items:center;gap:12px;padding:13px;border-top:1px solid var(--line);text-align:left}.setting-row:first-of-type{border-top:0}.setting-row .si{width:34px;height:34px;border-radius:11px;background:var(--chip);display:grid;place-items:center;color:var(--brand);flex:none}.setting-row .st{flex:1;min-width:0}.setting-row b{display:block;font-size:14px}.setting-row small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.setting-row .arr{color:var(--mute);font-size:20px}.setting-note{color:var(--mute);font-size:12px;line-height:1.5;padding:8px 3px}.setting-row select{max-width:120px;padding:7px;border-radius:9px;background:var(--chip);border:1px solid var(--line)}
 .no-save img,.no-save video{ -webkit-user-drag:none; user-select:none}.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#14122b;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;z-index:9;max-width:90%;text-align:center}
 .splash{margin:auto;text-align:center;display:grid;gap:14px;justify-items:center}.splash img{width:84px;height:84px;border-radius:22px}.splash b{font-size:26px;background:linear-gradient(90deg,#5b2be0,#d63af9);-webkit-background-clip:text;background-clip:text;color:transparent}.splash i{width:26px;height:26px;border-radius:50%;border:3px solid #e6defb;border-top-color:#5b2be0;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.splash i{animation:none}}
+
+@media(min-width:900px){
+body{display:block;background:var(--bg)}
+#app{width:100%;max-width:none;height:100%;border-radius:0;display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.nav,.nav.dark{grid-column:1;grid-row:1/3;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:18px 14px;border-top:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.nav button{flex-direction:row;justify-content:flex-start;gap:14px;width:auto;font-size:16px;padding:12px 16px;border-radius:14px}
+.nav button:hover{background:var(--chip)}
+.nav .add{order:-1;margin-bottom:10px;height:48px;width:auto;justify-content:center}.nav .add::after{content:"Create post";font-size:15px}
+.nav .dot{top:8px;right:auto;left:34px}
+.top{grid-column:2;grid-row:1;padding:14px max(20px,calc((100% - 720px)/2))}
+#view{grid-column:2;grid-row:2;padding-inline:max(16px,calc((100% - 720px)/2))}
+.reels{border-radius:18px;height:calc(100% - 12px)}
+.sheet{align-items:center;justify-content:center}.sheet>div{width:min(560px,92%);border-radius:22px}
+.auth{max-width:420px}
+}
 </style>
 </head>
 <body>
@@ -171,6 +186,7 @@ else if(b=t.closest("[data-follow]"))toggleFollow(b);
 else if(b=t.closest("[data-friend]")){const {error}=await sb.from("friendships").insert({sender_id:me.id,receiver_id:b.dataset.friend});toast(error?(error.code==="23505"?"Friend request already sent":error.message):"Friend request sent");if(!error)b.textContent="Request sent";}
 else if(b=t.closest("[data-rf]")){const r=await sb.from("follows").insert({following:b.dataset.rf});toast(r.error?(r.error.code==="23505"?"Already following":r.error.message):"Following");if(!r.error)b.querySelector("i").remove()}
 else if(b=t.closest("[data-more]"))loadMore(b);
+else if(t.closest("[data-invite]")){const u=location.origin;if(navigator.share)navigator.share({title:"AAMORA Social",text:"Join me on AAMORA Social",url:u}).catch(()=>{});else{try{navigator.clipboard.writeText(u)}catch(_){}toast("Link copied. Send it to your friends.")}}
 else if(b=t.closest("[data-rt]")){reelTab=b.dataset.rt;reels()}
 else if(b=t.closest("[data-ptab]"))paintGrid(b.dataset.ptab)
 else if(t.closest("[data-edit]"))editProfile();
@@ -356,7 +372,7 @@ b.dataset.on=on?0:1;b.textContent=on?"Follow":"Following";const n=$("#fcount");n
 /* ---------- inbox / chat ---------- */
 async function chat(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';
 const {data}=await sb.from("profiles").select("id,username,full_name,avatar_url").neq("id",me.id).order("created_at",{ascending:false}).limit(50);
-v.innerHTML=(data||[]).map(p=>`<div class="row" data-chat="${p.id}">${av(p)}<div><b>${esc(p.full_name||p.username)}</b><br><small style="color:var(--mute)">@${esc(p.username)}</small></div></div>`).join("")||'<p class="mut">No other members yet. Invite a friend!</p>'}
+v.innerHTML=((data||[]).map(p=>`<div class="row" data-chat="${p.id}">${av(p)}<div><b>${esc(p.full_name||p.username)}</b><br><small style="color:var(--mute)">@${esc(p.username)}</small></div></div>`).join("")||'<p class="mut">No other members yet. Invite a friend!</p>')+`<div class="mut"><p style="margin-bottom:12px">Want to chat with more people? Invite your friends to AAMORA Social.</p><button class="go" data-invite="1" style="max-width:260px">Invite friends</button></div>`}
 async function openChat(uid){$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==="chat"));$("#nav").classList.remove("dark");setTop("chat");localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread();chatWith=uid;const {data:o}=await sb.from("profiles").select("username,avatar_url").eq("id",uid).single();
 const {data}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order("created_at",{ascending:false}).limit(100);
 $("#view").innerHTML=`<div class="chat"><div class="row" style="cursor:default">${av(o)}<b>@${esc(o?o.username:"")}</b></div><div class="msgs" id="msgs"></div><div class="cbar"><input id="mi" maxlength="1000" placeholder="Message…" aria-label="Message"><button id="ms">Send</button></div></div>`;

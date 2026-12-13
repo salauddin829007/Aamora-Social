@@ -1,3 +1,37 @@
-self.addEventListener("install",()=>self.skipWaiting());
-self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch",()=>{});
+// AAMORA Social service worker: opens instantly and keeps working on a weak connection.
+// Change VERSION whenever you upload a new index.html so phones pick up the update.
+const VERSION="v4";
+const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media-"+VERSION;
+const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png"];
+
+self.addEventListener("install",e=>{
+  e.waitUntil(caches.open(SHELL).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))).then(()=>self.skipWaiting()));
+});
+self.addEventListener("activate",e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==SHELL&&k!==MEDIA).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+
+async function trim(name,max){const c=await caches.open(name),ks=await c.keys();if(ks.length>max)await Promise.all(ks.slice(0,ks.length-max).map(k=>c.delete(k)))}
+
+self.addEventListener("fetch",e=>{
+  const r=e.request;
+  if(r.method!=="GET")return;
+  const u=new URL(r.url);
+
+  // photos from Supabase storage: cache after first view (videos are streamed, not cached)
+  if(u.pathname.includes("/storage/v1/object/public/")){
+    if(r.headers.has("range")||/\.(mp4|mov|webm|m4v)$/i.test(u.pathname))return;
+    e.respondWith(caches.open(MEDIA).then(async c=>{
+      const hit=await c.match(r);if(hit)return hit;
+      const res=await fetch(r);if(res.ok){c.put(r,res.clone());trim(MEDIA,80)}return res}));
+    return;
+  }
+  // database, login and realtime calls: always live
+  if(u.origin!==location.origin)return;
+
+  // app files: show the saved copy at once, refresh it in the background
+  e.respondWith(caches.open(SHELL).then(async c=>{
+    const hit=await c.match(r,{ignoreSearch:true});
+    const net=fetch(r).then(res=>{if(res.ok)c.put(r,res.clone());return res}).catch(()=>hit);
+    return hit||net}));
+});

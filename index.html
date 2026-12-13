@@ -9,7 +9,8 @@
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<link rel="preconnect" href="https://hkjclwfvxvkelwgswxgt.supabase.co" crossorigin>
+<script src="supabase.js"></script>
 <style>
 :root{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb;--brand:#5b2be0;--brand2:#d63af9}
 @media(prefers-color-scheme:dark){:root{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}}
@@ -69,10 +70,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cbar{display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}.cbar input{margin:0;border-radius:20px}.cbar button{background:var(--brand);color:#fff;border-radius:20px;padding:0 16px;font-weight:700}
 .sheet{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:16px}.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.settings-head h2{font-size:21px}.settings-close{font-size:26px;color:var(--mute);width:34px;height:34px}.setting-group{border:1px solid var(--line);border-radius:15px;margin:10px 0;overflow:hidden}.setting-group h4{padding:12px 13px 5px;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.7px}.setting-row{width:100%;display:flex;align-items:center;gap:12px;padding:13px;border-top:1px solid var(--line);text-align:left}.setting-row:first-of-type{border-top:0}.setting-row .si{width:34px;height:34px;border-radius:11px;background:var(--chip);display:grid;place-items:center;color:var(--brand);flex:none}.setting-row .st{flex:1;min-width:0}.setting-row b{display:block;font-size:14px}.setting-row small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.setting-row .arr{color:var(--mute);font-size:20px}.setting-note{color:var(--mute);font-size:12px;line-height:1.5;padding:8px 3px}.setting-row select{max-width:120px;padding:7px;border-radius:9px;background:var(--chip);border:1px solid var(--line)}
 .no-save img,.no-save video{ -webkit-user-drag:none; user-select:none}.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#14122b;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;z-index:9;max-width:90%;text-align:center}
+.splash{margin:auto;text-align:center;display:grid;gap:14px;justify-items:center}.splash img{width:84px;height:84px;border-radius:22px}.splash b{font-size:26px;background:linear-gradient(90deg,#5b2be0,#d63af9);-webkit-background-clip:text;background-clip:text;color:transparent}.splash i{width:26px;height:26px;border-radius:50%;border:3px solid #e6defb;border-top-color:#5b2be0;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.splash i{animation:none}}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
 <script>
 // 1) Paste your own values from Supabase > Project Settings > API
 const SUPABASE_URL="https://hkjclwfvxvkelwgswxgt.supabase.co", SUPABASE_ANON_KEY="sb_publishable_Fvw9KpD_Bi_mfCOtOHXAcg_L4MHcSjX";
@@ -86,8 +88,27 @@ const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg
 const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?"Just now":s<3600?Math.floor(s/60)+"m":s<86400?Math.floor(s/3600)+"h":Math.floor(s/86400)+"d"};
 const kf=n=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1).replace(".0","")+"K":n;
 function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=document.createElement("div");e.className="toast";e.textContent=t;root.append(e);setTimeout(()=>e.remove(),2600)}
-const av=(p,c="")=>p&&p.avatar_url?`<img class="av ${c}" src="${esc(p.avatar_url)}" alt="">`:`<div class="av ${c}">${esc(((p&&p.username)||"?")[0].toUpperCase())}</div>`;
+const av=(p,c="")=>p&&p.avatar_url?`<img loading="lazy" decoding="async" class="av ${c}" src="${esc(p.avatar_url)}" alt="">`:`<div class="av ${c}">${esc(((p&&p.username)||"?")[0].toUpperCase())}</div>`;
 const media=p=>p.media_type==="image"?`<img class="m" src="${esc(p.media_url)}" alt="" loading="lazy" draggable="false">`:p.media_type==="video"?`<video class="m" src="${esc(p.media_url)}" controls playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture></video>`:"";
+
+/* ---------- media rules: photo max 5 MB, video max 100 MB and 1080p; big photos shrink to 1080p ---------- */
+const MAX_PHOTO=5*1024*1024,MAX_VIDEO=100*1024*1024,MAX_SIDE=1080;
+const mbs=n=>(n/1048576).toFixed(1)+" MB";
+function loadImg(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u})}
+function videoSize(f){return new Promise(ok=>{const u=URL.createObjectURL(f),v=document.createElement("video");let done=false;const fin=r=>{if(done)return;done=true;URL.revokeObjectURL(u);ok(r)};v.preload="metadata";v.muted=true;v.onloadedmetadata=()=>fin({w:v.videoWidth,h:v.videoHeight});v.onerror=()=>fin(null);setTimeout(()=>fin(null),6000);v.src=u})}
+async function prepareMedia(f){
+if(f.type.startsWith("video/")){
+ if(f.size>MAX_VIDEO)return{error:`Video is ${mbs(f.size)}. The limit is 100 MB.`};
+ const d=await videoSize(f);if(d&&d.w&&d.h&&Math.min(d.w,d.h)>MAX_SIDE)return{error:`Video is ${d.w}x${d.h}. Please use 1080p or lower.`};
+ return{file:f}}
+if(!f.type.startsWith("image/"))return{error:"Please choose a photo or a video."};
+if(f.size>MAX_PHOTO)return{error:`Photo is ${mbs(f.size)}. The limit is 5 MB.`};
+if(f.type==="image/gif")return{file:f};
+try{const img=await loadImg(f),w=img.naturalWidth,h=img.naturalHeight,m=Math.min(w,h);
+ if(m<=MAX_SIDE)return{file:f};
+ const k=MAX_SIDE/m,c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));if(!blob)return{file:f};
+ return{file:new File([blob],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}),resized:true}}catch(e){return{file:f}}}
 
 /* ---------- auth ---------- */
 function authView(mode="login"){const su=mode==="signup";
@@ -294,9 +315,9 @@ function create(){$("#view").innerHTML=`<div class="f"><textarea id="cp" maxleng
 <input id="ptags" maxlength="160" placeholder="@ Tag usernames, comma separated">
 <select id="pvisibility" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);margin-bottom:10px;color:var(--ink)"><option value="public">🌐 Public — সবাই দেখতে পারবে</option><option value="friends">👥 Friends — শুধু বন্ধুরা</option><option value="only_me">🔒 Only Me — শুধু আমি</option></select>
 <label style="display:flex;gap:9px;align-items:center;margin:8px 0 12px;font-size:14px"><input id="adultflag" type="checkbox" style="width:19px;height:19px"> Mark this post 18+ / sensitive</label><label class="pick">📷 Add photo or video<input id="cf" type="file" accept="image/*,video/*" hidden></label><div id="pv"></div><button class="go" id="pb">Post</button></div>`;
-let f=null;$("#cf").onchange=e=>{f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img class="pv" src="${u}" alt="Preview">`};
+let f=null;$("#cf").onchange=async e=>{f=e.target.files[0];if(!f)return;{const r=await prepareMedia(f);if(r.error){f=null;e.target.value="";$("#pv").innerHTML="";return toast(r.error)}f=r.file;if(r.resized)toast("Photo reduced to 1080p")}const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img loading="lazy" decoding="async" class="pv" src="${u}" alt="Preview">`};
 $("#pb").onclick=async()=>{const caption=$("#cp").value.trim();if(!caption&&!f)return toast("Write something or add a photo or video");
-if(f&&f.size>50*1024*1024)return toast("File is over 50 MB");const b=$("#pb");b.disabled=true;b.textContent="Posting…";
+if(f&&f.size>(f.type.startsWith("video/")?MAX_VIDEO:MAX_PHOTO))return toast("File is too large");const b=$("#pb");b.disabled=true;b.textContent="Posting…";
 let media_url=null,media_type="text";
 if(f){const path=`${me.id}/${Date.now()}.${(f.name.split(".").pop()||"bin").toLowerCase()}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});
 if(up.error){b.disabled=false;b.textContent="Post";return toast(up.error.message)}media_url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;media_type=f.type.startsWith("video")?"video":"image"}
@@ -312,16 +333,16 @@ c(sb.from("follows").select("*",{count:"exact",head:true}).eq("following",id)),c
 sb.from("follows").select("follower").eq("follower",me.id).eq("following",id),sb.from("posts").select("id,user_id,caption,media_url,media_type,archived,pinned,likes(count)").eq("user_id",id).order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(100)]);
 if(!p)return v.innerHTML='<p class="mut">Profile not found.</p>';
 pPosts=posts||[];const likes=pPosts.reduce((a,x)=>a+x.likes[0].count,0);
-v.innerHTML=`<div class="cover-wrap">${p.cover_url?`<img src="${esc(p.cover_url)}" alt="Cover photo">`:''}${own?`<label class="cover-edit">📷 ${p.cover_url?'Change cover':'Add cover photo'}<input id="coveri" type="file" accept="image/*" hidden></label>`:''}</div><div class="pf"><div class="ring big">${own?`<label style="cursor:pointer;display:block;width:100%;height:100%">${av(p,"lg")}<input id="avi" type="file" accept="image/*" hidden></label><span class="plus">+</span>`:av(p,"lg")}</div><h2>${esc(p.full_name||p.username)}</h2><div class="h">@${esc(p.username)}</div>
+v.innerHTML=`<div class="cover-wrap">${p.cover_url?`<img loading="lazy" decoding="async" src="${esc(p.cover_url)}" alt="Cover photo">`:''}${own?`<label class="cover-edit">📷 ${p.cover_url?'Change cover':'Add cover photo'}<input id="coveri" type="file" accept="image/*" hidden></label>`:''}</div><div class="pf"><div class="ring big">${own?`<label style="cursor:pointer;display:block;width:100%;height:100%">${av(p,"lg")}<input id="avi" type="file" accept="image/*" hidden></label><span class="plus">+</span>`:av(p,"lg")}</div><h2>${esc(p.full_name||p.username)}</h2><div class="h">@${esc(p.username)}</div>
 <div class="cnt"><div><b>${fg}</b><span>Following</span></div><div><b id="fcount">${fr}</b><span>Followers</span></div><div><b>${kf(likes)}</b><span>Likes</span></div></div>
 <div class="btns">${own?'<button class="go" data-edit="1">Edit profile</button><button class="go alt" id="viewsas">Views As</button>':`<button class="go" data-follow="${id}" data-on="${fl&&fl.length?1:0}">${fl&&fl.length?"Following":"Follow"}</button><button class="go alt" data-friend="${id}">Add Friend</button><button class="go alt" data-chat="${id}">Message</button><button class="go alt" id="reportprofile">Report</button>`}</div>
 ${p.bio?`<div class="bio">${esc(p.bio)}</div>`:own?'<div class="bio" style="color:var(--mute)">Add a bio with Edit profile.</div>':""}</div>
 <div class="tabs"><button class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button data-ptab="reels">${ic("reels")}<span>Reels</span></button>${own?`<button data-ptab="archive"><span>Archive</span></button>`:""}</div><div class="grid" id="pg"></div>`;paintGrid("photos");
 if(own){const vb=$("#viewsas");if(vb)vb.onclick=()=>{const a=sheet(`<h3>Views As — Public preview</h3><p class="setting-note">This preview shows your public profile header. Friends-only and private posts are hidden from strangers by database policies.</p><div style="padding:14px;text-align:center"><b>${esc(p.full_name||p.username)}</b><p>@${esc(p.username)}</p><p>${esc(p.bio||"")}</p></div><button class="go alt" id="closepreview">Close</button>`);a.querySelector("#closepreview").onclick=()=>a.remove()}}else{const rb=$("#reportprofile");if(rb)rb.onclick=async()=>{const reason=prompt("Why are you reporting this profile?","Inappropriate profile");if(reason===null)return;const {error}=await sb.from("profile_reports").insert({profile_id:id,reporter_id:me.id,reason:reason.trim()||"Other"});error?toast(error.message):toast("Profile report submitted")}}
-if(own)$("#avi").onchange=async e=>{const f=e.target.files[0];if(!f)return;const path=`${me.id}/avatar-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`;
+if(own)$("#avi").onchange=async e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");{const r=await prepareMedia(f);if(r.error)return toast(r.error);f=r.file}const path=`${me.id}/avatar-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`;
 const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);
 const {error}=await sb.from("profiles").update({avatar_url:sb.storage.from("media").getPublicUrl(path).data.publicUrl}).eq("id",me.id);error?toast(error.message):start()};
-if(own)$("#coveri").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");if(f.size>8*1024*1024)return toast("Cover photo must be under 8 MB");const ext=(f.name.split(".").pop()||"jpg").toLowerCase(),path=`${me.id}/cover-${Date.now()}.${ext}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;const {error}=await sb.from("profiles").update({cover_url:url}).eq("id",me.id);if(error)return toast(error.message);toast("Cover photo updated");profile(me.id)}}
+if(own)$("#coveri").onchange=async e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");{const r=await prepareMedia(f);if(r.error)return toast(r.error);f=r.file}const ext=(f.name.split(".").pop()||"jpg").toLowerCase(),path=`${me.id}/cover-${Date.now()}.${ext}`;const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;const {error}=await sb.from("profiles").update({cover_url:url}).eq("id",me.id);if(error)return toast(error.message);toast("Cover photo updated");profile(me.id)}}
 async function toggleFollow(b){const id=b.dataset.follow,on=b.dataset.on==="1";
 const r=on?await sb.from("follows").delete().match({follower:me.id,following:id}):await sb.from("follows").insert({following:id});if(r.error)return toast(r.error.message);
 b.dataset.on=on?0:1;b.textContent=on?"Follow":"Following";const n=$("#fcount");n.textContent=+n.textContent+(on?-1:1)}

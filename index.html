@@ -102,7 +102,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const aamoraDiag=[];
 function diagRecord(kind,message,stack){
   try{
-    const clean=v=>String(v||"").replace(/https?:\\/\\/[^\\s)]+/g,"[URL]").replace(/(token|password|authorization|apikey|api_key)\\s*[:=]\\s*[^\\s,;]+/ig,"$1=[REDACTED]").slice(0,900);
+    const clean=v=>String(v||"").replace(/https?:\/\/[^\s)]+/g,"[URL]").replace(/(token|password|authorization|apikey|api_key)\s*[:=]\s*[^\s,;]+/ig,"$1=[REDACTED]").slice(0,900);
     aamoraDiag.push({kind,message:clean(message),stack:clean(stack)});
     if(aamoraDiag.length>8)aamoraDiag.shift();
   }catch(_){}

@@ -177,7 +177,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 
 /* ---------- shell ---------- */
 const NAV=[["home","Home","home"],["reels","Reels","reels"],["create","","plus"],["chat","Inbox","inbox"],["me","Profile","user"]];
-async async function start(){
+async function start(){
 applyTheme(localStorage.getItem("aamora-theme")||"system");
 if(!me)return authView();
 root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Loading your account…</p></div>';

@@ -607,13 +607,12 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches
  if(!bar){bar=t._bn=document.createElement("div");bar.className="bnsug";t.insertAdjacentElement("afterend",bar)}
  bar.hidden=false;bar.innerHTML=`<button type="button">${bn}</button>`;const b=bar.firstChild;b.onmousedown=ev=>ev.preventDefault();
  b.onclick=()=>{const i=t.selectionStart,pre=t.value.slice(0,i).replace(/[A-Za-z]+$/,bn+" ");t.value=pre+t.value.slice(i);t.setSelectionRange(pre.length,pre.length);bar.hidden=true;t.focus()}});
-/* ---------- in-app audio calls (WebRTC; signalling over Supabase Realtime) ---------- */
+/* ---------- in-app audio calls (WebRTC; signalling goes through the call_signals table: friends only, real sender) ---------- */
 const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}]};
 let callCh=null,call=null,ringTimer=null,ringCtx=null;
 const gid=id=>document.getElementById(id);
-function initCalls(){if(callCh||!me)return;callCh=sb.channel("call:"+me.id,{config:{broadcast:{self:false}}}).on("broadcast",{event:"sig"},({payload:p})=>onSig(p)).subscribe()}
-const outCh=to=>new Promise(res=>{const ch=sb.channel("call:"+to,{config:{broadcast:{self:false}}});ch.subscribe(s=>{if(s==="SUBSCRIBED")res(ch)})});
-const raw=async(c,type,data={})=>{const ch=await c.out;ch.send({type:"broadcast",event:"sig",payload:{type,from:me.id,...data}})};
+function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id})).subscribe()}
+const raw=(c,type,data={})=>sb.from("call_signals").insert({receiver_id:c.peer,type,data});
 const sig=(type,data)=>call&&raw(call,type,data);
 function startRing(){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();const beep=()=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=480;g.gain.value=.08;o.connect(g);g.connect(ringCtx.destination);o.start();o.stop(ringCtx.currentTime+.4)};beep();ringCtx._i=setInterval(beep,1200)}catch(_){}if(navigator.vibrate)navigator.vibrate([400,300,400,300,400])}
 function stopRing(){if(ringCtx){clearInterval(ringCtx._i);try{ringCtx.close()}catch(_){}ringCtx=null}if(navigator.vibrate)navigator.vibrate(0)}
@@ -632,8 +631,9 @@ async function startCall(uid,p2){
  if(call)return toast("You are already in a call");
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
  let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
- call={peer:uid,role:"caller",stream,out:outCh(uid),pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
- callUI("Calling…",false);sig("invite",{name:prof.username,avatar:prof.avatar_url});
+ call={peer:uid,role:"caller",stream,pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
+ callUI("Calling…",false);
+ const inv=await raw(call,"invite");if(inv.error){endCall(false,/friend|policy|row-level/i.test(inv.error.message)?"You can only call your friends":inv.error.message);return}
  ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
 async function acceptCall(){
  if(!call)return;stopRing();clearTimeout(ringTimer);
@@ -643,8 +643,10 @@ async function flushIce(){for(const c of call.pending.splice(0))call.pc.addIceCa
 async function onSig(p){
  if(!p||!p.type||p.from===me.id)return;
  if(p.type==="invite"){
-  if(call){const ch=await outCh(p.from);ch.send({type:"broadcast",event:"sig",payload:{type:"busy",from:me.id}});setTimeout(()=>sb.removeChannel(ch),1500);return}
-  call={peer:p.from,role:"callee",out:outCh(p.from),pending:[],name:p.name||"user",av:av({username:p.name||"?",avatar_url:p.avatar})};
+  if(call){raw({peer:p.from},"busy");return}
+  const {data:pr}=await sb.from("profiles").select("username,avatar_url").eq("id",p.from).single();const nm=(pr&&pr.username)||"user";
+  if(call){raw({peer:p.from},"busy");return}
+  call={peer:p.from,role:"callee",pending:[],name:nm,av:av({username:nm,avatar_url:pr&&pr.avatar_url})};
   callUI("Incoming call…",true);startRing();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
  if(!call||p.from!==call.peer)return;
  try{
@@ -658,7 +660,7 @@ function endCall(notify,msg){
  if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);
  if(notify)raw(c,"end");
  try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
- c.out.then(ch=>setTimeout(()=>sb.removeChannel(ch),1500));
+ setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},3000);
  const d=gid("callui");if(d)d.remove();if(msg)toast(msg)}
 addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- groups and pages ---------- */

@@ -118,6 +118,8 @@ html.nav-right .nav .dot,html.nav-left .nav .dot{top:-2px;right:10px}
 html.fest-on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #006a4e,0 0 0 6px #f42a41}
 .dsv{width:100%;padding:60px 10px;background:var(--chip);color:var(--mute);font-weight:600}
 .bnsug{display:flex;gap:6px;padding:4px 0}.bnsug[hidden]{display:none}.bnsug button{padding:6px 14px;border-radius:14px;background:var(--chip);font-size:18px;font-weight:600}
+#callui{position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#2a0f7a,#0d0a3a);color:#fff;text-align:center}
+#callui .cbtns{display:flex;gap:22px;margin-top:40px}#callui .cbtns button{border-radius:30px;padding:16px 26px;font-size:16px;font-weight:700;color:#fff}#callui .cr{background:#e11d48}#callui .cg{background:#16a34a}#callui .cm{background:#ffffff33}
 .skel{padding:14px 16px;display:grid;gap:10px}.skel i{display:block;border-radius:12px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:skl 1.2s linear infinite}@keyframes skl{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel i{animation:none}}
 .edrow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.edrow button{flex:none;padding:8px 14px;border-radius:18px;background:var(--chip);font-weight:600;font-size:13px}.edrow .on{background:var(--brand);color:#fff}.mus{padding:0 14px 10px;font-size:14px}.mus audio{width:100%;margin-top:6px;height:36px}
 </style>
@@ -561,13 +563,13 @@ const {data}=await sb.from("profiles").select("id,username,full_name,avatar_url"
 v.innerHTML=((data||[]).map(p=>`<div class="row" data-chat="${p.id}">${av(p)}<div><b>${esc(p.full_name||p.username)}</b><br><small style="color:var(--mute)">@${esc(p.username)}</small></div></div>`).join("")||'<p class="mut">No other members yet. Invite a friend!</p>')+`<div class="mut"><p style="margin-bottom:12px">Want to chat with more people? Invite your friends to AAMORA Social.</p><button class="go" data-invite="1" style="max-width:260px">Invite friends</button></div>`}
 async function openChat(uid){$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==="chat"));$("#nav").classList.remove("dark");setTop("chat");localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread();chatWith=uid;const {data:o}=await sb.from("profiles").select("username,avatar_url").eq("id",uid).single();
 const {data}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order("created_at",{ascending:false}).limit(100);
-$("#view").innerHTML=`<div class="chat"><div class="row" style="cursor:default">${av(o)}<b>@${esc(o?o.username:"")}</b></div><div class="msgs" id="msgs"></div><div class="cbar"><input id="mi" maxlength="1000" placeholder="Message…" aria-label="Message"><button id="ms">Send</button></div></div>`;
+$("#view").innerHTML=`<div class="chat"><div class="row" style="cursor:default">${av(o)}<b>@${esc(o?o.username:"")}</b><button class="go alt" id="callbtn" aria-label="Voice call" style="margin-left:auto;width:auto;padding:8px 16px">📞</button></div><div class="msgs" id="msgs"></div><div class="cbar"><input id="mi" maxlength="1000" placeholder="Message…" aria-label="Message"><button id="ms">Send</button></div></div>`;
 (data||[]).reverse().forEach(m=>bubble(m));
 const send=async()=>{const body=$("#mi").value.trim();if(!body)return;$("#mi").value="";const {data:m,error}=await sb.from("messages").insert({receiver:uid,body}).select().single();error?toast(error.message):bubble(m)};
-$("#ms").onclick=send;$("#mi").onkeydown=e=>{if(e.key==="Enter")send()}}
+$("#callbtn").onclick=()=>startCall(uid,o);$("#ms").onclick=send;$("#mi").onkeydown=e=>{if(e.key==="Enter")send()}}
 function bubble(m){const box=$("#msgs");if(!box)return;const d=document.createElement("div");d.className="b"+(m.sender===me.id?" me":"");d.textContent=m.body;box.append(d);box.scrollTop=box.scrollHeight}
 function playUiSound(kind){const key=kind==="message"?"aamora-msg-sound":"aamora-notif-sound";if(localStorage.getItem(key)==="0")return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=kind==="message"?660:880;g.gain.value=.045;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.11);o.onended=()=>c.close()}catch(_){}}
-function listen(){sb.channel("dm-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`receiver=eq.${me.id}`},x=>{if(x.new.sender===chatWith){bubble(x.new);playUiSound("message")}else{unread++;paintUnread();playUiSound("notification");toast("New message")}}).subscribe()}
+function listen(){initCalls();sb.channel("dm-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`receiver=eq.${me.id}`},x=>{if(x.new.sender===chatWith){bubble(x.new);playUiSound("message")}else{unread++;paintUnread();playUiSound("notification");toast("New message")}}).subscribe()}
 
 /* ---------- media save deterrence (cannot prevent screenshots or external capture) ---------- */
 document.addEventListener("contextmenu",e=>{if(e.target.closest("img,video,.post,.reel"))e.preventDefault()});
@@ -600,6 +602,60 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches
  if(!bar){bar=t._bn=document.createElement("div");bar.className="bnsug";t.insertAdjacentElement("afterend",bar)}
  bar.hidden=false;bar.innerHTML=`<button type="button">${bn}</button>`;const b=bar.firstChild;b.onmousedown=ev=>ev.preventDefault();
  b.onclick=()=>{const i=t.selectionStart,pre=t.value.slice(0,i).replace(/[A-Za-z]+$/,bn+" ");t.value=pre+t.value.slice(i);t.setSelectionRange(pre.length,pre.length);bar.hidden=true;t.focus()}});
+/* ---------- in-app audio calls (WebRTC; signalling over Supabase Realtime) ---------- */
+const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}]};
+let callCh=null,call=null,ringTimer=null,ringCtx=null;
+const gid=id=>document.getElementById(id);
+function initCalls(){if(callCh||!me)return;callCh=sb.channel("call:"+me.id,{config:{broadcast:{self:false}}}).on("broadcast",{event:"sig"},({payload:p})=>onSig(p)).subscribe()}
+const outCh=to=>new Promise(res=>{const ch=sb.channel("call:"+to,{config:{broadcast:{self:false}}});ch.subscribe(s=>{if(s==="SUBSCRIBED")res(ch)})});
+const raw=async(c,type,data={})=>{const ch=await c.out;ch.send({type:"broadcast",event:"sig",payload:{type,from:me.id,...data}})};
+const sig=(type,data)=>call&&raw(call,type,data);
+function startRing(){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();const beep=()=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=480;g.gain.value=.08;o.connect(g);g.connect(ringCtx.destination);o.start();o.stop(ringCtx.currentTime+.4)};beep();ringCtx._i=setInterval(beep,1200)}catch(_){}if(navigator.vibrate)navigator.vibrate([400,300,400,300,400])}
+function stopRing(){if(ringCtx){clearInterval(ringCtx._i);try{ringCtx.close()}catch(_){}ringCtx=null}if(navigator.vibrate)navigator.vibrate(0)}
+function callUI(status,incoming){let d=gid("callui");if(!d){d=document.createElement("div");d.id="callui";document.body.append(d)}
+ d.innerHTML=`<audio id="caudio" autoplay playsinline></audio><div style="zoom:2.6;margin-bottom:18px">${call.av}</div><h2 style="margin:0">@${esc(call.name)}</h2><p id="cst" style="margin:0;opacity:.8">${status}</p><div class="cbtns">${incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button><button id="cend" class="cr">End</button>'}</div>`;
+ if(gid("cend"))gid("cend").onclick=()=>endCall(true,"Call ended");
+ if(gid("cmute"))gid("cmute").onclick=e=>{const t=call.stream.getAudioTracks()[0];t.enabled=!t.enabled;e.target.textContent=t.enabled?"Mute":"Unmute"};
+ if(gid("cdec"))gid("cdec").onclick=()=>{raw(call,"decline");endCall(false,"")};
+ if(gid("cacc"))gid("cacc").onclick=acceptCall}
+const mic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+function mkPc(){const pc=new RTCPeerConnection(ICE);call.pc=pc;call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
+ pc.onicecandidate=e=>{if(e.candidate)sig("ice",{c:e.candidate})};
+ pc.ontrack=e=>{const a=gid("caudio");if(a){a.srcObject=e.streams[0];a.play().catch(()=>{})}};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
+async function startCall(uid,p2){
+ if(call)return toast("You are already in a call");
+ if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
+ let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
+ call={peer:uid,role:"caller",stream,out:outCh(uid),pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
+ callUI("Calling…",false);sig("invite",{name:prof.username,avatar:prof.avatar_url});
+ ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
+async function acceptCall(){
+ if(!call)return;stopRing();clearTimeout(ringTimer);
+ try{call.stream=await mic()}catch(_){raw(call,"decline");endCall(false,"Allow the microphone to answer calls");return}
+ callUI("Connecting…",false);mkPc();sig("accept")}
+async function flushIce(){for(const c of call.pending.splice(0))call.pc.addIceCandidate(c).catch(()=>{})}
+async function onSig(p){
+ if(!p||!p.type||p.from===me.id)return;
+ if(p.type==="invite"){
+  if(call){const ch=await outCh(p.from);ch.send({type:"broadcast",event:"sig",payload:{type:"busy",from:me.id}});setTimeout(()=>sb.removeChannel(ch),1500);return}
+  call={peer:p.from,role:"callee",out:outCh(p.from),pending:[],name:p.name||"user",av:av({username:p.name||"?",avatar_url:p.avatar})};
+  callUI("Incoming call…",true);startRing();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
+ if(!call||p.from!==call.peer)return;
+ try{
+  if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false)}
+  else if(p.type==="offer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce();const a=await call.pc.createAnswer();await call.pc.setLocalDescription(a);sig("answer",{sdp:a})}
+  else if(p.type==="answer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce()}
+  else if(p.type==="ice"){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.pending.push(p.c)}
+  else if(p.type==="end"||p.type==="decline"||p.type==="busy")endCall(false,p.type==="busy"?"User is busy":p.type==="decline"?"Call declined":"Call ended")
+ }catch(e){endCall(true,"Call failed")}}
+function endCall(notify,msg){
+ if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);
+ if(notify)raw(c,"end");
+ try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
+ c.out.then(ch=>setTimeout(()=>sb.removeChannel(ch),1500));
+ const d=gid("callui");if(d)d.remove();if(msg)toast(msg)}
+addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- boot ---------- */
 if("serviceWorker" in navigator)addEventListener("load",async()=>{
   try{

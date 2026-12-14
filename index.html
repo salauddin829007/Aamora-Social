@@ -391,10 +391,17 @@ if(action==="pin"){const {error}=await sb.from("posts").update({pinned:!pinned})
 if(action==="report"){const reason=prompt("Why are you reporting this post?","Inappropriate content");if(reason===null)return;const {error}=await sb.from("reports").insert({post_id:id,reporter_id:me.id,reason:reason.trim()||"Other"});if(error)return toast(error.message);toast("Report submitted")}}
 
 function sheet(html){document.querySelectorAll(".sheet").forEach(x=>x.remove());const s=document.createElement("div");s.className="sheet";s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)s.remove()};root.append(s);return s}
-async function comments(id){const s=sheet("");async function load(){const {data}=await sb.from("comments").select("body,created_at,profiles(id,username,avatar_url)").eq("post_id",id).order("created_at");
-s.firstChild.innerHTML=`<h3 style="margin-bottom:10px">Comments</h3>${(data||[]).map(c=>`<div data-cu="${c.profiles.id}" style="display:flex;gap:10px;margin-bottom:10px;cursor:pointer">${av(c.profiles)}<div><b>${esc(c.profiles.username)}</b><br>${esc(c.body)}</div></div>`).join("")||'<p class="mut">No comments yet.</p>'}<input id="ci" maxlength="500" placeholder="Add a comment…"><button class="go" id="cs">Send</button>`;
-s.querySelectorAll("[data-cu]").forEach(r=>r.onclick=()=>{s.remove();$("#nav").classList.remove("dark");profile(r.dataset.cu)});
-$("#cs").onclick=async()=>{const body=$("#ci").value.trim();if(!body)return;const {error}=await sb.from("comments").insert({post_id:id,body});error?toast(error.message):load()}}load()}
+async function comments(id){const s=sheet('<h3 style="margin-bottom:10px">Comments</h3><p class="mut">Loading…</p>');
+async function load(){try{
+ const r=await sb.from("comments").select("id,body,created_at,user_id").eq("post_id",id).order("created_at");
+ if(r.error)throw r.error;
+ const rows=r.data||[],ids=[...new Set(rows.map(c=>c.user_id).filter(Boolean))],pm={};
+ if(ids.length){const pr=await sb.from("profiles").select("id,username,avatar_url").in("id",ids);(pr.data||[]).forEach(p=>pm[p.id]=p)}
+ s.firstChild.innerHTML=`<h3 style="margin-bottom:10px">Comments</h3>${rows.map(c=>{const p=pm[c.user_id]||{id:c.user_id,username:"user"};return `<div data-cu="${p.id}" style="display:flex;gap:10px;margin-bottom:10px;cursor:pointer">${av(p)}<div><b>${esc(p.username)}</b><br>${esc(c.body)}</div></div>`}).join("")||'<p class="mut">No comments yet.</p>'}<input id="ci" maxlength="500" placeholder="Add a comment…"><button class="go" id="cs">Send</button>`;
+ s.querySelectorAll("[data-cu]").forEach(r=>r.onclick=()=>{s.remove();$("#nav").classList.remove("dark");profile(r.dataset.cu)});
+ $("#cs").onclick=async()=>{const body=$("#ci").value.trim();if(!body)return;const {error}=await sb.from("comments").insert({post_id:id,body});error?toast(error.message):load()}
+}catch(e){s.firstChild.innerHTML='<h3 style="margin-bottom:10px">Comments</h3><p class="mut">Could not load comments: '+esc(e&&e.message||"error")+'</p><button class="go alt" id="cretry">Retry</button>';const rb=$("#cretry");if(rb)rb.onclick=load}}
+load()}
 function searchSheet(){const s=sheet('<input id="sq" placeholder="Search people…" aria-label="Search people"><div id="sr"></div>');$("#sq").focus();let t;
 $("#sq").oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const q=$("#sq").value.trim().replace(/[%,()]/g,"").replace(/^@+/,"").trim();if(!q){$("#sr").innerHTML="";return}
 const {data,error}=await sb.from("profiles").select("id,username,full_name,avatar_url").or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(15);if(error){$("#sr").innerHTML='<p class="mut">'+esc(error.message)+'</p>';return}
@@ -604,10 +611,11 @@ try{
  if(others.length)html+='<h3 style="padding:14px 16px 4px">People</h3>'+others.join("");
  v.innerHTML=(html||'<p class="mut">No other members yet. Invite a friend!</p>')+invite;
 }catch(e){v.innerHTML='<p class="mut">Could not load chats: '+esc((e&&e.message)||"error")+' <button class="go alt" id="chatretry" style="width:auto;padding:8px;margin-left:8px">Retry</button></p>'+invite;const r=$("#chatretry");if(r)r.onclick=()=>chat()}}
-async function openChat(uid){$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==="chat"));$("#nav").classList.remove("dark");setTop("chat");localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread();chatWith=uid;const {data:o}=await sb.from("profiles").select("username,avatar_url").eq("id",uid).single();
-const {data}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order("created_at",{ascending:false}).limit(100);
+async function openChat(uid){try{await openChatInner(uid)}catch(e){$("#view").innerHTML='<p class="mut">Could not open chat: '+esc(e&&e.message||"error")+'</p><div style="text-align:center"><button class="go alt" id="chretry" style="width:auto;padding:8px 16px">Retry</button></div>';const rb=$("#chretry");if(rb)rb.onclick=()=>openChat(uid)}}
+async function openChatInner(uid){$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==="chat"));$("#nav").classList.remove("dark");setTop("chat");localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread();chatWith=uid;const {data:o}=await sb.from("profiles").select("username,avatar_url").eq("id",uid).single();
+const {data,error:merr}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order("created_at",{ascending:false}).limit(100);
 $("#view").innerHTML=`<div class="chat"><div class="row" style="cursor:default">${av(o)}<b>@${esc(o?o.username:"")}</b><button class="go alt" id="callbtn" aria-label="Voice call" style="margin-left:auto;width:auto;padding:8px 16px">📞</button></div><div class="msgs" id="msgs"></div><div class="cbar"><input id="mi" maxlength="1000" placeholder="Message…" aria-label="Message"><button id="ms">Send</button></div></div>`;
-(data||[]).reverse().forEach(m=>bubble(m));
+if(merr)toast(merr.message);(data||[]).reverse().forEach(m=>bubble(m));
 const send=async()=>{const body=$("#mi").value.trim();if(!body)return;$("#mi").value="";const {data:m,error}=await sb.from("messages").insert({receiver:uid,body}).select().single();error?toast(error.message):(bubble(m),pushNotify("message",uid))};
 $("#callbtn").onclick=()=>startCall(uid,o);$("#ms").onclick=send;$("#mi").onkeydown=e=>{if(e.key==="Enter")send()}}
 function bubble(m){const box=$("#msgs");if(!box)return;const d=document.createElement("div");d.className="b"+(m.sender===me.id?" me":"");d.textContent=m.body;box.append(d);box.scrollTop=box.scrollHeight}

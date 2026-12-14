@@ -315,7 +315,7 @@ let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button></div>`;
- v.innerHTML=stories+festBanner()+hubBar()+moodBar()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ v.innerHTML=stories+festBanner()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(data.map(p=>p.id)).then(m=>{
   data.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
  }).catch(()=>{});
@@ -663,7 +663,7 @@ function endCall(notify,msg){
 addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- groups and pages ---------- */
 const HUB={groups:{one:"group",own:"created_by",tbl:"groups",rel:"group_members",fk:"group_id",pt:"group_posts",on:"Joined",off:"Join",count:"members",tabs:[["in","Your groups"],["new","Discover"]]},
- pages:{one:"page",own:"owner_id",tbl:"pages",rel:"page_follows",fk:"page_id",pt:"page_posts",on:"Following",off:"Follow",count:"followers",tabs:[["in","Following"],["new","Discover"],["own","Your pages"]]}};
+ pages:{one:"page",own:"owner_id",tbl:"pages",rel:"page_followers",fk:"page_id",pt:"page_posts",on:"Following",off:"Follow",count:"followers",tabs:[["in","Following"],["new","Discover"],["own","Your pages"]]}};
 let HS={k:null,tab:null,id:null};
 const hcol=n=>["#5b2be0","#0f766e","#b45309","#be185d"][[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%4];
 const hubBar=()=>'<div class="moods"><button data-hx="list" data-k="groups" data-x="in">Groups</button><button data-hx="list" data-k="pages" data-x="in">Pages</button></div>';

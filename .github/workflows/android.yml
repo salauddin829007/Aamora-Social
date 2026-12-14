@@ -48,23 +48,48 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -c POST_NOTIFICATIONS android/app/src/main/AndroidManifest.xml
-      - name: Same signing key every time (so a new APK installs over the old app)
+      - name: Configure the same AAMORA signing key for every APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 is missing, so this APK cannot update the old app. Add the secret and build again."
-            exit 0
-          fi
-          mkdir -p ~/.android
-          printf '%s' "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          keytool -list -keystore ~/.android/debug.keystore -storepass android | head -4
+          set -e
+          test -n "$KEYSTORE_B64" || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/aamora-release.jks
+          keytool -list -keystore android/app/aamora-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          signing = '''
+              signingConfigs {
+                  debug {
+                      storeFile file("aamora-release.jks")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  }
+              }
+          '''
+          if "signingConfigs {" not in s:
+              s = s.replace("android {", "android {\n" + signing, 1)
+          if "signingConfig signingConfigs.debug" not in s:
+              s = s.replace("buildTypes {", "buildTypes {\n        debug { signingConfig signingConfigs.debug }", 1)
+          p.write_text(s)
+          PY
+          grep -n -E 'signingConfigs|signingConfig|storeFile' android/app/build.gradle
       - name: New version number for every build
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
           grep -n "versionCode" android/app/build.gradle
       - name: Build APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: ./gradlew assembleDebug
       - name: Save APK
         uses: actions/upload-artifact@v4

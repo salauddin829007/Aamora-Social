@@ -120,6 +120,11 @@ html.fest-on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #006a4e,0 0 0 6px #f42
 .bnsug{display:flex;gap:6px;padding:4px 0}.bnsug[hidden]{display:none}.bnsug button{padding:6px 14px;border-radius:14px;background:var(--chip);font-size:18px;font-weight:600}
 #callui{position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#2a0f7a,#0d0a3a);color:#fff;text-align:center}
 #callui .cbtns{display:flex;gap:22px;margin-top:40px}#callui .cbtns button{border-radius:30px;padding:16px 26px;font-size:16px;font-weight:700;color:#fff}#callui .cr{background:#e11d48}#callui .cg{background:#16a34a}#callui .cm{background:#ffffff33}
+.hx{display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer}.hx>div:nth-child(2){flex:1;min-width:0}.hx small,.hcard small{color:var(--mute)}
+.hav{width:52px;height:52px;border-radius:16px;color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}.hav.big{width:76px;height:76px;font-size:28px;border:3px solid var(--bg)}
+.hb{border:0;border-radius:14px;padding:0 16px;min-height:44px;font-weight:600;background:var(--brand);color:#fff;cursor:pointer}.hb.alt{background:var(--chip);color:inherit}
+.hcover{height:130px;background:linear-gradient(135deg,#5b2be0,#2a0f7a);padding:14px 16px}.hact{display:flex;gap:8px;margin:10px 0}
+.hcard{margin:8px 16px;border:1px solid var(--line);border-radius:16px;padding:12px}.hcard textarea{width:100%}.htop{display:flex;align-items:center;gap:8px;padding:12px 16px}.htop h2{margin:0;flex:1;font-size:22px}
 .skel{padding:14px 16px;display:grid;gap:10px}.skel i{display:block;border-radius:12px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:skl 1.2s linear infinite}@keyframes skl{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel i{animation:none}}
 .edrow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.edrow button{flex:none;padding:8px 14px;border-radius:18px;background:var(--chip);font-weight:600;font-size:13px}.edrow .on{background:var(--brand);color:#fff}.mus{padding:0 14px 10px;font-size:14px}.mus audio{width:100%;margin-top:6px;height:36px}
 </style>
@@ -310,7 +315,7 @@ let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Create Post</span></button></div>`;
- v.innerHTML=stories+festBanner()+moodBar()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ v.innerHTML=stories+festBanner()+hubBar()+moodBar()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(data.map(p=>p.id)).then(m=>{
   data.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
  }).catch(()=>{});
@@ -656,6 +661,53 @@ function endCall(notify,msg){
  c.out.then(ch=>setTimeout(()=>sb.removeChannel(ch),1500));
  const d=gid("callui");if(d)d.remove();if(msg)toast(msg)}
 addEventListener("pagehide",()=>{if(call)endCall(true)});
+/* ---------- groups and pages ---------- */
+const HUB={groups:{one:"group",tbl:"groups",rel:"group_members",fk:"group_id",pt:"group_posts",on:"Joined",off:"Join",count:"members",tabs:[["in","Your groups"],["new","Discover"]]},
+ pages:{one:"page",tbl:"pages",rel:"page_follows",fk:"page_id",pt:"page_posts",on:"Following",off:"Follow",count:"followers",tabs:[["in","Following"],["new","Discover"],["own","Your pages"]]}};
+let HS={k:null,tab:null,id:null};
+const hcol=n=>["#5b2be0","#0f766e","#b45309","#be185d"][[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%4];
+const hubBar=()=>'<div class="moods"><button data-hx="list" data-k="groups" data-x="in">Groups</button><button data-hx="list" data-k="pages" data-x="in">Pages</button></div>';
+const hMsg=t=>`<p class="mut" style="padding:16px">${t}</p>`;
+async function hubList(k,tab){
+ homeSeq++;const T=HUB[k],v=$("#view");tab=tab||"in";HS={k,tab,id:null};v.innerHTML=hMsg("Loading…");
+ const [a,b]=await Promise.all([sb.from(T.tbl).select("*,"+T.rel+"(count)").order("created_at",{ascending:false}).limit(60),sb.from(T.rel).select(T.fk).eq("user_id",me.id)]);
+ if(HS.k!==k||HS.id)return;
+ if(a.error||b.error)return v.innerHTML=hMsg(esc((a.error||b.error).message)+"<br>Run groups_pages.sql in Supabase first.");
+ const mine=new Set((b.data||[]).map(x=>x[T.fk]));let list=a.data||[];
+ list=tab==="own"?list.filter(x=>x.owner===me.id):tab==="in"?list.filter(x=>mine.has(x.id)):list.filter(x=>!mine.has(x.id));
+ v.innerHTML=`<div class="htop"><button class="hb alt" data-hx="home" aria-label="Back">‹</button><h2>${k==="groups"?"Groups":"Pages"}</h2><button class="hb" data-hx="new" data-k="${k}">+ Create</button></div><div class="moods">${T.tabs.map(t=>`<button data-hx="list" data-k="${k}" data-x="${t[0]}" class="${t[0]===tab?"on":""}">${t[1]}</button>`).join("")}</div>`
+ +(list.map(x=>{const inn=mine.has(x.id);return `<div class="hx" data-hx="open" data-k="${k}" data-id="${x.id}"><div class="hav" style="background:${hcol(x.name)}">${esc(x.name[0].toUpperCase())}</div><div><b>${esc(x.name)}</b><br><small>${esc(x.category||x.about||"")}${x.category||x.about?" · ":""}${x[T.rel][0].count} ${T.count}</small></div><button class="hb ${inn?"alt":""}" data-hx="tog" data-k="${k}" data-id="${x.id}">${inn?T.on:T.off}</button></div>`}).join("")||hMsg("Nothing here yet. Tap + Create, or check Discover."))}
+async function hubOpen(k,id){
+ homeSeq++;const T=HUB[k],v=$("#view");HS={k,tab:HS.tab,id};v.innerHTML=hMsg("Loading…");
+ const [g,m,p]=await Promise.all([sb.from(T.tbl).select("*,"+T.rel+"(count)").eq("id",id).single(),sb.from(T.rel).select(T.fk).eq(T.fk,id).eq("user_id",me.id),sb.from(T.pt).select("*"+(k==="groups"?",profiles(id,username,full_name,avatar_url)":"")).eq(T.fk,id).order("created_at",{ascending:false}).limit(30)]);
+ if(HS.id!==id)return;
+ if(g.error)return v.innerHTML=hMsg(esc(g.error.message));
+ const x=g.data,inn=!!(m.data&&m.data.length),own=x.owner===me.id,canPost=k==="groups"?inn:own;
+ v.innerHTML=`<div class="hcover"><button class="hb alt" data-hx="list" data-k="${k}" data-x="${HS.tab||"in"}" style="background:#ffffffee;color:#17152f">‹ Back</button></div>
+<div style="padding:0 16px;margin-top:-34px"><div class="hav big" style="background:${hcol(x.name)}">${esc(x.name[0].toUpperCase())}</div><h2 style="margin:10px 0 2px">${esc(x.name)}</h2><small class="mut">${x.category?esc(x.category)+" · ":""}${x[T.rel][0].count} ${T.count}${own?" · You own this":""}</small>${x.about?`<p style="margin:8px 0;white-space:pre-wrap">${esc(x.about)}</p>`:""}
+<div class="hact"><button class="hb ${inn?"alt":""}" data-hx="tog" data-k="${k}" data-id="${id}">${inn?T.on:T.off}</button>${k==="groups"?`<button class="hb alt" data-hx="members" data-k="${k}" data-id="${id}">Members</button>`:""}</div></div>
+${canPost?`<div class="hcard"><textarea id="hpt" maxlength="2000" rows="2" placeholder="Write something…"></textarea><button class="hb" data-hx="post" data-k="${k}" data-id="${id}" style="margin-top:8px">Post</button></div>`:""}
+${(p.data||[]).map(po=>{const au=k==="groups"?(po.profiles?(po.profiles.full_name||po.profiles.username):"Member"):x.name,mineP=po.user_id?po.user_id===me.id:own;return `<div class="hcard"><b>${esc(au)}</b> <small>${new Date(po.created_at).toLocaleString()}</small><p style="margin:8px 0 0;white-space:pre-wrap">${esc(po.body)}</p>${mineP||own?`<button class="hb alt" data-hx="del" data-k="${k}" data-id="${po.id}" data-x="${id}" style="margin-top:8px;min-height:36px">Delete</button>`:""}</div>`}).join("")||hMsg("No posts yet.")}`}
+function hubNew(k){const T=HUB[k];
+ const s=sheet(`<h3 style="margin-bottom:10px">Create ${T.one}</h3><input id="hn" maxlength="60" placeholder="${T.one==="page"?"Page name":"Group name"}">${k==="pages"?'<input id="hc" maxlength="40" placeholder="Category (News, Shop, Music…)" style="margin-top:8px">':""}<textarea id="ha" maxlength="300" rows="3" placeholder="About (optional)" style="margin-top:8px"></textarea><button class="hb" id="hs" style="width:100%;margin-top:12px">Create</button>`);
+ s.querySelector("#hs").onclick=async()=>{const name=s.querySelector("#hn").value.trim();if(name.length<2)return toast("Enter a name");const row={name,about:s.querySelector("#ha").value.trim()};if(k==="pages")row.category=s.querySelector("#hc").value.trim();
+  const {data,error}=await sb.from(T.tbl).insert(row).select("id").single();if(error)return toast(error.message);s.remove();toast(T.one==="page"?"Page created":"Group created");hubOpen(k,data.id)}}
+async function hubToggle(k,id){const T=HUB[k];
+ const {data:ex}=await sb.from(T.rel).select(T.fk).eq(T.fk,id).eq("user_id",me.id);
+ if(ex&&ex.length){
+  if(k==="groups"){const {data:g}=await sb.from("groups").select("owner").eq("id",id).single();if(g&&g.owner===me.id)return toast("The owner cannot leave the group")}
+  const {error}=await sb.from(T.rel).delete().eq(T.fk,id).eq("user_id",me.id);if(error)return toast(error.message)}
+ else{const {error}=await sb.from(T.rel).insert({[T.fk]:id});if(error)return toast(error.message)}
+ HS.id?hubOpen(k,HS.id):hubList(k,HS.tab)}
+async function hubPost(k,id){const T=HUB[k],body=($("#hpt").value||"").trim();if(!body)return toast("Write something first");
+ const {error}=await sb.from(T.pt).insert({[T.fk]:id,body});if(error)return toast(error.message);hubOpen(k,id)}
+async function hubDel(k,id,gid){if(!confirm("Delete this post?"))return;const {error}=await sb.from(HUB[k].pt).delete().eq("id",id);if(error)return toast(error.message);hubOpen(k,gid)}
+async function hubMembers(id){const s=sheet('<h3 style="margin-bottom:10px">Members</h3><p class="mut">Loading…</p>');
+ const {data,error}=await sb.from("group_members").select("role,profiles(id,username,full_name,avatar_url)").eq("group_id",id).limit(100);
+ s.firstChild.innerHTML='<h3 style="margin-bottom:10px">Members</h3>'+(error?esc(error.message):(data||[]).map(r=>`<div class="hx" style="cursor:default">${av(r.profiles)}<div><b>${esc(r.profiles.full_name||r.profiles.username)}</b><br><small>@${esc(r.profiles.username)}${r.role==="admin"?" · admin":""}</small></div></div>`).join(""))+'<button class="hb alt" id="hx2" style="width:100%;margin-top:10px">Close</button>';
+ s.querySelector("#hx2").onclick=()=>s.remove()}
+document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("[data-hx]");if(!h)return;e.stopPropagation();const a=h.dataset.hx,k=h.dataset.k,id=h.dataset.id,x=h.dataset.x;
+ if(a==="home")go("home");else if(a==="list")hubList(k,x);else if(a==="open")hubOpen(k,id);else if(a==="new")hubNew(k);else if(a==="tog")hubToggle(k,id);else if(a==="post")hubPost(k,id);else if(a==="del")hubDel(k,id,x);else if(a==="members")hubMembers(id)},true);
 /* ---------- boot ---------- */
 if("serviceWorker" in navigator)addEventListener("load",async()=>{
   try{

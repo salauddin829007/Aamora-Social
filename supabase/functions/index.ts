@@ -1,0 +1,169 @@
+// Sends a push notification (Firebase Cloud Messaging) to a phone, even when the app is closed.
+// The app calls this right after a real action (message, call, follow, friend request).
+// The function checks that the action really happened before it sends anything.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type ServiceAccount = { project_id: string; client_email: string; private_key: string };
+
+const enc = new TextEncoder();
+let cached: { token: string; exp: number } | null = null;
+
+function b64url(input: Uint8Array | string): string {
+  const bytes = typeof input === "string" ? enc.encode(input) : input;
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function pemToDer(pem: string): ArrayBuffer {
+  const body = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const bin = atob(body);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer as ArrayBuffer;
+}
+
+async function googleAccessToken(sa: ServiceAccount): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (cached && cached.exp - 60 > now) return cached.token;
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }));
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToDer(sa.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(header + "." + claim)));
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: header + "." + claim + "." + b64url(sig),
+    }),
+  });
+  const j = await res.json();
+  if (!res.ok || !j.access_token) throw new Error("Google token error: " + (j.error_description || j.error || res.status));
+  cached = { token: j.access_token, exp: now + (j.expires_in || 3600) };
+  return cached.token;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
+
+    // who is calling
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: auth } = await admin.auth.getUser(jwt);
+    const caller = auth?.user?.id;
+    if (!caller) return json({ error: "Not signed in" }, 401);
+
+    const body = await req.json();
+    const kind = String(body.kind || "");
+    const to = String(body.to || "");
+    if (!/^[0-9a-f-]{36}$/i.test(to) || to === caller) return json({ error: "Bad request" }, 400);
+
+    const since = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+    const { data: me } = await admin.from("profiles").select("username,full_name").eq("id", caller).maybeSingle();
+    const name = me?.full_name || me?.username || "Someone";
+
+    // check that the action really happened, then decide what to show
+    let title = "";
+    let text = "";
+    let channel = "messages";
+    let ttl = "3600s";
+
+    if (kind === "message") {
+      const { data } = await admin.from("messages").select("body")
+        .eq("sender", caller).eq("receiver", to).gt("created_at", since(120))
+        .order("created_at", { ascending: false }).limit(1);
+      if (!data?.length) return json({ error: "No recent message" }, 400);
+      title = name;
+      text = String(data[0].body || "").slice(0, 120);
+    } else if (kind === "call") {
+      const { data } = await admin.from("call_signals").select("id")
+        .eq("sender_id", caller).eq("receiver_id", to).eq("type", "invite").gt("created_at", since(60)).limit(1);
+      if (!data?.length) return json({ error: "No recent call" }, 400);
+      title = "Incoming call";
+      text = name + " is calling you";
+      channel = "calls";
+      ttl = "30s";
+    } else if (kind === "follow" || kind === "friend_request" || kind === "friend_accept") {
+      const { data } = await admin.from("notifications").select("id")
+        .eq("user_id", to).eq("actor_id", caller).eq("type", kind).gt("created_at", since(60)).limit(1);
+      if (!data?.length) return json({ error: "No recent activity" }, 400);
+      title = kind === "follow" ? "New follower" : kind === "friend_request" ? "Friend request" : "Friend request accepted";
+      text = kind === "follow"
+        ? name + " started following you"
+        : kind === "friend_request"
+          ? name + " sent you a friend request"
+          : name + " accepted your friend request";
+    } else {
+      return json({ error: "Unknown kind" }, 400);
+    }
+
+    const { data: tokens } = await admin.from("push_tokens").select("token").eq("user_id", to);
+    if (!tokens?.length) return json({ sent: 0, reason: "The other person has no phone registered for notifications yet" });
+
+    const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
+    if (!raw) return json({ error: "FIREBASE_SERVICE_ACCOUNT secret is not set in Supabase" }, 500);
+    const sa: ServiceAccount = JSON.parse(raw);
+    const accessToken = await googleAccessToken(sa);
+
+    let sent = 0;
+    const failed: string[] = [];
+    for (const t of tokens) {
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: {
+            token: t.token,
+            notification: { title, body: text },
+            data: { type: kind, from: caller },
+            android: {
+              priority: "HIGH",
+              ttl,
+              notification: { channel_id: channel, sound: "default", tag: kind === "call" ? "call" : undefined },
+            },
+          },
+        }),
+      });
+      if (res.ok) {
+        sent++;
+      } else {
+        const e = await res.json().catch(() => ({}));
+        const status = e?.error?.status || String(res.status);
+        failed.push(status + ": " + (e?.error?.message || "").slice(0, 120));
+        // the phone uninstalled the app or the token is old: forget it
+        if (status === "NOT_FOUND" || status === "UNREGISTERED") {
+          await admin.from("push_tokens").delete().eq("token", t.token);
+        }
+      }
+    }
+    return json({ sent, failed });
+  } catch (error) {
+    return json({ error: "Push could not be sent: " + (error instanceof Error ? error.message : "unknown") }, 500);
+  }
+});

@@ -4,8 +4,10 @@
   "webDir": "www",
   "backgroundColor": "#3b1bb8",
   "server": {
-    "url": "https://golden-belekoy-a55141.netlify.app",
+    "url": "https://salauddin829007.github.io/Aamora-Social/",
     "androidScheme": "https"
   },
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false
+  }
 }

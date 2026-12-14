@@ -24,6 +24,16 @@ jobs:
           cp creator.jpg www/ 2>/dev/null || echo "creator.jpg not found, skipping"
       - name: Create Android project
         run: npx cap add android
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Missing secret GOOGLE_SERVICES_JSON. Add it in GitHub: Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 -c "import json;d=json.load(open('android/app/google-services.json'));p=[c['client_info']['android_client_info']['package_name'] for c in d['client']];print('Firebase package names:',p);assert 'com.aamora.social' in p,'google-services.json is for a different package name. It must be com.aamora.social'"
       - name: App icon and splash screen
         run: npx capacitor-assets generate --android --iconBackgroundColor '#3b1bb8' --iconBackgroundColorDark '#3b1bb8' --splashBackgroundColor '#3b1bb8' --splashBackgroundColorDark '#3b1bb8'
       - name: Allow location in the app
@@ -34,6 +44,10 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -c RECORD_AUDIO android/app/src/main/AndroidManifest.xml
+      - name: Allow notifications
+        run: |
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -c POST_NOTIFICATIONS android/app/src/main/AndroidManifest.xml
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug

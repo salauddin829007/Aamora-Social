@@ -25,11 +25,11 @@ jobs:
           fi
       - name: Save Gemini key in Supabase (only if you added GEMINI_API_KEY here)
         if: env.GEMINI_API_KEY != ''
-        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF"--yes
+        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF" --yes
       - name: Save Firebase key in Supabase (needed for push notifications)
         if: env.FIREBASE_SERVICE_ACCOUNT != ''
         run: |
           KEY=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -c .)
-          supabase secrets set "FIREBASE_SERVICE_ACCOUNT=$KEY" --project-ref "$PROJECT_REF"--yes
+          supabase secrets set "FIREBASE_SERVICE_ACCOUNT=$KEY" --project-ref "$PROJECT_REF" --yes
       - name: Deploy all functions
         run: supabase functions deploy --project-ref "$PROJECT_REF"

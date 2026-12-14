@@ -62,7 +62,7 @@ jobs:
           import os, re, base64
           from pathlib import Path
           raw = os.environ["KEYSTORE_B64"]
-          clean = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\\s+", "", raw)
+          clean = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\s+", "", raw)
           data = base64.b64decode(clean, validate=True)
           Path("android/app/aamora-release.jks").write_bytes(data)
           print("Keystore Base64 decoded successfully.")

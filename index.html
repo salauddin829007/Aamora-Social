@@ -590,9 +590,7 @@ const sch=sv0?new Date(sv0).toISOString():null;const {error}=await sb.from("post
 function paintGrid(t){$$(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.ptab===t));const list=pPosts.filter(x=>t==="archive"?x.archived===true:x.archived!==true&&(t==="photos"?x.media_type==="image":x.media_type==="video"));
 $("#pg").innerHTML=list.map(x=>x.media_type==="image"?`<div class="cell" data-pv="${x.id}" style="cursor:pointer"><img src="${esc(x.media_url)}" alt="" loading="lazy"></div>`:x.media_type==="video"?`<div class="cell" data-pv="${x.id}" style="cursor:pointer"><video src="${esc(x.media_url)}#t=0.1" muted playsinline preload="metadata"></video><small>${ic("play")}${kf(x.likes[0].count)}</small></div>`:`<div class="cell" data-pv="${x.id}" style="cursor:pointer">${esc(x.caption||"")}</div>`).join("")||`<p class="mut" style="grid-column:1/-1">No ${t==="photos"?"photos":t==="archive"?"archived posts":"reels"} yet.</p>`}
 function profileOptions(id,own,p){
- const items=[["views","Profile Views","See who viewed your profile"]];
- if(own)items.push(["as","View As","Preview your public profile"]);
- else items.push(["block","Block","Hide this profile and its content"],["report","Report Profile","Report inappropriate behavior"]);
+ const items=own?[["views","Profile Views","See who viewed your profile"],["as","View As","Preview your public profile"]]:[["block","Block","Hide this profile and its content"],["report","Report Profile","Report inappropriate behavior"]];
  const a=sheet(`<div class="post-menu-sheet"><h3 style="margin:2px 0 8px">Profile options</h3>${items.map(x=>`<button data-profile-action="${x[0]}"><b>${x[1]}</b><small style="display:block;color:var(--mute);font-weight:400;margin-top:3px">${x[2]}</small></button>`).join("")}</div>`);
  a.querySelectorAll("[data-profile-action]").forEach(b=>b.onclick=async()=>{
   const action=b.dataset.profileAction;a.remove();

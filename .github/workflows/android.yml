@@ -58,7 +58,15 @@ jobs:
           test -n "$KEYSTORE_B64" || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
           test -n "$KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS"; exit 1; }
-          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/aamora-release.jks
+          python3 - <<'PY'
+          import os, re, base64
+          from pathlib import Path
+          raw = os.environ["KEYSTORE_B64"]
+          clean = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\\s+", "", raw)
+          data = base64.b64decode(clean, validate=True)
+          Path("android/app/aamora-release.jks").write_bytes(data)
+          print("Keystore Base64 decoded successfully.")
+          PY
           keytool -list -keystore android/app/aamora-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
           python3 - <<'PY'
           from pathlib import Path

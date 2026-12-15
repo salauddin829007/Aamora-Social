@@ -1077,6 +1077,47 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  object-fit:contain;object-position:center;background:#000;
 }
 
+
+/* Channel desktop: one centered reel per vertical snap, constrained to the marked content lane */
+#view:has(.reels){
+ height:100%!important;min-height:0!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ background:#02040a!important;
+}
+#view:has(.reels) .rt{
+ flex:0 0 58px!important;width:min(100%,760px)!important;max-width:760px!important;
+ margin:0 auto!important;box-sizing:border-box!important;
+ padding-left:16px!important;padding-right:16px!important;
+}
+#view:has(.reels) .reels{
+ flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;
+ width:min(100%,760px)!important;max-width:760px!important;margin:0 auto!important;
+ padding:0!important;box-sizing:border-box!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ gap:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+ scroll-snap-type:y mandatory!important;scroll-behavior:smooth;
+ overscroll-behavior-y:contain!important;scrollbar-width:none!important;
+ background:#02040a!important;
+}
+#view:has(.reels) .reels::-webkit-scrollbar{display:none!important}
+#view:has(.reels) .reel{
+ position:relative!important;isolation:isolate!important;flex:0 0 100%!important;
+ width:100%!important;max-width:100%!important;height:100%!important;
+ min-height:100%!important;max-height:none!important;margin:0!important;
+ box-sizing:border-box!important;overflow:hidden!important;
+ border:1px solid rgba(255,255,255,.12)!important;border-radius:18px!important;
+ scroll-snap-align:start!important;scroll-snap-stop:always!important;
+ background:#02040a!important;
+}
+#view:has(.reels) .reel video{
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ object-fit:contain!important;object-position:center!important;
+ background:#02040a!important;z-index:0!important;
+}
+#view:has(.reels) .reel .side{right:12px!important;z-index:3!important}
+#view:has(.reels) .reel .info{left:14px!important;right:76px!important;z-index:3!important}
+
 /* Reels playback: keep the video in document flow so each card gets real height */
 #view:has(.reels) .reel{
  position:relative!important;isolation:isolate;min-height:260px!important;

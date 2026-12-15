@@ -1029,15 +1029,12 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 }
 :root[data-theme="light"] #view .rt{background:linear-gradient(180deg,rgba(14,31,53,.94),rgba(14,31,53,.76))}
 
-/* AAMORA FIX: keep Create in its requested nav position and render channel videos as cards */
+/* AAMORA FIX: Channel is the only video and creation entry point in navigation */
 @media(min-width:900px){
- #nav .add{order:2!important;flex:0 0 auto;min-height:48px}
  #nav button[data-t="me"]{order:0}
  #nav button[data-t="chat"]{order:1}
- #nav button[data-t="create"]{order:2}
- #nav button[data-t="reels"]{order:3}
- #nav button[data-t="home"]{order:4}
- #nav .add::after{content:"Create";font-size:15px;font-weight:700;margin-left:2px}
+ #nav button[data-t="reels"]{order:2}
+ #nav button[data-t="home"]{order:3}
 }
 #view .reels{
  height:auto!important;min-height:0;max-height:none;overflow:visible!important;
@@ -1062,10 +1059,8 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 @media(min-width:900px){
  #nav button[data-t="me"]{order:0!important}
  #nav button[data-t="chat"]{order:1!important}
- #nav button[data-t="create"]{order:2!important}
- #nav button[data-t="reels"]{order:3!important}
- #nav button[data-t="home"]{order:4!important}
- #nav .add{order:2!important}
+ #nav button[data-t="reels"]{order:2!important}
+ #nav button[data-t="home"]{order:3!important}
 }
 #view .post video.m{
  display:block;width:100%!important;height:auto!important;
@@ -1236,7 +1231,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]];
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["reels","Channel","reels"],["home","Home","home"]];
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;
@@ -1287,7 +1282,7 @@ const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
  const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><button class="feed-world-link" data-world-open type="button">🌐 Explore World <span>→</span></button></section>`;
- const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
+ const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"></div></div>`;
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});

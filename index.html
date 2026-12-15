@@ -1145,6 +1145,12 @@ html body #app:has(.auth) .auth{width:100%!important;max-width:440px!important;m
 #view:has(.reels) .rt button[data-rt]{flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:center;min-height:34px;font-size:13px!important}
 #view:has(.reels) .rt button[data-rt="following"]{order:6}
 #view:has(.reels) .rt button[data-rt="foryou"]{order:7}
+/* v61 profile: cover label no longer stretches over the avatar, cover button moved up, equal tabs */
+#view .cover-wrap .living-cover-label{top:12px!important;bottom:auto!important;left:14px!important;right:auto!important;height:auto!important;padding:6px 10px;font-size:8px;letter-spacing:1.2px;white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis}
+#view .cover-wrap .cover-edit{top:12px!important;bottom:auto!important;right:12px!important;left:auto!important;padding:7px 11px;font-size:11px;white-space:nowrap}
+#view .tabs:has([data-ptab]) button{flex:1 1 0;min-width:0;white-space:nowrap;gap:6px;padding:0 6px;font-size:12px}
+#view .tabs:has([data-ptab]) button .ic{width:18px;height:18px;flex:none}
+#view .tabs:has([data-ptab]) button span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1873,7 +1879,7 @@ v.innerHTML=`<div class="cover-wrap">${p.cover_url?`<img loading="lazy" decoding
 <div class="cnt"><div data-flist="following" data-fid="${id}" style="cursor:pointer"><b>${fg}</b><span>Following</span></div><div data-flist="followers" data-fid="${id}" style="cursor:pointer"><b id="fcount">${fr}</b><span>Followers</span></div><div data-flist="likes" data-fid="${id}" style="cursor:pointer"><b>${kf(likes)}</b><span>Likes</span></div></div>
 <div class="btns" style="display:flex;align-items:center;gap:7px;flex-wrap:nowrap">${own?'<button class="go" data-edit="1">Edit profile</button><button class="go alt" data-fpage="1">Friends</button><button class="ib" id="profilemore" aria-label="Profile options" style="border:1px solid var(--line);width:40px;min-width:40px;height:40px;font-size:24px;line-height:1">⋮</button>':`<button class="go" data-follow="${id}" data-on="${fl&&fl.length?1:0}">${fl&&fl.length?"Following":"Follow"}</button>${fbtn}<button class="go alt" data-chat="${id}">Message</button><button class="ib" id="profilemore" aria-label="Profile options" style="border:1px solid var(--line);width:40px;min-width:40px;height:40px;font-size:24px;line-height:1">⋮</button>`}</div>
 ${p.location?`<div class="bio" style="padding-bottom:0">📍 ${esc(p.location)}</div>`:""}${p.bio?`<div class="bio">${esc(p.bio)}</div>`:own?'<div class="bio" style="color:var(--mute)">Add a bio with Edit profile.</div>':""}</div>
-<div class="living-profile-note"><span class="living-pulse"></span><span>YOUR SPACE · YOUR STORY</span><small>Moments that make you, you.</small></div><div class="tabs"><button class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button data-ptab="reels">${ic("reels")}<span>Video Channel</span></button>${own?`<button data-ptab="archive"><span>Archive</span></button>`:""}</div><div class="grid" id="pg"></div>`;paintGrid("photos");paintPresence();
+<div class="living-profile-note"><span class="living-pulse"></span><span>YOUR SPACE · YOUR STORY</span><small>Moments that make you, you.</small></div><div class="tabs"><button class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button data-ptab="reels">${ic("reels")}<span>Channel</span></button>${own?`<button data-ptab="archive"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v4H3z"/><path d="M5 11v8h14v-8"/><path d="M10 15h4"/></svg><span>Archive</span></button>`:""}</div><div class="grid" id="pg"></div>`;paintGrid("photos");paintPresence();
 if(!own)sb.from("profile_views").insert({profile_id:id,viewer_id:me.id}).then(()=>{},()=>{});const pm=$("#profilemore");if(pm)pm.onclick=()=>profileOptions(id,own,p);
 if(own)$("#avi").onchange=async e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");{const r=await prepareMedia(f);if(r.error)return toast(r.error);f=r.file}const path=`${me.id}/avatar-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`;
 const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);

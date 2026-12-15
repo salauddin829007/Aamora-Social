@@ -446,6 +446,51 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 .story .ring{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--brand2)}
 @media(max-width:480px){.feed-intro.feed-intro-compact{margin:9px 9px 8px;min-height:48px;padding:8px 11px}.stories-shell{margin:0 9px 10px}.feed-intro-compact .feed-world-link{padding:7px 8px;font-size:10px}}
 
+
+/* AAMORA profile screen — reference-inspired creator profile */
+.cover-wrap{position:relative;height:168px;overflow:hidden;border-radius:0 0 22px 22px;background:
+ radial-gradient(ellipse at 78% 12%,rgba(32,212,208,.24),transparent 42%),
+ linear-gradient(125deg,#102b45 0%,#18294b 48%,#392c68 100%);border-bottom:1px solid var(--line)}
+.cover-wrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(4,9,20,.03),rgba(4,9,20,.32))}
+.cover-wrap>img{width:100%;height:100%;object-fit:cover}
+.cover-wrap .living-cover-label,.cover-wrap .cover-edit{z-index:1}
+.cover-wrap .living-cover-label{font-size:9px;letter-spacing:2px;color:rgba(230,246,255,.78)}
+.pf{position:relative;margin:-48px 12px 0;padding:0 16px 18px;text-align:center;border:1px solid var(--line);border-radius:22px;background:var(--panel);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 18px 40px rgba(0,0,0,.18)}
+.pf>.ring.big{width:92px;height:92px;margin:-46px auto 10px;padding:4px;background:linear-gradient(135deg,#20d4d0,#9274ff);box-shadow:0 0 0 5px var(--bg),0 8px 26px rgba(32,212,208,.2)}
+.pf>.ring.big img{width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid var(--panel)}
+.pf>h2{font-size:21px;letter-spacing:-.45px;margin:5px 0 2px}
+.pf>.h{font-size:12px;color:var(--mute)}
+.pf .cnt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:16px 0 14px;padding:12px 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pf .cnt>div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.pf .cnt>div+div{border-left:1px solid var(--line)}
+.pf .cnt b{font-size:18px;font-weight:850;color:var(--ink)}
+.pf .cnt span{font-size:10px;letter-spacing:.45px;text-transform:uppercase}
+.pf .btns{justify-content:center!important;gap:8px!important;margin:10px 0 4px}
+.pf .btns button{min-height:39px;min-width:0;flex:1;padding:0 10px;border-radius:13px;font-size:12px;font-weight:750}
+.pf .btns button.go{background:linear-gradient(110deg,#18cfc6,#8266f1);color:#fff;border:0}
+.pf .btns button.go.alt,.pf .btns button.ib{background:var(--glass);border:1px solid var(--line);color:var(--ink)}
+.pf .btns button#profilemore{flex:0 0 40px;padding:0}
+.pf .bio{font-size:12px;line-height:1.55;color:var(--mute);margin:9px 0 0}
+.living-profile-note{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin:13px 12px 8px;padding:9px;border:1px solid var(--line);border-radius:13px;background:var(--glass);color:var(--mute);font-size:9px;letter-spacing:1.2px}
+.living-profile-note small{width:100%;font-size:10px;letter-spacing:0;text-align:center}
+.living-profile-note .living-pulse{width:6px;height:6px;border-radius:50%;background:var(--brand);box-shadow:0 0 10px var(--brand)}
+.tabs{margin:8px 12px 0;padding:4px;border-radius:15px;display:flex;gap:4px}
+.tabs button{flex:1;min-height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px}
+.tabs button.on{background:linear-gradient(110deg,rgba(32,212,208,.14),rgba(146,116,255,.16));box-shadow:inset 0 0 0 1px rgba(32,212,208,.2)}
+#pg.grid{margin:0 10px 18px;gap:4px;padding:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#pg.grid .cell{aspect-ratio:1/1;overflow:hidden;border-radius:9px}
+#pg.grid .cell img{width:100%;height:100%;object-fit:cover}
+@media(max-width:480px){
+ .cover-wrap{height:145px}
+ .pf{margin-left:9px;margin-right:9px;padding-left:12px;padding-right:12px}
+ .pf>.ring.big{width:84px;height:84px;margin-top:-42px}
+ .pf .cnt{margin:13px 0 11px;padding:10px 2px}
+ .pf .cnt b{font-size:17px}
+ .pf .btns button{font-size:11px;padding:0 7px}
+ .living-profile-note,.tabs{margin-left:9px;margin-right:9px}
+ #pg.grid{margin-left:7px;margin-right:7px}
+}
+
 </style>
 </head>
 <body>

@@ -1025,6 +1025,30 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  #view .rt button[data-rt]{padding:7px 10px!important;font-size:10px}
 }
 :root[data-theme="light"] #view .rt{background:linear-gradient(180deg,rgba(14,31,53,.94),rgba(14,31,53,.76))}
+
+/* AAMORA FIX: keep Create in its requested nav position and render channel videos as cards */
+@media(min-width:900px){
+ #nav .add{order:0!important;flex:0 0 auto;min-height:48px}
+ #nav button[data-t="chat"]{order:0}
+ #nav button[data-t="reels"]{order:0}
+}
+#view .reels{
+ height:auto!important;min-height:0;max-height:none;overflow:visible!important;
+ scroll-snap-type:none!important;background:transparent!important;
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+ align-items:start;gap:16px;padding:16px 0 24px;
+}
+#view .reel{
+ width:100%;max-width:520px;height:auto!important;min-height:0!important;
+ aspect-ratio:9/16;max-height:720px;margin:0 auto;overflow:hidden;
+ border:1px solid var(--line);border-radius:20px;background:#080e1b;
+ scroll-snap-align:none!important;box-shadow:0 12px 30px rgba(10,24,45,.12);
+}
+#view .reel video{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;background:#080e1b}
+@media(max-width:600px){
+ #view .reels{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 0 20px}
+ #view .reel{width:min(100%,430px);max-height: min(76vh,720px);aspect-ratio:9/16}
+}
 </style>
 </head>
 <body>
@@ -1197,7 +1221,7 @@ try{
  sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id).then(()=>{}).catch(e=>console.warn("Last active update failed",e));
  root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button type="button" data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
  $("#view").addEventListener("click",e=>{const b=e.target.closest("[data-world-open]");if(b)worldHub()});
- $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();window.__inner=false;chatWith=null;$("#nav [data-t]").forEach(x=>x.classList.toggle("on",x===b));$("#nav").classList.remove("dark");setTop("create");create();return}go(b.dataset.t)};
+ $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();go("create");return}go(b.dataset.t)};
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
  $("#view").onclick=viewClick;go("home");listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();
@@ -1321,7 +1345,8 @@ else if(t.closest("[data-invite]")){const u=siteBase();if(navigator.share)naviga
 else if(b=t.closest("[data-rt]")){reelCreatorFilter=null;reelTab=b.dataset.rt;reels()}
 else if(b=t.closest("[data-ptab]"))paintGrid(b.dataset.ptab)
 else if(t.closest("[data-edit]"))editProfile();
-else if(t.closest("[data-sa]"))searchSheet()}
+else if(t.closest("[data-sa]"))searchSheet();
+else if((b=t.closest(".post[data-post]"))&&!t.closest("button,a,input,textarea,select,video,audio,[data-u]"))openPost(+b.dataset.post,false,()=>home())}
 const REACTIONS=[{key:"like",label:"Like",emoji:"👍"},{key:"funny",label:"Funny",emoji:"😂"},{key:"haha",label:"Haha",emoji:"😆"},{key:"sad",label:"Sad",emoji:"😢"},{key:"punch",label:"Punch",emoji:"👊"},{key:"slap",label:"Slap",emoji:"🖐️"},{key:"kiss",label:"Kiss",emoji:"😘"},{key:"love",label:"Love",emoji:"❤️"},{key:"angry",label:"Angry",emoji:"😡"}];
 async function saveReaction(postId,kind){const r=REACTIONS.find(x=>x.key===kind);if(!r)return;const {data:existing}=await sb.from("likes").select("reaction").eq("post_id",postId).eq("user_id",me.id).maybeSingle();let result;
 if(existing&&existing.reaction===kind)result=await sb.from("likes").delete().eq("post_id",postId).eq("user_id",me.id);

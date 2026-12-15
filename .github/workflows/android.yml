@@ -160,12 +160,28 @@ jobs:
           print("MainActivity written for", pkg)
           PY
           ls -la android/app/src/main/res/raw
+      - name: Remember downloaded Gradle files (fewer downloads next time)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Build APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: ./gradlew assembleDebug
+        run: |
+          # Maven Central sometimes answers "429 Too Many Requests". Wait and try again (up to 4 times).
+          for i in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon; then exit 0; fi
+            echo "Build attempt $i failed. Waiting before trying again..."
+            sleep $((60 * i))
+          done
+          echo "Build failed 4 times. If you saw 429 Too Many Requests, run the workflow again in a few minutes."
+          exit 1
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:

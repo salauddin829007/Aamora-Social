@@ -3,10 +3,6 @@
   "appName": "AAMORA Social",
   "webDir": "www",
   "backgroundColor": "#3b1bb8",
-  "server": {
-    "url": "https://salauddin829007.github.io/Aamora-Social/",
-    "androidScheme": "https"
-  },
   "android": {
     "allowMixedContent": false
   }

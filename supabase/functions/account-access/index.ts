@@ -27,15 +27,25 @@ Deno.serve(async (req) => {
     const identifier = String(body.identifier || "").trim();
     if (!identifier) return json({ error: "Missing account identifier" }, 400);
 
+    // Looks through every page of users (the first 1000 are not enough once the app grows).
+    async function scanUsers(match: (u: { email?: string; phone?: string }) => boolean) {
+      for (let page = 1; page <= 50; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error || !data?.users?.length) return null;
+        const hit = data.users.find(match);
+        if (hit) return hit;
+        if (data.users.length < 1000) return null;
+      }
+      return null;
+    }
+
     async function findUser() {
       if (identifier.includes("@")) {
-        const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        return data.users.find((u) => (u.email || "").toLowerCase() === identifier.toLowerCase()) || null;
+        return await scanUsers((u) => (u.email || "").toLowerCase() === identifier.toLowerCase());
       }
       if (/^\+?[0-9][0-9\s()-]{6,20}$/.test(identifier)) {
         const phone = identifier.replace(/[\s()-]/g, "");
-        const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        return data.users.find((u) => u.phone === phone) || null;
+        return await scanUsers((u) => u.phone === phone);
       }
       const username = identifier.toLowerCase().replace(/[^a-z0-9_.]/g, "");
       const { data: profile } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();

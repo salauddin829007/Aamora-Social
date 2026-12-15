@@ -98,7 +98,7 @@ html.nav-right .top,html.nav-right #view{grid-column:1}
 html.nav-left .top,html.nav-left #view{grid-column:2}
 html.nav-right .top,html.nav-left .top{grid-row:1}
 html.nav-right #view,html.nav-left #view{grid-row:2}
-html.nav-right .nav,html.nav-left .nav{grid-row:1/3;flex-direction:column;justify-content:center;gap:16px;padding:10px 2px calc(10px + env(safe-area-inset-bottom,0px));border-top:0}
+html.nav-right .nav,html.nav-left .nav{grid-row:2;align-self:stretch;flex-direction:column;justify-content:space-evenly;gap:0;padding:8px 2px calc(8px + env(safe-area-inset-bottom,0px));border-top:0}
 html.nav-right .nav{grid-column:2;border-left:1px solid var(--line)}
 html.nav-left .nav{grid-column:1;border-right:1px solid var(--line)}
 html.nav-right .nav button,html.nav-left .nav button{width:100%;font-size:10px}
@@ -505,7 +505,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["home","Feed","home"],["reels","Channel","reels"],["create","","plus"],["chat","Inbox","inbox"],["me","Profile","user"]];
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]];
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;

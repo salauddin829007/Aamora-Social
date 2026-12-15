@@ -552,6 +552,43 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  #view .connect-head~.row,#view .connect-tools~.row{margin:0 9px 6px;padding:10px;min-height:63px}
 }
 
+
+/* AAMORA Create Studio — visual match to premium reference */
+.create-studio{width:min(100%,680px);box-sizing:border-box;margin:12px auto 26px;padding:13px;border:1px solid var(--line);border-radius:25px;background:var(--panel);box-shadow:0 18px 46px rgba(0,0,0,.18);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.create-studio .studio-head{min-height:176px;padding:20px;border-radius:20px;background:radial-gradient(ellipse at 84% 12%,rgba(32,212,208,.3),transparent 42%),linear-gradient(125deg,#102c48 0%,#1a2b50 55%,#382b69 100%);border:1px solid rgba(123,191,224,.2);color:#f4f8ff}
+.create-studio .studio-head>span,.create-studio .studio-editor-head>span{color:#6ce6df;font-size:9px;letter-spacing:2.2px;font-weight:850}
+.create-studio .studio-head h2{font-size:24px;line-height:1.12;letter-spacing:-.6px;max-width:260px;margin:16px 0 8px;color:#fff}
+.create-studio .studio-head p{max-width:245px;font-size:12px;line-height:1.5;color:#c2d0e5}
+.create-studio .studio-orbit{width:124px;height:124px;right:12px;bottom:8px;border-color:rgba(87,223,221,.35);filter:drop-shadow(0 0 18px rgba(32,212,208,.18))}
+.create-studio .studio-orbit i{border-color:rgba(146,116,255,.45)}
+.create-studio .studio-orbit b{background:linear-gradient(135deg,#20d4d0,#9274ff);box-shadow:0 8px 26px rgba(32,212,208,.3);color:#fff}
+.create-studio .studio-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0}
+.create-studio .studio-option{min-height:112px;padding:14px 13px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;border:1px solid var(--line);border-radius:17px;background:var(--card);color:var(--ink);box-shadow:0 8px 20px rgba(0,0,0,.08);transition:transform .18s,border-color .18s}
+.create-studio .studio-option:active{transform:scale(.98)}
+.create-studio .studio-option>span{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,rgba(32,212,208,.18),rgba(146,116,255,.2));font-size:18px}
+.create-studio .studio-option>b{font-size:13px;font-weight:800}
+.create-studio .studio-option>small{font-size:10px;color:var(--mute);line-height:1.35}
+.create-studio .studio-note{margin:9px 4px 2px;font-size:10px;line-height:1.5;color:var(--mute);text-align:center}
+.create-editor .studio-editor-head{padding:15px;border-radius:19px;background:linear-gradient(130deg,rgba(16,44,72,.96),rgba(39,36,83,.92));border:1px solid rgba(115,180,220,.2);color:#f4f8ff}
+.create-editor .studio-editor-head h3{font-size:21px;letter-spacing:-.4px;color:#fff}
+.create-editor textarea#cp{min-height:130px;padding:15px;line-height:1.55;background:var(--glass)!important;border:1px solid var(--line)!important;border-radius:16px}
+.create-editor .edrow{gap:7px;flex-wrap:wrap}
+.create-editor .edrow button{border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--ink);padding:8px 10px;font-size:11px}
+.create-editor input,.create-editor select,.create-editor textarea{margin-bottom:10px}
+.create-editor label{color:var(--ink)}
+@media(max-width:480px){
+ .create-studio{margin:9px auto 18px;padding:9px;border-radius:21px}
+ .create-studio .studio-head{min-height:158px;padding:16px}
+ .create-studio .studio-head h2{font-size:21px;max-width:225px}
+ .create-studio .studio-orbit{width:98px;height:98px;right:7px;bottom:8px}
+ .create-studio .studio-options{gap:8px;margin:10px 0}
+ .create-studio .studio-option{min-height:104px;padding:11px;border-radius:15px}
+ .create-editor .studio-editor-head{padding:12px}
+}
+:root[data-theme="light"] .create-studio .studio-head{background:radial-gradient(ellipse at 84% 12%,rgba(32,190,194,.2),transparent 42%),linear-gradient(125deg,#e4effa,#e8e8fb 100%);color:#14243a;border-color:rgba(85,116,170,.18)}
+:root[data-theme="light"] .create-studio .studio-head h2,:root[data-theme="light"] .create-editor .studio-editor-head h3{color:#14243a}
+:root[data-theme="light"] .create-studio .studio-head p{color:#5b6b83}
+
 </style>
 </head>
 <body>

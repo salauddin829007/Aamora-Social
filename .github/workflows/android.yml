@@ -93,6 +93,61 @@ jobs:
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
           grep -n "versionCode" android/app/build.gradle
+      - name: Add call ringtone and ringing channel
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          python3 - <<'PY'
+          import wave, struct, math, glob, re
+          sr = 16000
+          def tone(d):
+              n = int(sr * d)
+              return [(math.sin(2*math.pi*440*i/sr) + math.sin(2*math.pi*480*i/sr)) * 0.35 * min(1, i/200, (n-i)/200) for i in range(n)]
+          def quiet(d):
+              return [0.0] * int(sr * d)
+          cycle = tone(0.4) + quiet(0.2) + tone(0.4) + quiet(2.0)
+          samples = cycle * 9
+          w = wave.open("android/app/src/main/res/raw/ring.wav", "wb")
+          w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+          w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
+          w.close()
+          java = """package __PKG__;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                      Uri ring = Uri.parse("android.resource://" + getPackageName() + "/raw/ring");
+                      AudioAttributes aa = new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                          .build();
+                      NotificationChannel ch = new NotificationChannel("calls_ring", "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
+                      ch.setDescription("Rings when someone calls you");
+                      ch.setSound(ring, aa);
+                      ch.enableVibration(true);
+                      ch.setVibrationPattern(new long[]{0, 500, 250, 500, 1750, 500, 250, 500, 1750, 500, 250, 500});
+                      ch.setLockscreenVisibility(1);
+                      nm.createNotificationChannel(ch);
+                  }
+              }
+          }
+          """
+          p = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)[0]
+          pkg = re.search(r"package\s+([\w.]+);", open(p).read()).group(1)
+          open(p, "w").write(java.replace("__PKG__", pkg))
+          print("MainActivity written for", pkg)
+          PY
+          ls -la android/app/src/main/res/raw
       - name: Build APK
         working-directory: android
         env:

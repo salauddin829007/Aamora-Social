@@ -1,6 +1,6 @@
 // AAMORA Social service worker: opens instantly and keeps working on a weak connection.
 // Change VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION="v44";
+const VERSION="v45";
 const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media-"+VERSION;
 const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","creator.jpg"];
 
@@ -30,6 +30,12 @@ self.addEventListener("fetch",e=>{
   // database, login and realtime calls: always live
   if(u.origin!==location.origin)return;
 
+  // the app page itself: always try the newest copy first (4 seconds), use the saved copy only when offline
+  if(r.mode==="navigate"||u.pathname.endsWith("/")||u.pathname.endsWith("index.html")){
+    e.respondWith((async()=>{const c=await caches.open(SHELL);
+      try{const res=await Promise.race([fetch(r),new Promise((_,no)=>setTimeout(no,4000))]);if(res&&res.ok){c.put(r,res.clone());return res}return (await c.match(r,{ignoreSearch:true}))||res}
+      catch(_){return (await c.match(r,{ignoreSearch:true}))||Response.error()}})());
+    return}
   // app files: show the saved copy at once, refresh it in the background
   e.respondWith(caches.open(SHELL).then(async c=>{
     const hit=await c.match(r,{ignoreSearch:true});

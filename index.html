@@ -331,7 +331,7 @@ try{
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
 $("#top").innerHTML=L+(t==="me"?`<div class="tools"><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`:`<div class="tools"><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button></div>`);paintUnread()}
-function go(t,arg){chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
+function go(t,arg){window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}
 function paintUnread(){const set=(s,n)=>{const e=$(s);if(e)e.textContent=n?(n>9?"9+":n):""};set("#nd",unread);set("#bd",nUnread)}
@@ -344,7 +344,7 @@ function card(p,liked){return`<article class="post" data-post="${p.id}"><div cla
 let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
- const paged=!shared&&!moodFilter,first=paged?data.slice(0,FEED_PAGE):data;feedRest=paged?data.slice(FEED_PAGE):[];
+ const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div>`;
  v.innerHTML=stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(first.map(p=>p.id)).then(m=>{
@@ -379,7 +379,7 @@ async function home(){
  const {data,error}=feedResult;
  if(error&&SCHED_OK&&/publish_at/.test(error.message||"")){SCHED_OK=false;return home()}
  if(error){if(!cachedStr)v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;return}
- let feedData=data;if(!sharedPost&&!moodFilter){feedData=fairMix(data||[]);feedFull=(data||[]).length>=FEED_WIN;feedOff=FEED_WIN;try{const s=JSON.stringify(feedData);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
+ let feedData=data;if(!sharedPost&&!moodFilter){let allP=data||[];try{allP=allP.concat(await latestPerUser(allP))}catch(_){}feedData=fairMix(allP);feedFull=(data||[]).length>=FEED_WIN;feedOff=FEED_WIN;try{const s=JSON.stringify(feedData);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
  paintFeed(v,feedData,!!sharedPost);
 }
 const FEED_PAGE=10,FEED_WIN=60;let feedRest=[],feedOff=FEED_WIN,feedFull=false;
@@ -647,6 +647,32 @@ async function reelWhy(uid,uname,likes){
  why.push("Use Interested or Not interested to change what you see.");
  sheet(`<div><h3 style="margin:2px 0 8px">Why am I seeing this reel?</h3>${why.map(x=>`<p style="margin:8px 4px">• ${esc(x)}</p>`).join("")}</div>`)}
 
+/* ---------- Android back button ---------- */
+{const _prof=profile;profile=function(id,...a){window.__inner=(id!==(me&&me.id));return _prof.call(this,id,...a)};
+ const _op=openPost;openPost=function(...a){window.__inner=true;return _op.apply(this,a)};
+ const _fl=followList;followList=function(...a){window.__inner=true;return _fl.apply(this,a)}}
+window.__back=function(){
+ try{
+  const cam=document.querySelector(".rc");if(cam){const x=cam.querySelector("#rcx,#pcx");if(x)x.click();else cam.remove();return true}
+  const sh=[...document.querySelectorAll(".sheet")].pop();if(sh){sh.remove();return true}
+  if(call)return true;
+  if(!me)return false;
+  if(chatWith){go("chat");return true}
+  const b=document.querySelector("#backsettings,#cback,#pback,#view [data-hx],#view [aria-label='Back']");if(b){b.click();return true}
+  if(window.__inner){go("home");return true}
+  const t=document.querySelector("#nav .on");const tab=t&&t.dataset&&t.dataset.t;
+  if(tab&&tab!=="home"){go("home");return true}
+  return false
+ }catch(e){return false}};
+async function latestPerUser(have){
+ const ids=new Set(have.map(p=>p.id));
+ const {data:l,error}=await sb.from("latest_post_per_user").select("id").order("created_at",{ascending:false}).limit(100);
+ if(error||!l)return [];
+ const need=l.map(x=>x.id).filter(i=>!ids.has(i));if(!need.length)return [];
+ let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video").in("id",need));
+ if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
+ const {data:ex}=await q.order("created_at",{ascending:false});return ex||[]}
+
 /* ---------- chat: take a photo, send photos and files ---------- */
 const MIME_EXT={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain",csv:"text/csv",zip:"application/zip",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",mp4:"video/mp4",webm:"video/webm",mp3:"audio/mpeg",m4a:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};
 const mimeByExt=e=>MIME_EXT[String(e||"").toLowerCase()]||"application/octet-stream";
@@ -843,7 +869,9 @@ $("#callbtn").onclick=()=>startCall(uid,o);$("#ms").onclick=()=>send();$("#mi").
 let typingTimer;const tc=sb.channel("typing:"+[me.id,uid].sort().join(":"));tc.on("broadcast",{event:"typing"},({payload})=>{if(payload?.from===uid){const h=$("#typinghint");if(h){h.textContent="Typing…";clearTimeout(typingTimer);typingTimer=setTimeout(()=>h.textContent="",1800)}}}).subscribe();$("#mi").oninput=()=>tc.send({type:"broadcast",event:"typing",payload:{from:me.id}});
 }
 function bubble(m){const box=$("#msgs");if(!box)return;const d=document.createElement("div");d.className="b"+(m.sender===me.id?" me":"");if(m.id!==undefined)d.dataset.mid=m.id;if(m.message_type==="image"&&m.media_url){const im=document.createElement("img");im.src=m.media_url;im.alt="Photo";im.style.cssText="max-width:210px;border-radius:12px;display:block";d.append(im)}else if(m.message_type==="voice"&&m.media_url){const au=document.createElement("audio");au.controls=true;au.src=m.media_url;au.style.maxWidth="210px";d.append(au)}else if(m.message_type==="video"&&m.media_url){const vd=document.createElement("video");vd.controls=true;vd.src=m.media_url;vd.preload="metadata";vd.playsInline=true;vd.style.cssText="max-width:210px;border-radius:12px;display:block";d.append(vd)}else if(m.message_type==="file"&&m.media_url){const a=document.createElement("a");a.href=m.media_url;a.target="_blank";a.rel="noopener";a.style.cssText="display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;max-width:230px";const ic0=document.createElement("span");ic0.textContent="📄";ic0.style.fontSize="26px";const nm=document.createElement("span");nm.textContent=m.body||"File";nm.style.cssText="word-break:break-all;font-weight:600";a.append(ic0,nm);d.append(a)}else d.textContent=m.body||"";if(m.sender===me.id&&m.seen_at){const small=document.createElement("small");small.textContent="Seen";small.style.cssText="display:block;text-align:right;opacity:.75";d.append(small)}box.append(d);box.scrollTop=box.scrollHeight}
-function playUiSound(kind){const key=kind==="message"?"aamora-msg-sound":"aamora-notif-sound";if(localStorage.getItem(key)==="0")return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=kind==="message"?660:880;g.gain.value=.045;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.11);o.onended=()=>c.close()}catch(_){}}
+function playUiSound(kind){const key=kind==="message"?"aamora-msg-sound":"aamora-notif-sound";if(localStorage.getItem(key)==="0")return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),t0=c.currentTime,notes=kind==="message"?[[1318.5,0],[1760,.11]]:[[1046.5,0],[1318.5,.12],[1568,.24]];
+notes.forEach(([f,d])=>{[[f,.5],[f*2,.14]].forEach(([fr,v])=>{const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=fr;g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(.07*v*2,t0+d+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.5);o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+.55)})});
+setTimeout(()=>{try{c.close()}catch(_){}},1200)}catch(_){}}
 let onlineSet=new Set(),presCh=null;
 function paintPresence(){try{$$("[data-pres]").forEach(e=>{const on=onlineSet.has(e.dataset.pres);e.classList.toggle("on",on);if(e.dataset.ptxt!==undefined)e.textContent=on?"● Active now":"Offline"})}catch(_){}}
 function presenceInit(){if(presCh||!me)return;try{presCh=sb.channel("aamora-online",{config:{presence:{key:me.id}}});presCh.on("presence",{event:"sync"},()=>{onlineSet=new Set(Object.keys(presCh.presenceState()));paintPresence()}).subscribe(async st=>{if(st==="SUBSCRIBED")await presCh.track({at:Date.now()})});if(!window.__presAuth){window.__presAuth=1;sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&presCh){try{presCh.untrack();sb.removeChannel(presCh)}catch(_){}presCh=null;onlineSet=new Set()}})}}catch(_){}}
@@ -906,18 +934,20 @@ function callUI(status,incoming){ensureCallAudio();let d=gid("callui");if(!d){d=
  if(gid("cspk"))gid("cspk").onclick=e=>{call.spk=!call.spk;setRoute(call.spk?"speaker":"earpiece");e.target.textContent=call.spk?"Earpiece":"Speaker"};
  if(gid("cdec"))gid("cdec").onclick=()=>{raw(call,"decline");endCall(false,"")};
  if(gid("cacc"))gid("cacc").onclick=acceptCall}
+function setAwake(on){try{if(window.AamoraAudio&&window.AamoraAudio.keepAwake)window.AamoraAudio.keepAwake(!!on)}catch(_){}try{if(on){if(navigator.wakeLock&&!window.__wl)navigator.wakeLock.request("screen").then(l=>{window.__wl=l;l.addEventListener("release",()=>{window.__wl=null})}).catch(()=>{})}else if(window.__wl){window.__wl.release();window.__wl=null}}catch(_){}}
+function fixRoute(){const r=()=>{if(call)setRoute(call.spk?"speaker":"earpiece")};r();setTimeout(r,600);setTimeout(r,2000);setTimeout(r,4500)}
 function setRoute(m){try{if(window.AamoraAudio&&window.AamoraAudio[m])window.AamoraAudio[m]()}catch(_){}}
 const mic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
 function mkPc(){let pc;try{pc=new RTCPeerConnection(ICE_CFG||ICE)}catch(e){ICE_CFG=null;pc=new RTCPeerConnection(ICE)}call.pc=pc;pc.oniceconnectionstatechange=()=>{const el=gid("cst");if(el&&call&&!call.t0)el.textContent="Connecting… ("+pc.iceConnectionState+")"};call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
  pc.onicecandidate=e=>{if(e.candidate)sig("ice",{c:e.candidate})};
- pc.ontrack=e=>{const a=ensureCallAudio();a.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);a.muted=false;a.volume=1;a.play().catch(()=>{if(gid("ctap"))return;const b=document.createElement("button");b.id="ctap";b.textContent="🔊 Tap to hear the call";b.style.cssText="position:absolute;left:50%;bottom:150px;transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff;color:#111;font-weight:700;z-index:2";b.onclick=()=>{a.play().catch(()=>{});b.remove()};(gid("callui")||document.body).append(b)})};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="disconnected"&&call&&!call.dc)call.dc=setTimeout(()=>{if(call&&call.pc&&call.pc.connectionState!=="connected")endCall(true,"Call ended")},7000);if(s==="connected"&&call&&call.dc){clearTimeout(call.dc);call.dc=null}if(s==="connected"){const au=gid("caudio");if(au&&au.paused)au.play().catch(()=>{});const tb=gid("ctap");if(tb&&au&&!au.paused)tb.remove()}if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
+ pc.ontrack=e=>{fixRoute();const a=ensureCallAudio();a.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);a.muted=false;a.volume=1;a.play().catch(()=>{if(gid("ctap"))return;const b=document.createElement("button");b.id="ctap";b.textContent="🔊 Tap to hear the call";b.style.cssText="position:absolute;left:50%;bottom:150px;transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff;color:#111;font-weight:700;z-index:2";b.onclick=()=>{a.play().catch(()=>{});b.remove()};(gid("callui")||document.body).append(b)})};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="disconnected"&&call&&!call.dc)call.dc=setTimeout(()=>{if(call&&call.pc&&call.pc.connectionState!=="connected")endCall(true,"Call ended")},7000);if(s==="connected"){fixRoute();if(call&&call.dc){clearTimeout(call.dc);call.dc=null}}if(s==="connected"){const au=gid("caudio");if(au&&au.paused)au.play().catch(()=>{});const tb=gid("ctap");if(tb&&au&&!au.paused)tb.remove()}if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
 async function startCall(uid,p2){
  if(call)return toast("You are already in a call");
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
  let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
  call={peer:uid,role:"caller",stream,pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
- setRoute("earpiece");callUI("Calling…",false);startRing(true);loadIce();startSigPoll();
+ setAwake(true);setRoute("earpiece");callUI("Calling…",false);startRing(true);loadIce();startSigPoll();
  const inv=await raw(call,"invite");if(inv.error){endCall(false,/friend|policy|row-level/i.test(inv.error.message)?"You can only call your friends":inv.error.message);return}
  pushNotify("call",uid);
  ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
@@ -940,7 +970,7 @@ async function onSig(p){
   const {data:pr}=await sb.from("profiles").select("username,avatar_url").eq("id",p.from).single();const nm=(pr&&pr.username)||"user";
   if(call){if(call.peer!==p.from)raw({peer:p.from},"busy");return}
   call={peer:p.from,role:"callee",pending:[],name:nm,av:av({username:nm,avatar_url:pr&&pr.avatar_url})};
-  callUI("Incoming call…",true);startRing();loadIce();startSigPoll();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
+  setAwake(true);callUI("Incoming call…",true);startRing();loadIce();startSigPoll();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
  if(!call||p.from!==call.peer)return;
  try{
   if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);stopRing();callUI("Connecting…",false);mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false);connectGuard()}
@@ -951,7 +981,7 @@ async function onSig(p){
  }catch(e){endCall(true,"Call failed: "+((e&&e.message)||e))}}
 function endCall(notify,msg){
  if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);clearInterval(c.poll);clearTimeout(c.ct);
- if(notify)raw(c,"end").then(r=>{if(r&&r.error)toast("Could not tell the other person: "+r.error.message)});setRoute("normal");
+ if(notify)raw(c,"end").then(r=>{if(r&&r.error)toast("Could not tell the other person: "+r.error.message)});setRoute("normal");setAwake(false);
  try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
  setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},6000);
  const d=gid("callui");if(d)d.remove();const au=gid("caudio");if(au){au.srcObject=null;au.remove()}const tb=gid("ctap");if(tb)tb.remove();if(msg)toast(msg)}

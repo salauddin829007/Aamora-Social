@@ -1395,13 +1395,21 @@ async function home(){
  if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
  if(moodFilter&&!sharedPost){const {data:lk}=await sb.from("likes").select("post_id").eq("reaction",moodFilter).limit(300);const ids=[...new Set((lk||[]).map(x=>x.post_id))];feedQ=ids.length?feedQ.in("id",ids):null}
  let feedResult;
- try{feedResult=feedQ===null?{data:[],error:null}:await Promise.race([feedQ,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Feed loading timed out. Check your internet and tap Home again.")),15000))])}
+ const raceFeed=ms=>Promise.race([feedQ,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Feed loading timed out. Check your internet and tap Home again.")),ms))]);
+ try{feedResult=feedQ===null?{data:[],error:null}:await raceFeed(8000).catch(()=>raceFeed(12000))}
  catch(e){if(cachedStr||!stillHome())return;v.innerHTML=`<p class="mut">${esc(e&&e.message||"Could not load feed.")}<br><button class="go alt" style="margin:14px auto;max-width:180px" onclick="location.reload()">Retry</button></p>`;return}
- if(!stillHome())return;
+ if(!stillHome()){try{if(!sharedPost&&!moodFilter&&feedResult&&Array.isArray(feedResult.data)&&feedResult.data.length)localStorage.setItem(ck,JSON.stringify(fairMix(feedResult.data)))}catch(_){}return}
  const {data,error}=feedResult;
  if(error&&SCHED_OK&&/publish_at/.test(error.message||"")){SCHED_OK=false;return home()}
  if(error){if(!cachedStr)v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;return}
- let feedData=data;if(!sharedPost&&!moodFilter){let allP=data||[];try{allP=allP.concat(await latestPerUser(allP))}catch(_){}feedData=fairMix(allP);feedFull=(data||[]).length>=FEED_WIN;feedOff=FEED_WIN;try{const s=JSON.stringify(feedData);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
+ let feedData=data;
+ if(!sharedPost&&!moodFilter){
+  const base=data||[];feedData=fairMix(base);feedFull=base.length>=FEED_WIN;feedOff=FEED_WIN;
+  let s0=null;try{s0=JSON.stringify(feedData);localStorage.setItem(ck,s0)}catch(_){}
+  if(s0!==cachedStr)paintFeed(v,feedData,false);
+  latestPerUser(base).then(extra=>{if(!extra||!extra.length)return;const full=fairMix(base.concat(extra));let s1=null;try{s1=JSON.stringify(full);localStorage.setItem(ck,s1)}catch(_){}if(s1===s0||!stillHome()||v.scrollTop>80)return;feedOff=FEED_WIN;paintFeed(v,full,false)}).catch(()=>{});
+  return;
+ }
  paintFeed(v,feedData,!!sharedPost);
 }
 const FEED_PAGE=10,FEED_WIN=60;let feedRest=[],feedOff=FEED_WIN,feedFull=false;

@@ -110,49 +110,143 @@ jobs:
           w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
           w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
           w.close()
+          sr2 = 22050
+          def bell(freq, d, vol):
+              n = int(sr2 * d)
+              return [(math.sin(2*math.pi*freq*i/sr2) + 0.35*math.sin(2*math.pi*freq*2*i/sr2)) * vol * math.exp(-4.5*i/n) * min(1, i/80) for i in range(n)]
+          chime = bell(1318.5, 0.32, 0.45) + bell(1760.0, 0.6, 0.45)
+          w2 = wave.open("android/app/src/main/res/raw/notify.wav", "wb")
+          w2.setnchannels(1); w2.setsampwidth(2); w2.setframerate(sr2)
+          w2.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in chime))
+          w2.close()
           java = """package __PKG__;
 
+          import android.app.Activity;
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.media.AudioAttributes;
+          import android.media.AudioDeviceInfo;
           import android.media.AudioManager;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import androidx.activity.OnBackPressedCallback;
           import com.getcapacitor.BridgeActivity;
+          import java.util.List;
 
           public class MainActivity extends BridgeActivity {
               public static class AudioRoute {
+                  private final Activity act;
                   private final AudioManager am;
-                  public AudioRoute(AudioManager am) { this.am = am; }
-                  @JavascriptInterface public void earpiece() { am.setMode(AudioManager.MODE_IN_COMMUNICATION); am.setSpeakerphoneOn(false); }
-                  @JavascriptInterface public void speaker() { am.setMode(AudioManager.MODE_IN_COMMUNICATION); am.setSpeakerphoneOn(true); }
-                  @JavascriptInterface public void normal() { am.setSpeakerphoneOn(false); am.setMode(AudioManager.MODE_NORMAL); }
+                  public AudioRoute(Activity act, AudioManager am) { this.act = act; this.am = am; }
+
+                  private void choose(int[] wanted, boolean speakerFallback) {
+                      try {
+                          am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                          if (Build.VERSION.SDK_INT >= 31) {
+                              List<AudioDeviceInfo> devs = am.getAvailableCommunicationDevices();
+                              for (int type : wanted) {
+                                  for (AudioDeviceInfo d : devs) {
+                                      if (d.getType() == type) { am.setCommunicationDevice(d); return; }
+                                  }
+                              }
+                          }
+                          am.setSpeakerphoneOn(speakerFallback);
+                      } catch (Exception e) { }
+                  }
+
+                  @JavascriptInterface public void earpiece() {
+                      int[] pref = Build.VERSION.SDK_INT >= 31
+                          ? new int[]{AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE}
+                          : new int[]{AudioDeviceInfo.TYPE_BUILTIN_EARPIECE};
+                      choose(pref, false);
+                  }
+                  @JavascriptInterface public void speaker() {
+                      choose(new int[]{AudioDeviceInfo.TYPE_BUILTIN_SPEAKER}, true);
+                  }
+                  @JavascriptInterface public void normal() {
+                      try {
+                          if (Build.VERSION.SDK_INT >= 31) { am.clearCommunicationDevice(); }
+                          am.setSpeakerphoneOn(false);
+                          am.setMode(AudioManager.MODE_NORMAL);
+                      } catch (Exception e) { }
+                  }
+                  @JavascriptInterface public void keepAwake(final boolean on) {
+                      act.runOnUiThread(new Runnable() {
+                          public void run() {
+                              if (on) act.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                              else act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                          }
+                      });
+                  }
               }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   try {
-                      getBridge().getWebView().addJavascriptInterface(new AudioRoute((AudioManager) getSystemService(AUDIO_SERVICE)), "AamoraAudio");
+                      getBridge().getWebView().addJavascriptInterface(new AudioRoute(this, (AudioManager) getSystemService(AUDIO_SERVICE)), "AamoraAudio");
                   } catch (Exception e) { }
+
+                  // Back button: let the app go back one screen first; leave the app only from the home screen
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          final OnBackPressedCallback self = this;
+                          try {
+                              getBridge().getWebView().evaluateJavascript(
+                                  "(function(){try{return window.__back?window.__back():false}catch(e){return false}})()",
+                                  new ValueCallback<String>() {
+                                      @Override
+                                      public void onReceiveValue(String v) {
+                                          if (!"true".equals(v)) {
+                                              self.setEnabled(false);
+                                              getOnBackPressedDispatcher().onBackPressed();
+                                              self.setEnabled(true);
+                                          }
+                                      }
+                                  });
+                          } catch (Exception e) {
+                              self.setEnabled(false);
+                              getOnBackPressedDispatcher().onBackPressed();
+                              self.setEnabled(true);
+                          }
+                      }
+                  });
+
                   if (Build.VERSION.SDK_INT >= 26) {
                       NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+
                       Uri ring = Uri.parse("android.resource://" + getPackageName() + "/raw/ring");
-                      AudioAttributes aa = new AudioAttributes.Builder()
+                      AudioAttributes ra = new AudioAttributes.Builder()
                           .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                           .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                           .build();
                       NotificationChannel ch = new NotificationChannel("calls_ring", "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
                       ch.setDescription("Rings when someone calls you");
-                      ch.setSound(ring, aa);
+                      ch.setSound(ring, ra);
                       ch.enableVibration(true);
                       ch.setVibrationPattern(new long[]{0, 500, 250, 500, 1750, 500, 250, 500, 1750, 500, 250, 500});
                       ch.setLockscreenVisibility(1);
                       nm.createNotificationChannel(ch);
+
+                      Uri note = Uri.parse("android.resource://" + getPackageName() + "/raw/notify");
+                      AudioAttributes na = new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                          .build();
+                      NotificationChannel ac = new NotificationChannel("alerts_tone", "Messages and activity", NotificationManager.IMPORTANCE_HIGH);
+                      ac.setDescription("Messages, follows and friend requests");
+                      ac.setSound(note, na);
+                      ac.enableVibration(true);
+                      nm.createNotificationChannel(ac);
                   }
               }
           }
+
           """
           p = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)[0]
           pkg = re.search(r"package\s+([\w.]+);", open(p).read()).group(1)

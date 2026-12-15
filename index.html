@@ -325,6 +325,17 @@ body{
 @media(max-width:420px){.aamora-ai-head{padding:17px 14px}.aamora-ai-head h2{font-size:21px;max-width:225px}.aamora-ai-orb{width:76px;height:76px;right:12px;top:23px;opacity:.86}}
 @media(prefers-reduced-motion:reduce){.aamora-ai-orb *{animation:none!important}}
 
+
+/* Slimmer right-side navigation rail */
+@media(max-width:899px){
+ html.nav-right #app{grid-template-columns:minmax(0,1fr) 46px}
+ html.nav-right .nav{gap:13px;padding:8px 1px calc(8px + env(safe-area-inset-bottom,0px))}
+ html.nav-right .nav button{font-size:9px;gap:2px}
+ html.nav-right .nav button .ic{width:21px;height:21px}
+ html.nav-right .nav .add{width:38px;height:40px}
+ html.nav-right .nav .dot{right:5px}
+}
+
 /* Fix auth centering on mobile grid navigation */
 #app:has(.auth){
  display:flex;

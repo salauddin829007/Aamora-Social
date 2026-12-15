@@ -1,0 +1,31 @@
+name: Deploy webpage (GitHub Pages)
+on:
+  push:
+    branches: [future-glass-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect webpage files
+        run: |
+          mkdir -p site
+          cp index.html supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png site/
+          cp creator.jpg site/ 2>/dev/null || echo "creator.jpg not found, skipping"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

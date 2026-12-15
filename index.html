@@ -491,6 +491,41 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  #pg.grid{margin-left:7px;margin-right:7px}
 }
 
+
+/* AAMORA immersive video channel — edge-to-edge vertical viewing */
+#view:has(.reels){height:100%;min-height:0;overflow:hidden;background:#02040a}
+#view:has(.reels) .reels{height:100%;height:100dvh;min-height:420px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;background:#02040a}
+#view:has(.reels) .reels::-webkit-scrollbar{display:none}
+#view:has(.reels) .reel{height:100%;height:100dvh;min-height:420px;width:100%;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;background:#02040a}
+#view:has(.reels) .reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02040a}
+#view:has(.reels) .reel::after{z-index:1;background:linear-gradient(180deg,rgba(3,7,18,.48) 0%,transparent 23%,transparent 53%,rgba(3,7,18,.18) 68%,rgba(3,7,18,.88) 100%)}
+#view:has(.reels) .rt{height:58px;box-sizing:border-box;justify-content:center;gap:22px;padding:10px 54px;background:linear-gradient(180deg,rgba(3,7,18,.62),transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#view:has(.reels) .rt .reel-brand{top:12px;left:54px;gap:2px}
+#view:has(.reels) .rt .reel-brand b{font-size:10px;letter-spacing:2.4px}
+#view:has(.reels) .rt .reel-brand small{font-size:6px;letter-spacing:1.2px}
+#view:has(.reels) .rt .rm-top{position:absolute;left:13px;top:10px;width:30px;height:34px;display:grid;place-items:center;font-size:23px;border:0;border-radius:10px;background:rgba(255,255,255,.10);opacity:1}
+#view:has(.reels) .rt button[data-rt]{font-size:13px;padding:7px 0 8px;white-space:nowrap}
+#view:has(.reels) .rt button[data-rt].on{border-color:#fff;color:#fff}
+#view:has(.reels) .rt .rcb{position:absolute;right:54px;top:9px;width:34px;height:34px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;opacity:1;font-size:22px;padding:0}
+#view:has(.reels) .rt .s{position:absolute;right:12px;top:10px;width:32px;height:34px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18);border-radius:11px;background:rgba(255,255,255,.10);padding:0}
+#view:has(.reels) .side{right:10px;bottom:clamp(78px,12vh,112px);gap:18px}
+#view:has(.reels) .side .fa .av{width:43px;height:43px;border:2px solid #fff;box-shadow:0 3px 15px rgba(0,0,0,.35)}
+#view:has(.reels) .side .ic{width:29px;height:29px}
+#view:has(.reels) .side button{font-size:10px}
+#view:has(.reels) .info{left:15px;right:76px;bottom:calc(18px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 100px);font-size:13px}
+#view:has(.reels) .info b{font-size:14px;font-weight:800;margin-bottom:5px}
+#view:has(.reels) .info .cap{display:block;line-height:1.4;max-height:3.0em;overflow:hidden}
+#view:has(.reels) .info small{font-size:10px;color:rgba(255,255,255,.86);margin-top:7px}
+#view:has(.reels) .creator-channel-head{position:relative;z-index:5;background:var(--panel)!important}
+#view:has(.reels) .creator-channel-head+.rt{top:auto}
+@media(max-width:480px){
+ #view:has(.reels) .rt{gap:17px;padding-left:48px;padding-right:48px}
+ #view:has(.reels) .rt .reel-brand{left:49px}
+ #view:has(.reels) .rt button[data-rt]{font-size:12px}
+ #view:has(.reels) .side{right:8px;gap:15px}
+ #view:has(.reels) .info{left:12px;right:70px}
+}
+
 </style>
 </head>
 <body>

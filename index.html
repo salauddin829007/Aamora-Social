@@ -432,6 +432,20 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  html.nav-right .nav .add{width:38px;height:40px}
 }
 
+
+/* Compact editorial feed header, matching the reference's content-first layout */
+.feed-intro.feed-intro-compact{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;margin:12px 12px 10px;padding:10px 14px;border-radius:17px;background:linear-gradient(110deg,rgba(17,49,73,.88),rgba(32,34,76,.78));}
+.feed-intro-compact .feed-intro-title{display:flex;align-items:center;gap:9px;min-width:0}
+.feed-intro-compact .feed-kicker{font-size:11px;letter-spacing:2px;font-weight:850}
+.feed-intro-compact .feed-live-dot{width:7px;height:7px;border-radius:50%;background:#20d4d0;box-shadow:0 0 12px #20d4d0}
+.feed-intro-compact .feed-world-link{margin:0;padding:8px 10px;border:1px solid rgba(125,170,215,.24);border-radius:12px;background:rgba(8,17,34,.3);font-size:11px;white-space:nowrap}
+.stories-shell{margin:0 12px 12px;padding:12px 12px 10px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.stories-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px}
+.stories-head b{font-size:14px;letter-spacing:.2px}
+.stories-head span{font-size:11px;color:var(--mute)}
+.story .ring{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--brand2)}
+@media(max-width:480px){.feed-intro.feed-intro-compact{margin:9px 9px 8px;min-height:48px;padding:8px 11px}.stories-shell{margin:0 9px 10px}.feed-intro-compact .feed-world-link{padding:7px 8px;font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -632,7 +646,7 @@ let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
- const intro=`<section class="feed-intro"><div><span class="feed-kicker">AAMORA · SMART FEED</span><h2>Your world, your pulse.</h2><p>Fresh moments from your community.</p><button class="feed-world-link" data-world-open type="button">🌐 Explore AAMORA World <span>→</span></button></div><span class="pulse-orb" aria-hidden="true"><i></i><i></i><i></i></span></section>`;
+ const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><button class="feed-world-link" data-world-open type="button">🌐 Explore World <span>→</span></button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(first.map(p=>p.id)).then(m=>{

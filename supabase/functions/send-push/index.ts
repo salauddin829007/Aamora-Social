@@ -81,8 +81,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const kind = String(body.kind || "");
-    const to = String(body.to || "");
-    if (!/^[0-9a-f-]{36}$/i.test(to) || to === caller) return json({ error: "Bad request" }, 400);
+    const to = kind === "test" ? caller : String(body.to || "");
+    if (!/^[0-9a-f-]{36}$/i.test(to) || (kind !== "test" && to === caller)) return json({ error: "Bad request" }, 400);
 
     const since = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
     const { data: me } = await admin.from("profiles").select("username,full_name").eq("id", caller).maybeSingle();
@@ -95,20 +95,27 @@ Deno.serve(async (req) => {
     let ttl = "3600s";
 
     if (kind === "message") {
-      const { data } = await admin.from("messages").select("body")
+      const q = (cols: string) => admin.from("messages").select(cols)
         .eq("sender", caller).eq("receiver", to).gt("created_at", since(120))
         .order("created_at", { ascending: false }).limit(1);
+      let r: { data: any[] | null } = await q("body,message_type");
+      if (!r.data) r = await q("body");
+      const data = r.data;
       if (!data?.length) return json({ error: "No recent message" }, 400);
       title = name;
-      text = String(data[0].body || "").slice(0, 120);
+      const mt = String(data[0].message_type || "text");
+      text = mt === "image" ? "📷 Photo" : mt === "voice" ? "🎤 Voice message" : String(data[0].body || "").slice(0, 120);
     } else if (kind === "call") {
       const { data } = await admin.from("call_signals").select("id")
         .eq("sender_id", caller).eq("receiver_id", to).eq("type", "invite").gt("created_at", since(60)).limit(1);
       if (!data?.length) return json({ error: "No recent call" }, 400);
       title = "Incoming call";
       text = name + " is calling you";
-      channel = "calls";
+      channel = "calls_ring";
       ttl = "30s";
+    } else if (kind === "test") {
+      title = "AAMORA test notification";
+      text = "Push notifications are working on this phone ✓";
     } else if (kind === "follow" || kind === "friend_request" || kind === "friend_accept") {
       const { data } = await admin.from("notifications").select("id")
         .eq("user_id", to).eq("actor_id", caller).eq("type", kind).gt("created_at", since(60)).limit(1);
@@ -124,10 +131,11 @@ Deno.serve(async (req) => {
     }
 
     const { data: tokens } = await admin.from("push_tokens").select("token").eq("user_id", to);
-    if (!tokens?.length) return json({ sent: 0, reason: "The other person has no phone registered for notifications yet" });
+    if (!tokens?.length) return json({ sent: 0, reason: kind === "test" ? "This phone is not registered yet. Open Settings > Notifications, tap Allow, wait a few seconds and try again." : "The other person has no phone registered for notifications yet" });
 
-    const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
-    if (!raw) return json({ error: "FIREBASE_SERVICE_ACCOUNT secret is not set in Supabase" }, 500);
+    const b64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_B64");
+    const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") || (b64 ? atob(b64.trim()) : "");
+    if (!raw) return json({ error: "Firebase key is not saved in Supabase yet. Add the FIREBASE_SERVICE_ACCOUNT secret in GitHub and run 'Deploy Supabase functions'." }, 500);
     const sa: ServiceAccount = JSON.parse(raw);
     const accessToken = await googleAccessToken(sa);
 
@@ -145,7 +153,9 @@ Deno.serve(async (req) => {
             android: {
               priority: "HIGH",
               ttl,
-              notification: { channel_id: channel, sound: "default", tag: kind === "call" ? "call" : undefined },
+              notification: kind === "call"
+                ? { channel_id: channel, sound: "ring", tag: "call", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true }
+                : { channel_id: channel, sound: "default" },
             },
           },
         }),

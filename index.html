@@ -1151,6 +1151,14 @@ html body #app:has(.auth) .auth{width:100%!important;max-width:440px!important;m
 #view .tabs:has([data-ptab]) button{flex:1 1 0;min-width:0;white-space:nowrap;gap:6px;padding:0 6px;font-size:12px}
 #view .tabs:has([data-ptab]) button .ic{width:18px;height:18px;flex:none}
 #view .tabs:has([data-ptab]) button span{white-space:nowrap}
+/* v64 mobile header: full width (search + bell reach the right edge), thinner, nav starts below it */
+@media(max-width:899px){
+ html.nav-right .top{grid-column:1 / -1!important;grid-row:1!important;min-height:0!important;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px 14px!important;box-sizing:border-box}
+ html.nav-right .top .brand img{width:30px;height:30px}
+ html.nav-right .top .tools{gap:8px}
+ html.nav-right .top .ib{width:36px;height:36px}
+ html.nav-right .top .ib .ic{width:20px;height:20px}
+}
 </style>
 </head>
 <body>

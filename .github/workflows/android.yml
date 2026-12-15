@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    branches: [main]
+    branches: [future-glass-redesign]
   workflow_dispatch:
 jobs:
   apk:

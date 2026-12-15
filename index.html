@@ -1077,14 +1077,18 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  object-fit:contain;object-position:center;background:#000;
 }
 
-/* Reels playback: stable full-frame video sizing */
+/* Reels playback: keep the video in document flow so each card gets real height */
+#view:has(.reels) .reel{
+ position:relative!important;isolation:isolate;min-height:260px!important;
+ height:auto!important;max-height:none!important;
+}
 #view:has(.reels) .reel video{
- position:absolute!important;inset:0!important;display:block!important;
- width:100%!important;height:100%!important;max-height:none!important;
+ position:relative!important;inset:auto!important;display:block!important;
+ width:100%!important;height:auto!important;min-height:260px!important;
+ max-height:76vh!important;aspect-ratio:auto!important;
  object-fit:contain!important;object-position:center!important;
  background:#000!important;z-index:0;
 }
-#view:has(.reels) .reel{position:relative!important;isolation:isolate}
 #view:has(.reels) .reel .side,#view:has(.reels) .reel .info{z-index:3}
 </style>
 </head>

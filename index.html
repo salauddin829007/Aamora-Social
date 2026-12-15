@@ -801,6 +801,76 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 :root[data-theme="light"] #view .activity-kicker{color:#167f88}
 :root[data-theme="light"] #view .activity-head p{color:#52677f}
 
+
+/* AAMORA Discovery & World — Future Glass refinement */
+#view:has(.world-hero){padding:12px 14px 28px;background:radial-gradient(ellipse at 50% 0%,rgba(32,212,208,.08),transparent 48%)}
+#view .world-hero{width:min(100%,920px);box-sizing:border-box;min-height:220px;margin:0 auto 14px;padding:25px 23px;border-radius:25px;background:radial-gradient(circle at 84% 20%,rgba(24,214,208,.22),transparent 33%),radial-gradient(circle at 62% 110%,rgba(146,116,255,.2),transparent 42%),linear-gradient(125deg,#102b45,#1a2c51 58%,#30265b);box-shadow:0 16px 38px rgba(0,0,0,.15);color:#f4f8ff}
+#view .world-hero h2{font-size:clamp(27px,4vw,34px);letter-spacing:-.7px;max-width:330px;color:#f4f8ff}
+#view .world-hero p{max-width:370px;color:#c6d5e9}
+#view .world-globe{width:clamp(105px,18vw,150px);height:clamp(105px,18vw,150px);right:clamp(15px,5vw,55px);top:36px}
+#view .world-pills span{border-color:rgba(164,209,233,.2);background:rgba(7,20,40,.36);color:#e4f5ff;backdrop-filter:blur(12px)}
+#view .world-place,#view .world-discover{width:min(100%,920px);box-sizing:border-box;margin:0 auto 13px;padding:19px;border-radius:20px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.06);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#view .world-section-title h3,#view .world-discover h3{font-size:17px;letter-spacing:-.25px;color:var(--ink)}
+#view .world-label{display:block;margin:12px 0 6px;font-size:10px;font-weight:800;letter-spacing:.7px;color:var(--mute)}
+#view .world-place input,#view .world-place select{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid var(--line)!important;border-radius:12px;background:var(--chip)!important;color:var(--ink)!important;font-size:12px;outline:none}
+#view .world-place input:focus,#view .world-place select:focus{border-color:rgba(32,212,208,.65)!important;box-shadow:0 0 0 3px rgba(32,212,208,.1)}
+#view .world-fields{gap:12px}
+#view .world-save,#view .world-discover .go{min-height:42px;border-radius:13px;font-size:12px;font-weight:800}
+#view .world-note{font-size:10px;line-height:1.55;color:var(--mute)}
+#view .world-discover{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#view .world-discover>div{min-width:0}
+#view .world-discover p{font-size:11px;line-height:1.5;color:var(--mute)}
+#view .world-grid{width:min(100%,920px);margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#view .world-grid article{min-width:0;padding:15px 12px;border:1px solid var(--line);border-radius:17px;background:var(--panel);box-shadow:0 7px 20px rgba(0,0,0,.05)}
+#view .world-grid article>span{display:grid;place-items:center;width:34px;height:34px;margin-bottom:10px;border-radius:11px;background:linear-gradient(135deg,rgba(32,212,208,.17),rgba(146,116,255,.2));font-size:17px}
+#view .world-grid article>b{display:block;font-size:11px;color:var(--ink)}
+#view .world-grid article>small{display:block;margin-top:5px;font-size:9px;line-height:1.45;color:var(--mute)}
+.sheet:has(.discovery-head){max-width:680px!important;padding:16px!important;border:1px solid var(--line);border-radius:25px;background:var(--panel);box-shadow:0 22px 65px rgba(0,0,0,.28);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.sheet:has(.discovery-head) .discovery-head{min-height:145px;padding:23px 20px;border-radius:20px;background:radial-gradient(circle at 88% 18%,rgba(24,214,208,.25),transparent 34%),radial-gradient(circle at 65% 110%,rgba(146,116,255,.18),transparent 40%),linear-gradient(125deg,#102b45,#1a2c51 58%,#30265b);box-shadow:0 12px 30px rgba(0,0,0,.13)}
+.sheet:has(.discovery-head) .discovery-head h2{font-size:clamp(22px,4vw,28px);letter-spacing:-.55px}
+.sheet:has(.discovery-head) .discovery-search{min-height:48px;border-radius:14px;background:var(--chip);border-color:var(--line)}
+.sheet:has(.discovery-head) .discovery-search input{font-size:13px;color:var(--ink)}
+.sheet:has(.discovery-head) .tabs{display:flex;gap:5px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--chip)}
+.sheet:has(.discovery-head) .tabs button{flex:1;min-height:38px;border-radius:10px;font-size:11px;font-weight:750;color:var(--mute)}
+.sheet:has(.discovery-head) .tabs button.on{background:linear-gradient(110deg,rgba(32,212,208,.16),rgba(146,116,255,.15));color:var(--ink);border:1px solid rgba(32,212,208,.22)}
+.sheet:has(.discovery-head) #sr{max-height:min(42vh,420px);overflow:auto}
+.sheet:has(.discovery-head) #sr .row{min-height:58px;gap:11px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.sheet:has(.discovery-head) #sr .row b{font-size:12px;color:var(--ink)}
+.sheet:has(.discovery-head) #sr .row small{font-size:10px;color:var(--mute)}
+.sheet:has(.discovery-head) #sr>.mut{padding:18px 12px;text-align:center;color:var(--mute);font-size:12px}
+:root[data-theme="light"] #view .world-hero,:root[data-theme="light"] .sheet:has(.discovery-head) .discovery-head{background:radial-gradient(circle at 84% 20%,rgba(24,190,194,.2),transparent 33%),radial-gradient(circle at 62% 110%,rgba(146,116,255,.16),transparent 42%),linear-gradient(125deg,#d9ebf7,#e7e8fb);color:#20354e}
+:root[data-theme="light"] #view .world-hero h2,:root[data-theme="light"] #view .world-hero p{color:#20354e}
+:root[data-theme="light"] #view .world-pills span{background:rgba(255,255,255,.45);color:#28445e;border-color:rgba(60,100,140,.16)}
+:root[data-theme="light"] .sheet:has(.discovery-head) .discovery-head p{color:#52677f}
+@media(min-width:900px){
+ #view:has(.world-hero){padding:20px 28px 36px}
+ #view .world-hero{min-height:245px;padding:30px}
+ #view .world-place,#view .world-discover{padding:23px}
+ #view .world-grid{gap:13px}
+ #view .world-grid article{padding:18px}
+}
+@media(max-width:520px){
+ #view:has(.world-hero){padding:9px 10px 22px}
+ #view .world-hero{min-height:215px;padding:20px 16px;border-radius:19px}
+ #view .world-hero h2{font-size:25px;max-width:210px}
+ #view .world-hero p{max-width:220px;font-size:11px}
+ #view .world-globe{width:90px;height:90px;right:8px;top:45px;font-size:30px}
+ #view .world-pills{gap:5px}
+ #view .world-pills span{font-size:9px;padding:6px 7px}
+ #view .world-place,#view .world-discover{padding:14px;border-radius:17px}
+ #view .world-fields{display:grid;grid-template-columns:1fr;gap:4px}
+ #view .world-discover{align-items:flex-start;flex-direction:column}
+ #view .world-discover .go{width:100%}
+ #view .world-grid{grid-template-columns:1fr;gap:7px}
+ #view .world-grid article{display:grid;grid-template-columns:38px 1fr;align-items:center;column-gap:9px;padding:10px 12px}
+ #view .world-grid article>span{grid-row:span 2;margin:0}
+ #view .world-grid article>small{margin-top:2px}
+ .sheet:has(.discovery-head){width:calc(100% - 16px)!important;max-width:none!important;padding:11px!important;border-radius:20px}
+ .sheet:has(.discovery-head) .discovery-head{padding:19px 15px;min-height:137px;border-radius:16px}
+ .sheet:has(.discovery-head) .discovery-head h2{font-size:21px}
+ .sheet:has(.discovery-head) .tabs button{font-size:10px;padding:0 5px}
+}
+
 </style>
 </head>
 <body>

@@ -909,6 +909,52 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  html:not(.nav-right):not(.nav-left) #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
 }
 
+
+/* Light theme readability + clean 16:9 post media */
+:root[data-theme="light"]{
+ --bg:#f4f7fc;--ink:#142238;--mute:#53657e;
+ --line:rgba(43,65,98,.22);--chip:#e8eef7;
+ --panel:#ffffff;--card:#ffffff;--glass:rgba(255,255,255,.96);
+ color-scheme:light;
+}
+:root[data-theme="light"] body{
+ background:linear-gradient(180deg,#f7f9fd 0%,#edf2fa 100%);
+ color:var(--ink);
+}
+:root[data-theme="light"] #app,
+:root[data-theme="light"] .post,
+:root[data-theme="light"] .sheet>div,
+:root[data-theme="light"] .menu,
+:root[data-theme="light"] .dropdown,
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .settings-card{
+ color:var(--ink);border-color:var(--line);
+}
+:root[data-theme="light"] .post,
+:root[data-theme="light"] .sheet>div,
+:root[data-theme="light"] .menu,
+:root[data-theme="light"] .dropdown,
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .settings-card{
+ background:#fff;
+}
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select{
+ color:#142238;background:#fff;border-color:rgba(43,65,98,.28);
+}
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder{color:#718198;opacity:1}
+:root[data-theme="light"] .mute,
+:root[data-theme="light"] .muted,
+:root[data-theme="light"] small{color:var(--mute)}
+#view .post img.m{
+ width:100%;aspect-ratio:16/9;height:auto;max-height:680px;
+ object-fit:cover;background:transparent;
+}
+
 </style>
 <style>
 /* AAMORA CREATE EDITOR — polished controls, existing behavior unchanged */

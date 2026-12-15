@@ -183,7 +183,7 @@ Deno.serve(async (req) => {
           message: {
             token: t.token,
             notification: { title, body: text },
-            data: { type: kind, from: caller },
+            data: { type: kind, from_id: caller },
             android: {
               priority: "HIGH",
               ttl,

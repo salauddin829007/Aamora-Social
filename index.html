@@ -966,6 +966,10 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  object-fit:cover;background:transparent;
 }
 
+
+/* Login/signup: always centred */
+html body #app:has(.auth){display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:none!important;padding:0 14px!important;box-sizing:border-box!important}
+html body #app:has(.auth) .auth{width:100%!important;max-width:440px!important;margin:auto!important;box-sizing:border-box}
 </style>
 <style>
 /* AAMORA CREATE EDITOR — polished controls, existing behavior unchanged */

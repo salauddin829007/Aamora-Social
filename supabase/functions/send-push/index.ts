@@ -22,8 +22,21 @@ function b64url(input: Uint8Array | string): string {
 }
 
 function pemToDer(pem: string): ArrayBuffer {
-  const body = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
-  const bin = atob(body);
+  // JSON secrets may contain literal \n sequences instead of actual newlines.
+  const normalized = pem.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\r/g, "\r");
+  const body = normalized
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  if (!body || !/^[A-Za-z0-9+/]*={0,2}$/.test(body)) {
+    throw new Error("Firebase private_key is not valid PEM/Base64. Re-save the complete Firebase service-account JSON in Supabase secret FIREBASE_SERVICE_ACCOUNT.");
+  }
+  const padded = body + "=".repeat((4 - (body.length % 4)) % 4);
+  let bin: string;
+  try { bin = atob(padded); }
+  catch { throw new Error("Firebase private_key Base64 could not be decoded. Re-save the complete Firebase service-account JSON in Supabase secret FIREBASE_SERVICE_ACCOUNT."); }
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out.buffer as ArrayBuffer;
@@ -62,6 +75,28 @@ async function googleAccessToken(sa: ServiceAccount): Promise<string> {
   return cached.token;
 }
 
+
+// Reads the Firebase key whether it was saved as plain JSON or as Base64 (any spacing).
+function readServiceAccount(): ServiceAccount | null {
+  for (const name of ["FIREBASE_SERVICE_ACCOUNT", "FIREBASE_SERVICE_ACCOUNT_B64"]) {
+    const v = (Deno.env.get(name) || "").trim();
+    if (!v) continue;
+    try {
+      let text = v;
+      if (!v.startsWith("{")) {
+        const clean = v.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+        const bin = atob(clean + "=".repeat((4 - (clean.length % 4)) % 4));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        text = new TextDecoder().decode(bytes);
+      }
+      const j = JSON.parse(text);
+      if (j && j.project_id && j.client_email && j.private_key) return j as ServiceAccount;
+    } catch (_) { /* try the next secret */ }
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
@@ -91,7 +126,7 @@ Deno.serve(async (req) => {
     // check that the action really happened, then decide what to show
     let title = "";
     let text = "";
-    let channel = "messages";
+    let channel = "alerts_tone";
     let ttl = "3600s";
 
     if (kind === "message") {
@@ -104,7 +139,7 @@ Deno.serve(async (req) => {
       if (!data?.length) return json({ error: "No recent message" }, 400);
       title = name;
       const mt = String(data[0].message_type || "text");
-      text = mt === "image" ? "📷 Photo" : mt === "voice" ? "🎤 Voice message" : String(data[0].body || "").slice(0, 120);
+      text = mt === "image" ? "📷 Photo" : mt === "voice" ? "🎤 Voice message" : mt === "video" ? "🎥 Video" : mt === "file" ? "📎 " + String(data[0].body || "File").slice(0, 100) : String(data[0].body || "").slice(0, 120);
     } else if (kind === "call") {
       const { data } = await admin.from("call_signals").select("id")
         .eq("sender_id", caller).eq("receiver_id", to).eq("type", "invite").gt("created_at", since(60)).limit(1);
@@ -130,13 +165,12 @@ Deno.serve(async (req) => {
       return json({ error: "Unknown kind" }, 400);
     }
 
-    const { data: tokens } = await admin.from("push_tokens").select("token").eq("user_id", to);
+    const { data: tokens, error: tokErr } = await admin.from("push_tokens").select("token").eq("user_id", to);
+    if (tokErr) return json({ error: "Could not read push_tokens: " + tokErr.message }, 500);
     if (!tokens?.length) return json({ sent: 0, reason: kind === "test" ? "This phone is not registered yet. Open Settings > Notifications, tap Allow, wait a few seconds and try again." : "The other person has no phone registered for notifications yet" });
 
-    const b64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_B64");
-    const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") || (b64 ? atob(b64.trim()) : "");
-    if (!raw) return json({ error: "Firebase key is not saved in Supabase yet. Add the FIREBASE_SERVICE_ACCOUNT secret in GitHub and run 'Deploy Supabase functions'." }, 500);
-    const sa: ServiceAccount = JSON.parse(raw);
+    const sa = readServiceAccount();
+    if (!sa) return json({ error: "The Firebase key saved in Supabase is missing or not valid. In Supabase > Edge Functions > Secrets, save the FULL contents of the Firebase private key .json file as FIREBASE_SERVICE_ACCOUNT (and delete FIREBASE_SERVICE_ACCOUNT_B64)." }, 500);
     const accessToken = await googleAccessToken(sa);
 
     let sent = 0;
@@ -155,7 +189,7 @@ Deno.serve(async (req) => {
               ttl,
               notification: kind === "call"
                 ? { channel_id: channel, sound: "ring", tag: "call", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true }
-                : { channel_id: channel, sound: "default" },
+                : { channel_id: channel, sound: "notify" },
             },
           },
         }),

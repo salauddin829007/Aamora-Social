@@ -1075,6 +1075,16 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  display:block;width:100%;height:auto;max-height:76vh;
  object-fit:contain;object-position:center;background:#000;
 }
+
+/* Reels playback: stable full-frame video sizing */
+#view:has(.reels) .reel video{
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;max-height:none!important;
+ object-fit:contain!important;object-position:center!important;
+ background:#000!important;z-index:0;
+}
+#view:has(.reels) .reel{position:relative!important;isolation:isolate}
+#view:has(.reels) .reel .side,#view:has(.reels) .reel .info{z-index:3}
 </style>
 </head>
 <body>
@@ -1577,8 +1587,9 @@ if(!data.length){v.innerHTML=`<div style="height:100%;background:#000">${channel
 const m=await mineLikes(data.map(p=>p.id));
 v.innerHTML=`${channelHeader}${tabs}<div class="reels">${data.map(p=>`<div class="reel" data-post="${p.id}" data-creator="${p.user_id}" data-uname="${esc(p.profiles.username)}" data-likes="${p.likes[0].count}"><video src="${esc(p.media_url)}" loop muted autoplay playsinline webkit-playsinline controls preload="${saver()?"metadata":"auto"}" controlsList="nodownload" disablePictureInPicture></video>${p.is_18_plus?`<span style="position:absolute;top:52px;left:14px;color:#fff;background:#9a3412;padding:5px 9px;border-radius:12px;font-size:12px;z-index:3">18+ Sensitive</span>`:""}<div class="side"><button class="fa" data-rf="${p.profiles.id}" data-u="${p.profiles.id}" aria-label="Follow">${av(p.profiles)}${p.profiles.id!==me.id?"<i>+</i>":""}</button><button data-like="${p.id}" class="${m.has(p.id)?"liked":""}">${ic("heart")}<span class="lc">${p.likes[0].count}</span></button><button data-cm="${p.id}">${ic("inbox")}<span>${p.comments[0].count}</span></button><button data-share="${p.id}">${ic("share")}<span>Share</span></button></div><div class="info"><b data-channel="${p.user_id}" role="button" tabindex="0" title="Open creator channel">@${esc(p.profiles.username)} · Channel ↗</b><span class="cap">${esc(p.caption||"")}</span><small>🎵 Original Sound – ${esc(p.profiles.username)}</small></div></div>`).join("")}</div>`;
 $$(".fa").forEach(b=>{if(b.dataset.u===me.id)b.removeAttribute("data-rf");else b.removeAttribute("data-u")});
-const io=new IntersectionObserver(es=>es.forEach(x=>{const vd=x.target.querySelector("video");if(!vd)return;if(x.isIntersecting){reelApply(vd);vd.play().catch(()=>{})}else vd.pause()}),{threshold:.15});$$(".reel").forEach(r=>io.observe(r));
-$(".reel video").forEach(vd=>vd.addEventListener("error",()=>{const card=vd.closest(".reel");if(card&&!card.querySelector(".video-error")){const note=document.createElement("div");note.className="video-error";note.textContent="Video could not load. Check the media link or try again.";note.style.cssText="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;background:#111827";card.append(note)}}));
+const showReelState=(vd,msg,action=false)=>{const card=vd.closest(".reel");if(!card)return;let note=card.querySelector(".video-error");if(!note){note=document.createElement("div");note.className="video-error";note.style.cssText="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#fff;background:rgba(3,7,18,.94);font-size:14px";card.append(note)}note.replaceChildren();const label=document.createElement("div");label.textContent=msg;note.append(label);if(action){const btn=document.createElement("button");btn.type="button";btn.textContent="Tap to play";btn.style.cssText="padding:10px 20px;border-radius:22px;background:#20c9c5;color:#07111f;font-weight:700";btn.addEventListener("click",()=>{note.remove();vd.muted=true;vd.play().catch(()=>showReelState(vd,"Playback was blocked. Press Play on the video controls.",false))});note.append(btn)}};
+const io=new IntersectionObserver(es=>es.forEach(x=>{const vd=x.target.querySelector("video");if(!vd)return;if(x.isIntersecting){reelApply(vd);vd.muted=true;if(vd.readyState===0)vd.load();vd.play().catch(()=>showReelState(vd,"Video is ready. Tap to start playback.",true))}else vd.pause()}),{threshold:.15});$(".reel").forEach(r=>io.observe(r));
+$(".reel video").forEach(vd=>{vd.preload="auto";vd.muted=true;vd.playsInline=true;vd.addEventListener("click",()=>{if(vd.paused)vd.play().catch(()=>showReelState(vd,"Playback was blocked. Use the video Play control.",false));else vd.pause()});vd.addEventListener("loadeddata",()=>{const n=vd.closest(".reel")?.querySelector(".video-error");if(n)n.remove()});vd.addEventListener("error",()=>{const code=vd.error?.code;const reason=code===2?"Network error while loading the video.":code===3?"This video format or encoding is not supported by the browser.":code===4?"The video URL or file format is not supported.":"The video could not be loaded.";showReelState(vd,reason,false)});vd.addEventListener("stalled",()=>{if(vd.readyState<2)showReelState(vd,"Video is still loading. Check your connection.",false)})});
 $(".reels").classList.toggle("nocap",!RP.get("captions",true));
 $(".reels").addEventListener("click",e=>{if(v.classList.contains("rclear")){e.stopPropagation();e.preventDefault();v.classList.remove("rclear")}},true)}
 

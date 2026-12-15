@@ -872,6 +872,32 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 }
 
 </style>
+<style>
+/* AAMORA CREATE EDITOR — polished controls, existing behavior unchanged */
+.create-editor{max-width:760px}
+.create-editor .studio-editor-head{position:relative;min-height:76px;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:16px 18px;margin-bottom:16px;box-shadow:inset 0 1px rgba(255,255,255,.06),0 12px 28px rgba(0,0,0,.12)}
+.create-editor .studio-editor-head>span{width:100%;font-size:9px;letter-spacing:2px}
+.create-editor .studio-editor-head h3{flex:1;min-width:130px;margin:0!important;font-size:22px;line-height:1.2}
+.create-editor .studio-editor-head #cback{order:3;margin:0!important;border:1px solid rgba(130,190,220,.22);border-radius:12px;background:rgba(255,255,255,.08);color:#eaf8ff}
+.create-editor #cp{display:block;width:100%;min-height:148px;margin:0 0 14px;padding:17px 18px;border:1px solid var(--line)!important;border-radius:17px;background:var(--card)!important;color:var(--ink);font:inherit;font-size:14px;line-height:1.65;resize:vertical;box-shadow:inset 0 1px 8px rgba(0,0,0,.035)}
+.create-editor input:not([type=file]):not([type=checkbox]),.create-editor select{min-height:46px;padding:12px 14px;border:1px solid var(--line)!important;border-radius:13px;background:var(--card)!important;color:var(--ink)!important;font:inherit;font-size:13px;box-shadow:none}
+.create-editor input:focus,.create-editor select:focus,.create-editor textarea:focus{outline:2px solid rgba(24,214,208,.38);outline-offset:2px}
+.create-editor #gps{width:100%;min-height:42px;border:1px solid rgba(24,214,208,.25);border-radius:13px;background:rgba(24,214,208,.08);color:var(--ink)}
+.create-editor #feelrow{display:flex;gap:7px;flex-wrap:wrap;margin:3px 0 12px}
+.create-editor #feelrow button{min-height:36px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:11px;transition:background .18s,border-color .18s}
+.create-editor #feelrow button.on{border-color:#18d6d0;background:rgba(24,214,208,.14);box-shadow:0 0 0 2px rgba(24,214,208,.08)}
+.create-editor .pick{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;margin:8px 0 12px;padding:14px;border:1px dashed rgba(24,214,208,.55);border-radius:15px;background:linear-gradient(110deg,rgba(24,214,208,.08),rgba(152,119,255,.08));color:var(--ink);font-size:13px;font-weight:750;cursor:pointer}
+.create-editor .pv{display:block;width:100%;max-height:430px;object-fit:contain;margin:0 0 12px;border:1px solid var(--line);border-radius:16px;background:#080e1b}
+.create-editor #mprev audio{width:100%;margin:4px 0 12px}
+.create-editor .rights-panel{margin:14px 0;padding:15px 16px;border-radius:16px}
+.create-editor #pb{width:100%;min-height:50px;margin-top:5px;border:0;border-radius:15px;background:linear-gradient(105deg,#13bfc0,#5967e9 58%,#8c5ce7);color:#fff;font-size:14px;font-weight:850;letter-spacing:.2px;box-shadow:0 10px 24px rgba(40,125,190,.22)}
+.create-editor #pb:active{transform:scale(.99)}
+:root[data-theme="light"] .create-editor .studio-editor-head #cback{color:#17304a;background:rgba(255,255,255,.5)}
+:root[data-theme="light"] .create-editor .pv{background:#edf3fa}
+@media(min-width:700px){.create-editor{padding:18px}.create-editor #cp{min-height:170px}.create-editor .studio-editor-head{padding:20px 22px}.create-editor .studio-editor-head h3{font-size:25px}}
+@media(max-width:480px){.create-editor .studio-editor-head{gap:7px;padding:12px}.create-editor .studio-editor-head h3{font-size:19px}.create-editor #cp{min-height:125px;padding:14px}.create-editor .pick{min-height:52px}}
+@media(prefers-reduced-motion:reduce){.create-editor #feelrow button,.create-editor #pb{transition:none}}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>

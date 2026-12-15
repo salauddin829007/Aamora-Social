@@ -1030,7 +1030,7 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 
 /* AAMORA FIX: keep Create in its requested nav position and render channel videos as cards */
 @media(min-width:900px){
- #nav .add{order:0!important;flex:0 0 auto;min-height:48px}
+ #nav .add{order:2!important;flex:0 0 auto;min-height:48px}
  #nav button[data-t="me"]{order:0}
  #nav button[data-t="chat"]{order:1}
  #nav button[data-t="create"]{order:2}
@@ -1056,15 +1056,25 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  #view .reel{width:min(100%,520px);max-height:76vh}
 }
 
-/* AAMORA desktop navigation order and uncropped feed video */
+
+/* Correct desktop right rail order and preserve original video aspect ratio */
 @media(min-width:900px){
- .nav button[data-t="me"]{order:0}
- .nav button[data-t="chat"]{order:1}
- .nav button[data-t="create"]{order:2}
- .nav button[data-t="reels"]{order:3}
- .nav button[data-t="home"]{order:4}
+ #nav button[data-t="me"]{order:0!important}
+ #nav button[data-t="chat"]{order:1!important}
+ #nav button[data-t="create"]{order:2!important}
+ #nav button[data-t="reels"]{order:3!important}
+ #nav button[data-t="home"]{order:4!important}
+ #nav .add{order:2!important}
 }
-.post video.m{display:block;width:100%;height:auto;max-height:520px;aspect-ratio:16/9;object-fit:contain;object-position:center;background:#000}
+#view .post video.m{
+ display:block;width:100%!important;height:auto!important;
+ max-height:none!important;aspect-ratio:auto!important;
+ object-fit:contain!important;object-position:center!important;background:#050914;
+}
+#view .reel video{
+ display:block;width:100%;height:auto;max-height:76vh;
+ object-fit:contain;object-position:center;background:#000;
+}
 </style>
 </head>
 <body>

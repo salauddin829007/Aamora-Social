@@ -289,7 +289,7 @@ try{
  root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
  $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t)};
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
- $("#view").onclick=viewClick;go("home");listen();countUnread();initPush(false);runTap();
+ $("#view").onclick=viewClick;go("home");listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();
 }catch(e){
  console.error("AAMORA account startup failed",e);
@@ -314,10 +314,11 @@ function card(p,liked){return`<article class="post" data-post="${p.id}"><div cla
 let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
+ const paged=!shared&&!moodFilter,first=paged?data.slice(0,FEED_PAGE):data;feedRest=paged?data.slice(FEED_PAGE):[];
  const stories=`<div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div>`;
- v.innerHTML=stories+festBanner()+(data.length?data.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(data.length===FEED_PAGE&&!shared&&!moodFilter?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
- mineLikes(data.map(p=>p.id)).then(m=>{
-  data.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
+ v.innerHTML=stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ mineLikes(first.map(p=>p.id)).then(m=>{
+  first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
  }).catch(()=>{});
  sb.from("stories").select("id,user_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_user_id_fkey(id,username,avatar_url)").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(80).then(({data:stories,error})=>{
   const box=$("#home-stories");if(!box)return;
@@ -333,12 +334,12 @@ async function home(){
  const sharedPost=new URLSearchParams(location.search).get("post");
  const ck="aamora-feed-"+me.id+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
- if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length)paintFeed(v,c,false);else cachedStr=null}catch(_){cachedStr=null}}
+ if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c,false)}else cachedStr=null}catch(_){cachedStr=null}}
  if(!cachedStr)v.innerHTML=FEED_SKEL;
  let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");
  if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);
  feedQ=schedQ(feedQ);
- feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_PAGE-1);
+ feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_WIN-1);
  if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
  if(moodFilter&&!sharedPost){const {data:lk}=await sb.from("likes").select("post_id").eq("reaction",moodFilter).limit(300);const ids=[...new Set((lk||[]).map(x=>x.post_id))];feedQ=ids.length?feedQ.in("id",ids):null}
  let feedResult;
@@ -348,13 +349,26 @@ async function home(){
  const {data,error}=feedResult;
  if(error&&SCHED_OK&&/publish_at/.test(error.message||"")){SCHED_OK=false;return home()}
  if(error){if(!cachedStr)v.innerHTML=`<p class="mut">${esc(error.message)}</p>`;return}
- if(!sharedPost&&!moodFilter){try{const s=JSON.stringify(data);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
- paintFeed(v,data,!!sharedPost);
+ let feedData=data;if(!sharedPost&&!moodFilter){feedData=fairMix(data||[]);feedFull=(data||[]).length>=FEED_WIN;feedOff=FEED_WIN;try{const s=JSON.stringify(feedData);localStorage.setItem(ck,s);if(s===cachedStr)return}catch(_){}}
+ paintFeed(v,feedData,!!sharedPost);
 }
-const FEED_PAGE=8;
-async function loadMore(btn){const from=+btn.dataset.more;btn.disabled=true;btn.textContent="Loading…";let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video"));if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
-const {data,error}=await q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(from,from+FEED_PAGE-1);if(error){btn.disabled=false;btn.textContent="Load more";return toast(error.message)}
-const m=await mineLikes(data.map(p=>p.id));btn.insertAdjacentHTML("beforebegin",data.map(p=>card(p,m.has(p.id))).join(""));if(data.length<FEED_PAGE)btn.remove();else{btn.dataset.more=from+FEED_PAGE;btn.disabled=false;btn.textContent="Load more"}}
+const FEED_PAGE=10,FEED_WIN=60;let feedRest=[],feedOff=FEED_WIN,feedFull=false;
+function fairMix(list){const pin=list.filter(p=>p.pinned),rest=list.filter(p=>!p.pinned),by=new Map();for(const p of rest){if(!by.has(p.user_id))by.set(p.user_id,[]);by.get(p.user_id).push(p)}const qs=[...by.values()],out=[];for(let r=0;out.length<rest.length;r++){for(const q of qs)if(q[r])out.push(q[r])}return pin.concat(out)}
+async function loadMore(btn){btn.disabled=true;btn.textContent="Loading…";
+ try{
+  if(feedRest.length<FEED_PAGE&&feedFull){
+   let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video"));
+   if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
+   const {data,error}=await q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(feedOff,feedOff+FEED_WIN-1);
+   if(error)throw error;
+   feedOff+=FEED_WIN;feedFull=(data||[]).length>=FEED_WIN;
+   const have=new Set([...document.querySelectorAll("#view [data-post]")].map(x=>+x.dataset.post));feedRest.forEach(r=>have.add(r.id));
+   feedRest=feedRest.concat(fairMix((data||[]).filter(p=>!have.has(p.id))));
+  }
+  const chunk=feedRest.splice(0,FEED_PAGE),m=await mineLikes(chunk.map(p=>p.id));
+  btn.insertAdjacentHTML("beforebegin",chunk.map(p=>card(p,m.has(p.id))).join(""));
+  if(!feedRest.length&&!feedFull)btn.remove();else{btn.disabled=false;btn.textContent="Load more"}
+ }catch(e){btn.disabled=false;btn.textContent="Load more";toast((e&&e.message)||"Could not load more")}}
 
 async function viewClick(e){const t=e.target;let b;
 if(b=t.closest("[data-react-choice]")){const id=b.dataset.reactPost,kind=b.dataset.reactChoice;await saveReaction(id,kind);return}
@@ -483,7 +497,7 @@ $s("#pages").onclick=()=>{s.remove();pagesPage()};
 $s("#live").onclick=()=>{s.remove();livePage()};
 // Account deactivation and deletion handlers are attached inside the Account Information sheet above.
 $s("#aamora-ai-check").onclick=runAamoraAI;
-$s("#pushtest").onclick=async()=>{if(!isNative())return toast("Test notifications work in the Android app");const r=await initPush(true);if(r!=="granted")return toast("Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");toast("Sending test…");await new Promise(z=>setTimeout(z,1800));try{const x=await sb.functions.invoke("send-push",{body:{kind:"test",to:me.id}});let d=x.data||{};if(x.error){let m=x.error.message||"failed";try{const j=await x.error.context.json();m=j.error||m}catch(_){}return toast("Push error: "+m)}if(d.error)return toast("Push error: "+d.error);toast(d.sent>0?"Test sent ✓ A notification should appear now":(d.reason||("Not delivered: "+((d.failed||[]).join(", ")||"unknown"))))}catch(e){toast("Push error: "+(e.message||e))}};
+$s("#pushtest").onclick=async()=>{if(!isNative())return toast("Test notifications work in the Android app");const r=await initPush(true);if(r!=="granted")return toast("Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");toast("Sending test…");await new Promise(z=>setTimeout(z,1800));if(pushToken){const sv=await sb.rpc("register_push_token",{t:pushToken,p:"android"});if(sv.error)return toast("Could not save phone token: "+sv.error.message)}try{const x=await sb.functions.invoke("send-push",{body:{kind:"test",to:me.id}});let d=x.data||{};if(x.error){let m=x.error.message||"failed";try{const j=await x.error.context.json();m=j.error||m}catch(_){}return toast("Push error: "+m)}if(d.error)return toast("Push error: "+d.error);toast(d.sent>0?"Test sent ✓ A notification should appear now":((d.reason||("Not delivered: "+((d.failed||[]).join(", ")||"unknown")))+" ["+(pushDiag.join(" > ")||"no push steps ran")+"]"))}catch(e){toast("Push error: "+(e.message||e))}};
 $s("#help").onclick=()=>{const h=sheet(`<h3 style="margin-bottom:12px">Help & support</h3><div class="setting-group"><b>How do I use AAMORA?</b><p class="setting-note">Use the bottom navigation to open Home, Reels, Inbox and Profile. Use the + button to create a post.</p></div><div class="setting-group"><b>Login problem?</b><p class="setting-note">Sign in with your username or Gmail and your password. If you cannot sign in, use Find account / Forgot password on the login screen.</p></div><div class="setting-group"><b>Privacy and account help</b><p class="setting-note">Open Settings & privacy to manage your profile, notifications and account information.</p></div><button class="go" id="help-ai">✦ Chat with AAMORA AI</button><button class="go alt" id="helpclose" style="margin-top:8px">Close</button>`);h.querySelector("#helpclose").onclick=()=>h.remove();h.querySelector("#help-ai").onclick=()=>{h.remove();openAamoraAIChat()}};
 $s("#about").onclick=()=>{const a=sheet(`<h3 style="margin-bottom:12px">About AAMORA Social</h3><div style="text-align:center;padding:14px"><img src="icon-192.png" alt="AAMORA" style="width:76px;height:76px;border-radius:20px"><h2 style="margin:10px 0 4px">AAMORA Social</h2><p class="setting-note">Connect. Share. Discover.</p><p class="setting-note">Version 1.0 · Web app</p></div><button class="go alt" id="aclose">Close</button>`);a.querySelector("#aclose").onclick=()=>a.remove()};
 $s("#logout").onclick=async()=>{if(!confirm("Log out of AAMORA Social?"))return;const b=$s("#logout");b.disabled=true;b.querySelector(".st small").textContent="Signing out…";try{await unregisterPush();const {error}=await sb.auth.signOut({scope:"local"});if(error)throw error;me=null;prof=null;root.innerHTML="";authView()}catch(e){b.disabled=false;b.querySelector(".st small").textContent="Sign out of this account";toast("Could not log out: "+(e?.message||"Please try again"))}};
@@ -705,12 +719,12 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches
  b.onclick=()=>{const i=t.selectionStart,pre=t.value.slice(0,i).replace(/[A-Za-z]+$/,bn+" ");t.value=pre+t.value.slice(i);t.setSelectionRange(pre.length,pre.length);bar.hidden=true;t.focus()}});
 /* ---------- in-app audio calls (WebRTC; signalling goes through the call_signals table: friends only, real sender) ---------- */
 const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}]};
-let callCh=null,call=null,ringTimer=null,ringCtx=null,ringVib=null;
+let callCh=null,call=null,ringTimer=null,ringCtx=null,ringVib=null;const sigSeen=new Set();
 let ICE_CFG=null,iceAt=0,icePromise=null;
 function loadIce(){if(ICE_CFG&&Date.now()-iceAt<25*60000)return Promise.resolve(ICE_CFG);if(icePromise)return icePromise;
  icePromise=(async()=>{try{const r=await sb.functions.invoke("turn-credentials");const sv=r&&r.data&&r.data.iceServers;if(Array.isArray(sv)&&sv.length){ICE_CFG={iceServers:[...sv,{urls:"stun:stun.l.google.com:19302"}]};iceAt=Date.now()}}catch(_){}icePromise=null;return ICE_CFG})();return icePromise}
 const gid=id=>document.getElementById(id);
-function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id})).subscribe();pendingInvite();loadIce()}
+function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id,_id:r.id})).subscribe();pendingInvite();loadIce()}
 const raw=(c,type,data={})=>sb.from("call_signals").insert({receiver_id:c.peer,type,data});
 const sig=(type,data)=>call&&raw(call,type,data);
 function startRing(back){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();if(ringCtx.state==="suspended")ringCtx.resume().catch(()=>{});
@@ -737,33 +751,37 @@ async function startCall(uid,p2){
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
  let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
  call={peer:uid,role:"caller",stream,pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
- callUI("Calling…",false);startRing(true);loadIce();
+ callUI("Calling…",false);startRing(true);loadIce();startSigPoll();
  const inv=await raw(call,"invite");if(inv.error){endCall(false,/friend|policy|row-level/i.test(inv.error.message)?"You can only call your friends":inv.error.message);return}
  pushNotify("call",uid);
  ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
+function startSigPoll(){if(!call||call.poll)return;const t0=new Date(Date.now()-2000).toISOString();
+ call.poll=setInterval(async()=>{if(!call)return;try{const {data}=await sb.from("call_signals").select("id,sender_id,type,data,created_at").eq("receiver_id",me.id).eq("sender_id",call.peer).gt("created_at",t0).order("created_at",{ascending:true});for(const r of data||[]){if(!call)break;await onSig({...(r.data||{}),type:r.type,from:r.sender_id,_id:r.id})}}catch(_){}},1500)}
+function connectGuard(){if(!call)return;clearTimeout(call.ct);call.ct=setTimeout(()=>{if(call&&!call.t0)endCall(true,"Could not connect the call. Check both internets and try again")},30000)}
 async function acceptCall(){
  if(!call)return;stopRing();clearTimeout(ringTimer);
  try{call.stream=await mic()}catch(_){raw(call,"decline");endCall(false,"Allow the microphone to answer calls");return}
- callUI("Connecting…",false);mkPc();sig("accept")}
+ callUI("Connecting…",false);mkPc();sig("accept");connectGuard()}
 async function flushIce(){for(const c of call.pending.splice(0))call.pc.addIceCandidate(c).catch(()=>{})}
 async function onSig(p){
  if(!p||!p.type||p.from===me.id)return;
+ if(p._id){if(sigSeen.has(p._id))return;sigSeen.add(p._id);if(sigSeen.size>300)sigSeen.delete(sigSeen.values().next().value)}
  if(p.type==="invite"){
-  if(call){raw({peer:p.from},"busy");return}
+  if(call){if(call.peer!==p.from)raw({peer:p.from},"busy");return}
   const {data:pr}=await sb.from("profiles").select("username,avatar_url").eq("id",p.from).single();const nm=(pr&&pr.username)||"user";
-  if(call){raw({peer:p.from},"busy");return}
+  if(call){if(call.peer!==p.from)raw({peer:p.from},"busy");return}
   call={peer:p.from,role:"callee",pending:[],name:nm,av:av({username:nm,avatar_url:pr&&pr.avatar_url})};
-  callUI("Incoming call…",true);startRing();loadIce();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
+  callUI("Incoming call…",true);startRing();loadIce();startSigPoll();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
  if(!call||p.from!==call.peer)return;
  try{
-  if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);stopRing();mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false)}
+  if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);stopRing();mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false);connectGuard()}
   else if(p.type==="offer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce();const a=await call.pc.createAnswer();await call.pc.setLocalDescription(a);sig("answer",{sdp:a})}
   else if(p.type==="answer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce()}
   else if(p.type==="ice"){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.pending.push(p.c)}
   else if(p.type==="end"||p.type==="decline"||p.type==="busy")endCall(false,p.type==="busy"?"User is busy":p.type==="decline"?"Call declined":"Call ended")
  }catch(e){endCall(true,"Call failed")}}
 function endCall(notify,msg){
- if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);
+ if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);clearInterval(c.poll);clearTimeout(c.ct);
  if(notify)raw(c,"end");
  try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
  setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},3000);
@@ -794,9 +812,10 @@ async function notifPage(){
   const ids=[...new Set((data||[]).map(x=>x.actor_id).filter(Boolean))];
   const pm={};
   if(ids.length){const {data:ps}=await sb.from("profiles").select("id,username,full_name,avatar_url").in("id",ids);(ps||[]).forEach(p=>pm[p.id]=p)}
-  const rows=(data||[]).map(x=>{const p=pm[x.actor_id]||{username:"user"};const n=p.full_name||p.username||"Someone";
-   return `<div class="row" data-nrow="${x.type}" data-nu="${x.actor_id||""}" data-nref="${x.ref_id||""}" style="${x.read?"":"background:rgba(91,43,224,.08)"}">${av(p)}<div style="flex:1"><b>${esc(n)}</b> ${esc(NT[x.type]||"sent you a notification")}${x.type==="comment"&&x.body?`<br><small style="color:var(--mute)">${esc(String(x.body).startsWith("::s::")?"Sent a sticker "+String(x.body).slice(5):x.body)}</small>`:""}<br><small style="color:var(--mute)">${ago(x.created_at)}</small></div>${x.type==="friend_request"?`<button class="go" style="width:auto;padding:8px" data-nacc="${x.ref_id}" data-nfrom="${x.actor_id}">Accept</button>`:""}</div>`}).join("");
-  v.innerHTML='<h3 style="padding:14px 16px 4px">Notifications</h3><div id="nlist">'+(rows||'<p class="mut">No notifications yet.</p>')+'</div>';
+  const rowOf=x=>{const p=pm[x.actor_id]||{username:"user"};const n=p.full_name||p.username||"Someone";
+   return `<div class="row" data-nrow="${x.type}" data-nu="${x.actor_id||""}" data-nref="${x.ref_id||""}" style="${x.read?"":"background:rgba(91,43,224,.08)"}">${av(p)}<div style="flex:1"><b>${esc(n)}</b> ${esc(NT[x.type]||"sent you a notification")}${x.type==="comment"&&x.body?`<br><small style="color:var(--mute)">${esc(String(x.body).startsWith("::s::")?"Sent a sticker "+String(x.body).slice(5):x.body)}</small>`:""}<br><small style="color:var(--mute)">${ago(x.created_at)}</small></div>${x.type==="friend_request"?`<button class="go" style="width:auto;padding:8px" data-nacc="${x.ref_id}" data-nfrom="${x.actor_id}">Accept</button>`:""}</div>`};
+  const fresh=(data||[]).filter(x=>!x.read||x.type==="friend_request"),old=(data||[]).filter(x=>x.read&&x.type!=="friend_request");
+  v.innerHTML='<h3 style="padding:14px 16px 4px">Notifications</h3><div id="nlist">'+(fresh.map(rowOf).join("")||'<p class="mut">You are all caught up.</p>')+(old.length?'<details style="margin:10px 16px"><summary style="cursor:pointer;color:var(--mute)">Earlier ('+old.length+')</summary>'+old.map(rowOf).join("")+'</details>':"")+'</div>';clearTray();
   $("#nlist").onclick=async e=>{e.stopPropagation();
    const a=e.target.closest("[data-nacc]");
    if(a){a.disabled=true;const z=await sb.from("friendships").update({status:"accepted"}).eq("id",a.dataset.nacc);if(z.error){a.disabled=false;return toast(z.error.message)}pushNotify("friend_accept",a.dataset.nfrom);toast("Friend request accepted");return notifPage()}
@@ -805,27 +824,28 @@ async function notifPage(){
   if(nUnread||(data||[]).some(x=>!x.read)){sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false).then(()=>{},()=>{});nUnread=0;paintUnread()}
  }catch(e){v.innerHTML='<p class="mut">Could not load notifications: '+esc((e&&e.message)||"error")+'</p>'}
 }
-let pushToken=null,pushReady=false;
+let pushToken=null,pushReady=false;const pushDiag=[];function pd(s){pushDiag.push(s);if(pushDiag.length>8)pushDiag.shift()}
+async function clearTray(){try{if(!isNative())return;const PN=pushPlugin();if(PN&&PN.removeAllDeliveredNotifications)await PN.removeAllDeliveredNotifications()}catch(_){}}
 function pushNotify(kind,to,extra){try{if(!to||!sb.functions)return;sb.functions.invoke("send-push",{body:{kind,to,...(extra||{})}}).then(()=>{},()=>{})}catch(_){}}
 function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())}catch(_){return false}}
 function pushPlugin(){try{return (window.Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)||Capacitor.registerPlugin("PushNotifications")}catch(_){return null}}
 async function initPush(ask){
  if(!isNative()||!me)return "web";
- const PN=pushPlugin();if(!PN)return "noplugin";
+ const PN=pushPlugin();if(!PN){pd("push plugin missing in this app build");return "noplugin"}
  try{
   if(!pushReady){
    pushReady=true;
-   PN.addListener("registration",async t=>{pushToken=t.value;const {error}=await sb.rpc("register_push_token",{t:t.value,p:"android"});if(error)console.warn("push token save failed",error.message)});
-   PN.addListener("registrationError",e=>console.warn("push registration error",e));
+   PN.addListener("registration",async t=>{pushToken=t.value;pd("token received");const {error}=await sb.rpc("register_push_token",{t:t.value,p:"android"});if(error){pd("token save failed: "+error.message);console.warn("push token save failed",error.message)}else pd("token saved")});
+   PN.addListener("registrationError",e=>{pd("firebase error: "+((e&&(e.error||e.message))||JSON.stringify(e)));console.warn("push registration error",e)});
    PN.addListener("pushNotificationActionPerformed",a=>pushTap((a&&a.notification&&a.notification.data)||{}));
    try{await PN.createChannel({id:"calls",name:"Calls",description:"Incoming calls",importance:5,visibility:1,vibration:true})}catch(_){}
    try{await PN.createChannel({id:"messages",name:"Messages and activity",description:"Messages, follows and friend requests",importance:4,visibility:1,vibration:true})}catch(_){}
   }
   let p=await PN.checkPermissions();
   if(p.receive!=="granted"&&(ask||p.receive==="prompt"||p.receive==="prompt-with-rationale"))p=await PN.requestPermissions();
-  if(p.receive==="granted"){await PN.register();return "granted"}
+  pd("permission "+p.receive);if(p.receive==="granted"){await PN.register();pd("register called");setTimeout(()=>{if(!pushToken)pd("no token from Firebase after 6s")},6000);return "granted"}
   return p.receive||"denied";
- }catch(e){console.warn("push init failed",e);return "error"}
+ }catch(e){pd("init error: "+((e&&e.message)||e));console.warn("push init failed",e);return "error"}
 }
 async function unregisterPush(){try{if(pushToken)await sb.rpc("unregister_push_token",{t:pushToken})}catch(_){}pushToken=null}
 function pushTap(d){
@@ -847,7 +867,7 @@ async function pendingInvite(){
   if(!over&&!call)onSig({type:"invite",from:inv.sender_id})
  }catch(_){}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){pendingInvite();countUnread()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){pendingInvite();countUnread();clearTray()}});
 /* ---------- groups and pages ---------- */
 const HUB={groups:{one:"group",own:"created_by",tbl:"groups",rel:"group_members",fk:"group_id",pt:"group_posts",on:"Joined",off:"Join",count:"members",tabs:[["in","Your groups"],["new","Discover"]]},
  pages:{one:"page",own:"owner_id",tbl:"pages",rel:"page_followers",fk:"page_id",pt:"page_posts",on:"Following",off:"Follow",count:"followers",tabs:[["in","Following"],["new","Discover"],["own","Your pages"]]}};

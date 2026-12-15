@@ -451,6 +451,7 @@ const s=sheet(`<div class="settings-head"><h2>Settings & privacy</h2><button cla
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Tab bar position</b><small>Phone only: bottom, right or left</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav")||"bottom")==="bottom"?"selected":""}>Bottom</option><option value="right" ${localStorage.getItem("aamora-nav")==="right"?"selected":""}>Right</option><option value="left" ${localStorage.getItem("aamora-nav")==="left"?"selected":""}>Left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Photo saver</b><small>Photos load only when you tap them</small></span><select id="saver"><option value="0" ${saver()?"":"selected"}>Off</option><option value="1" ${saver()?"selected":""}>On</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
+<button class="setting-row" id="pushtest"><span class="si">🧪</span><span class="st"><b>Send test notification</b><small>Checks that this phone can receive push notifications</small></span></button>
 <div class="setting-row"><span class="si">🔔</span><span class="st"><b>Notification sound</b><small>Play a sound for new notifications</small></span><input id="notifSound" type="checkbox" style="width:20px;height:20px"></div>
 <div class="setting-row"><span class="si">💬</span><span class="st"><b>Message sound</b><small>Play a sound for incoming messages</small></span><input id="msgSound" type="checkbox" style="width:20px;height:20px"></div>
 <div class="setting-row"><span class="si">▶</span><span class="st"><b>Reels autoplay</b><small>Automatically play visible reels</small></span><input id="reelAuto" type="checkbox" style="width:20px;height:20px"></div>
@@ -482,6 +483,7 @@ $s("#pages").onclick=()=>{s.remove();pagesPage()};
 $s("#live").onclick=()=>{s.remove();livePage()};
 // Account deactivation and deletion handlers are attached inside the Account Information sheet above.
 $s("#aamora-ai-check").onclick=runAamoraAI;
+$s("#pushtest").onclick=async()=>{if(!isNative())return toast("Test notifications work in the Android app");const r=await initPush(true);if(r!=="granted")return toast("Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");toast("Sending test…");await new Promise(z=>setTimeout(z,1800));try{const x=await sb.functions.invoke("send-push",{body:{kind:"test",to:me.id}});let d=x.data||{};if(x.error){let m=x.error.message||"failed";try{const j=await x.error.context.json();m=j.error||m}catch(_){}return toast("Push error: "+m)}if(d.error)return toast("Push error: "+d.error);toast(d.sent>0?"Test sent ✓ A notification should appear now":(d.reason||("Not delivered: "+((d.failed||[]).join(", ")||"unknown"))))}catch(e){toast("Push error: "+(e.message||e))}};
 $s("#help").onclick=()=>{const h=sheet(`<h3 style="margin-bottom:12px">Help & support</h3><div class="setting-group"><b>How do I use AAMORA?</b><p class="setting-note">Use the bottom navigation to open Home, Reels, Inbox and Profile. Use the + button to create a post.</p></div><div class="setting-group"><b>Login problem?</b><p class="setting-note">Sign in with your username or Gmail and your password. If you cannot sign in, use Find account / Forgot password on the login screen.</p></div><div class="setting-group"><b>Privacy and account help</b><p class="setting-note">Open Settings & privacy to manage your profile, notifications and account information.</p></div><button class="go" id="help-ai">✦ Chat with AAMORA AI</button><button class="go alt" id="helpclose" style="margin-top:8px">Close</button>`);h.querySelector("#helpclose").onclick=()=>h.remove();h.querySelector("#help-ai").onclick=()=>{h.remove();openAamoraAIChat()}};
 $s("#about").onclick=()=>{const a=sheet(`<h3 style="margin-bottom:12px">About AAMORA Social</h3><div style="text-align:center;padding:14px"><img src="icon-192.png" alt="AAMORA" style="width:76px;height:76px;border-radius:20px"><h2 style="margin:10px 0 4px">AAMORA Social</h2><p class="setting-note">Connect. Share. Discover.</p><p class="setting-note">Version 1.0 · Web app</p></div><button class="go alt" id="aclose">Close</button>`);a.querySelector("#aclose").onclick=()=>a.remove()};
 $s("#logout").onclick=async()=>{if(!confirm("Log out of AAMORA Social?"))return;const b=$s("#logout");b.disabled=true;b.querySelector(".st small").textContent="Signing out…";try{await unregisterPush();const {error}=await sb.auth.signOut({scope:"local"});if(error)throw error;me=null;prof=null;root.innerHTML="";authView()}catch(e){b.disabled=false;b.querySelector(".st small").textContent="Sign out of this account";toast("Could not log out: "+(e?.message||"Please try again"))}};
@@ -703,30 +705,39 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches
  b.onclick=()=>{const i=t.selectionStart,pre=t.value.slice(0,i).replace(/[A-Za-z]+$/,bn+" ");t.value=pre+t.value.slice(i);t.setSelectionRange(pre.length,pre.length);bar.hidden=true;t.focus()}});
 /* ---------- in-app audio calls (WebRTC; signalling goes through the call_signals table: friends only, real sender) ---------- */
 const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}]};
-let callCh=null,call=null,ringTimer=null,ringCtx=null;
+let callCh=null,call=null,ringTimer=null,ringCtx=null,ringVib=null;
+let ICE_CFG=null,iceAt=0,icePromise=null;
+function loadIce(){if(ICE_CFG&&Date.now()-iceAt<25*60000)return Promise.resolve(ICE_CFG);if(icePromise)return icePromise;
+ icePromise=(async()=>{try{const r=await sb.functions.invoke("turn-credentials");const sv=r&&r.data&&r.data.iceServers;if(Array.isArray(sv)&&sv.length){ICE_CFG={iceServers:[...sv,{urls:"stun:stun.l.google.com:19302"}]};iceAt=Date.now()}}catch(_){}icePromise=null;return ICE_CFG})();return icePromise}
 const gid=id=>document.getElementById(id);
-function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id})).subscribe();pendingInvite()}
+function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id})).subscribe();pendingInvite();loadIce()}
 const raw=(c,type,data={})=>sb.from("call_signals").insert({receiver_id:c.peer,type,data});
 const sig=(type,data)=>call&&raw(call,type,data);
-function startRing(){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();const beep=()=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=480;g.gain.value=.08;o.connect(g);g.connect(ringCtx.destination);o.start();o.stop(ringCtx.currentTime+.4)};beep();ringCtx._i=setInterval(beep,1200)}catch(_){}if(navigator.vibrate)navigator.vibrate([400,300,400,300,400])}
-function stopRing(){if(ringCtx){clearInterval(ringCtx._i);try{ringCtx.close()}catch(_){}ringCtx=null}if(navigator.vibrate)navigator.vibrate(0)}
-function callUI(status,incoming){let d=gid("callui");if(!d){d=document.createElement("div");d.id="callui";document.body.append(d)}
- d.innerHTML=`<audio id="caudio" autoplay playsinline></audio><div style="zoom:2.6;margin-bottom:18px">${call.av}</div><h2 style="margin:0">@${esc(call.name)}</h2><p id="cst" style="margin:0;opacity:.8">${status}</p><div class="cbtns">${incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button><button id="cend" class="cr">End</button>'}</div>`;
+function startRing(back){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();if(ringCtx.state==="suspended")ringCtx.resume().catch(()=>{});
+ const out=ringCtx.createGain();out.gain.value=back?.3:.9;out.connect(ringCtx.destination);
+ const burst=(t0,dur)=>[440,480].forEach(f=>{const o=ringCtx.createOscillator();o.type="sine";o.frequency.value=f;const g=ringCtx.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.45,t0+.03);g.gain.setValueAtTime(.45,t0+dur-.04);g.gain.linearRampToValueAtTime(0,t0+dur);o.connect(g);g.connect(out);o.start(t0);o.stop(t0+dur+.02)});
+ const cycle=()=>{if(!ringCtx)return;if(ringCtx.state==="suspended")ringCtx.resume().catch(()=>{});const t=ringCtx.currentTime+.05;burst(t,.4);burst(t+.6,.4)};
+ cycle();ringCtx._i=setInterval(cycle,3000)}catch(_){}
+ if(!back&&navigator.vibrate){const v=()=>navigator.vibrate([500,250,500,1750]);v();ringVib=setInterval(v,3000)}}
+function stopRing(){if(ringCtx){clearInterval(ringCtx._i);try{ringCtx.close()}catch(_){}ringCtx=null}if(ringVib){clearInterval(ringVib);ringVib=null}if(navigator.vibrate)navigator.vibrate(0)}
+function ensureCallAudio(){let a=gid("caudio");if(!a){a=document.createElement("audio");a.id="caudio";a.autoplay=true;a.setAttribute("playsinline","");a.style.display="none";document.body.append(a)}return a}
+function callUI(status,incoming){ensureCallAudio();let d=gid("callui");if(!d){d=document.createElement("div");d.id="callui";document.body.append(d)}
+ d.innerHTML=`<div style="zoom:2.6;margin-bottom:18px">${call.av}</div><h2 style="margin:0">@${esc(call.name)}</h2><p id="cst" style="margin:0;opacity:.8">${status}</p><div class="cbtns">${incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button><button id="cend" class="cr">End</button>'}</div>`;
  if(gid("cend"))gid("cend").onclick=()=>endCall(true,"Call ended");
  if(gid("cmute"))gid("cmute").onclick=e=>{const t=call.stream.getAudioTracks()[0];t.enabled=!t.enabled;e.target.textContent=t.enabled?"Mute":"Unmute"};
  if(gid("cdec"))gid("cdec").onclick=()=>{raw(call,"decline");endCall(false,"")};
  if(gid("cacc"))gid("cacc").onclick=acceptCall}
-const mic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-function mkPc(){const pc=new RTCPeerConnection(ICE);call.pc=pc;call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
+const mic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+function mkPc(){const pc=new RTCPeerConnection(ICE_CFG||ICE);call.pc=pc;call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
  pc.onicecandidate=e=>{if(e.candidate)sig("ice",{c:e.candidate})};
- pc.ontrack=e=>{const a=gid("caudio");if(a){a.srcObject=e.streams[0];a.play().catch(()=>{})}};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
+ pc.ontrack=e=>{const a=ensureCallAudio();a.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);a.muted=false;a.volume=1;a.play().catch(()=>{if(gid("ctap"))return;const b=document.createElement("button");b.id="ctap";b.textContent="🔊 Tap to hear the call";b.style.cssText="position:absolute;left:50%;bottom:150px;transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff;color:#111;font-weight:700;z-index:2";b.onclick=()=>{a.play().catch(()=>{});b.remove()};(gid("callui")||document.body).append(b)})};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="connected"){const au=gid("caudio");if(au&&au.paused)au.play().catch(()=>{});const tb=gid("ctap");if(tb&&au&&!au.paused)tb.remove()}if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
 async function startCall(uid,p2){
  if(call)return toast("You are already in a call");
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
  let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
  call={peer:uid,role:"caller",stream,pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
- callUI("Calling…",false);
+ callUI("Calling…",false);startRing(true);loadIce();
  const inv=await raw(call,"invite");if(inv.error){endCall(false,/friend|policy|row-level/i.test(inv.error.message)?"You can only call your friends":inv.error.message);return}
  pushNotify("call",uid);
  ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
@@ -742,10 +753,10 @@ async function onSig(p){
   const {data:pr}=await sb.from("profiles").select("username,avatar_url").eq("id",p.from).single();const nm=(pr&&pr.username)||"user";
   if(call){raw({peer:p.from},"busy");return}
   call={peer:p.from,role:"callee",pending:[],name:nm,av:av({username:nm,avatar_url:pr&&pr.avatar_url})};
-  callUI("Incoming call…",true);startRing();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
+  callUI("Incoming call…",true);startRing();loadIce();ringTimer=setTimeout(()=>endCall(false,"Missed call from @"+call.name),45000);return}
  if(!call||p.from!==call.peer)return;
  try{
-  if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false)}
+  if(p.type==="accept"&&call.role==="caller"){clearTimeout(ringTimer);stopRing();mkPc();const o=await call.pc.createOffer();await call.pc.setLocalDescription(o);sig("offer",{sdp:o});callUI("Connecting…",false)}
   else if(p.type==="offer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce();const a=await call.pc.createAnswer();await call.pc.setLocalDescription(a);sig("answer",{sdp:a})}
   else if(p.type==="answer"&&call.pc){await call.pc.setRemoteDescription(p.sdp);await flushIce()}
   else if(p.type==="ice"){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.pending.push(p.c)}
@@ -756,7 +767,7 @@ function endCall(notify,msg){
  if(notify)raw(c,"end");
  try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
  setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},3000);
- const d=gid("callui");if(d)d.remove();if(msg)toast(msg)}
+ const d=gid("callui");if(d)d.remove();const au=gid("caudio");if(au){au.srcObject=null;au.remove()}const tb=gid("ctap");if(tb)tb.remove();if(msg)toast(msg)}
 addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- notifications page, names, push (Android app) ---------- */
 const nameCache={};

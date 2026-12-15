@@ -2102,7 +2102,7 @@ async function initPush(ask){
 async function unregisterPush(){try{if(pushToken)await sb.rpc("unregister_push_token",{t:pushToken})}catch(_){}pushToken=null}
 function pushTap(d){
  if(!me||!document.getElementById("view")){window.__tap=d;return}
- try{const t=d.type,f=d.from;
+ try{const t=d.type,f=d.from_id||d.from;
   if(t==="message"&&f)openChat(f);
   else if(t==="call")pendingInvite();
   else if(t==="friend_request")friendsPage();

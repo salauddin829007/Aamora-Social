@@ -526,6 +526,32 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  #view:has(.reels) .info{left:12px;right:70px}
 }
 
+
+/* AAMORA Messenger — premium dark-glass inbox reference */
+#view:has(.connect-head){padding:0 0 18px;background:transparent}
+#view .connect-head.connect-head-compact{margin:12px 12px 10px;min-height:62px;padding:12px 16px;border-radius:18px;background:linear-gradient(115deg,#0e2943 0%,#17294c 55%,#292653 100%);border:1px solid rgba(111,188,220,.2);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+#view .connect-head-compact .connect-kicker{display:block;font-size:9px;letter-spacing:2.1px;color:#69e4e1;font-weight:850}
+#view .connect-head-compact h2{font-size:21px;line-height:1.15;margin:5px 0 0;color:#f4f8ff;letter-spacing:-.45px}
+#view .connect-tools{display:flex;align-items:center;gap:9px;margin:0 12px 12px;padding:12px 14px;border-radius:15px;background:linear-gradient(110deg,rgba(20,49,76,.9),rgba(33,35,77,.82));border:1px solid rgba(115,169,220,.18);color:#f4f8ff}
+#view .connect-tools>span{width:32px;height:32px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,rgba(32,212,208,.22),rgba(146,116,255,.24));color:#70e8e1;font-size:18px}
+#view .connect-tools>b{font-size:12px;white-space:nowrap}
+#view .connect-tools>small{margin-left:auto;font-size:9px;color:#aabbd3;text-align:right}
+#view .connect-head~h3{margin:15px 16px 7px!important;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mute)}
+#view .connect-head~.row,#view .connect-tools~.row{margin:0 12px 7px;padding:11px 12px;min-height:67px;border:1px solid var(--line);border-radius:16px;background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 6px 18px rgba(0,0,0,.08);gap:12px}
+#view .connect-head~.row>span:first-child,#view .connect-tools~.row>span:first-child{flex:0 0 auto}
+#view .connect-head~.row>div,#view .connect-tools~.row>div{min-width:0;flex:1}
+#view .connect-head~.row b,#view .connect-tools~.row b{font-size:13px;color:var(--ink)}
+#view .connect-head~.row small,#view .connect-tools~.row small{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--mute)!important}
+#view .connect-head~.row .pd,#view .connect-tools~.row .pd{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#20d4a2;box-shadow:0 0 8px rgba(32,212,162,.5)}
+#view .connect-head~.mut{margin:18px 14px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:center}
+#view .connect-head~.mut+div{margin:12px}
+@media(max-width:480px){
+ #view .connect-head.connect-head-compact{margin:9px 9px 8px;min-height:57px;padding:10px 13px}
+ #view .connect-tools{margin:0 9px 10px;padding:10px}
+ #view .connect-tools>small{max-width:44%;font-size:8px}
+ #view .connect-head~.row,#view .connect-tools~.row{margin:0 9px 6px;padding:10px;min-height:63px}
+}
+
 </style>
 </head>
 <body>

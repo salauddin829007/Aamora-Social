@@ -288,6 +288,15 @@ body{
 
 /* AAMORA Personal Control Center — Future Glass */
 .control-hero{position:relative;overflow:hidden;margin:0 0 15px;padding:22px 17px 15px;border:1px solid var(--line);border-radius:22px;background:radial-gradient(circle at 88% 20%,rgba(24,214,208,.2),transparent 36%),linear-gradient(135deg,#17243b,#29204c);color:#fff;isolation:isolate}.control-kicker{font-size:9px;letter-spacing:1.55px;font-weight:800;color:#83e9e2}.control-hero h2{font-size:23px;margin:10px 0 5px;letter-spacing:-.5px}.control-hero p{font-size:12px;color:#c7d4e8;margin:0;max-width:230px;line-height:1.5}.control-orbit{position:absolute;right:-22px;top:-23px;width:125px;height:125px;border:1px solid rgba(123,232,226,.38);border-radius:50%;z-index:-1;box-shadow:0 0 35px rgba(24,214,208,.13)}.control-orbit:before,.control-orbit:after{content:"";position:absolute;inset:14px;border:1px solid rgba(165,139,255,.52);border-radius:50%}.control-orbit:after{inset:36px;background:rgba(24,214,208,.16)}.control-orbit i{position:absolute;width:6px;height:6px;border-radius:50%;background:#75e9e0;box-shadow:0 0 10px #75e9e0;left:21px;top:17px}.control-orbit i:nth-child(2){left:100px;top:78px;background:#a58cff}.control-orbit i:nth-child(3){left:9px;top:91px;background:#fff}.control-tags{display:flex;gap:7px;margin-top:17px}.control-tags span{padding:5px 8px;border:1px solid rgba(255,255,255,.2);border-radius:20px;background:rgba(255,255,255,.07);font-size:8px;letter-spacing:1px;color:#d8e8f6}.setting-group{background:var(--panel);box-shadow:0 7px 22px rgba(12,20,40,.045)}.setting-row{transition:background .18s}.setting-row:active{background:rgba(24,214,208,.08)}.setting-group h4{padding-top:14px}
+
+/* AAMORA Reels — Future Glass identity */
+.rt{padding-top:48px;background:linear-gradient(180deg,rgba(7,12,25,.78),rgba(7,12,25,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.rt .reel-brand{position:absolute;top:9px;left:15px;display:flex;flex-direction:column;gap:1px;text-align:left;line-height:1.15;pointer-events:none}
+.rt .reel-brand b{font-size:11px;letter-spacing:2.8px;color:#fff;font-weight:800}
+.rt .reel-brand small{font-size:7px;letter-spacing:1.45px;color:#8de9e4;font-weight:700}
+.rt button{transition:opacity .2s ease,transform .2s ease}
+.rt button:active{transform:scale(.96)}
+@media(prefers-reduced-motion:reduce){.rt button{transition:none}}
 </style>
 </head>
 <body>
@@ -729,7 +738,7 @@ $("#es").onclick=async()=>{const {error}=await sb.from("profiles").update({full_
 /* ---------- reels ---------- */
 async function reels(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';let q=schedQ(sb.from("posts").select(Q).eq("archived",false).eq("media_type","video"));if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);q=q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(8);
 if(reelTab==="following"){const {data:f}=await sb.from("follows").select("following").eq("follower",me.id);const ids=(f||[]).map(x=>x.following);if(!ids.length)q=null;else q=q.in("user_id",ids)}
-const tabs=`<div class="rt"><button data-rt="following" class="${reelTab==="following"?"on":""}">Following</button><button data-rt="foryou" class="${reelTab==="foryou"?"on":""}">For You</button><button class="rcb" data-rc="1" aria-label="Create reel">＋</button><button class="s" data-sa="1" aria-label="Search">${ic("search")}</button></div>`;
+const tabs=`<div class="rt"><span class="reel-brand"><b>AAMORA</b><small>IMMERSIVE VIDEO UNIVERSE</small></span><button data-rt="following" class="${reelTab==="following"?"on":""}">Following</button><button data-rt="foryou" class="${reelTab==="foryou"?"on":""}">For You</button><button class="rcb" data-rc="1" aria-label="Create reel">＋</button><button class="s" data-sa="1" aria-label="Search">${ic("search")}</button></div>`;
 $("#view").classList.remove("rclear");
 const res=q?await q:{data:[]};if(res.error)return v.innerHTML=`<p class="mut">${esc(res.error.message)}</p>`;const rhide=new Set(RP.get("hide",[])),ryes=new Set(RP.get("yes",[])),rno=new Set(RP.get("no",[]));const data=(res.data||[]).filter(p=>!rhide.has(p.id)).map((p,i)=>({p,i,s:ryes.has(p.user_id)?-1:rno.has(p.user_id)?1:0})).sort((a,b)=>a.s-b.s||a.i-b.i).map(x=>x.p);
 if(!data.length){v.innerHTML=`<div style="height:100%;background:#000">${tabs}<p class="mut" style="padding-top:45%">${reelTab==="following"?"Follow people to see their reels here.":"No reels yet. Post a video with +."}</p></div>`;return}

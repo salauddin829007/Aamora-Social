@@ -1029,12 +1029,15 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 }
 :root[data-theme="light"] #view .rt{background:linear-gradient(180deg,rgba(14,31,53,.94),rgba(14,31,53,.76))}
 
-/* AAMORA FIX: Channel is the only video and creation entry point in navigation */
+/* AAMORA FIX: Keep Create in navigation; video creation stays inside Channel */
 @media(min-width:900px){
  #nav button[data-t="me"]{order:0}
  #nav button[data-t="chat"]{order:1}
- #nav button[data-t="reels"]{order:2}
- #nav button[data-t="home"]{order:3}
+ #nav button[data-t="create"]{order:2}
+ #nav button[data-t="reels"]{order:3}
+ #nav button[data-t="home"]{order:4}
+ #nav .add{order:2!important;flex:0 0 auto;min-height:48px}
+ #nav .add::after{content:"Create";font-size:15px;font-weight:700;margin-left:2px}
 }
 #view .reels{
  height:auto!important;min-height:0;max-height:none;overflow:visible!important;
@@ -1059,8 +1062,10 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 @media(min-width:900px){
  #nav button[data-t="me"]{order:0!important}
  #nav button[data-t="chat"]{order:1!important}
- #nav button[data-t="reels"]{order:2!important}
- #nav button[data-t="home"]{order:3!important}
+ #nav button[data-t="create"]{order:2!important}
+ #nav button[data-t="reels"]{order:3!important}
+ #nav button[data-t="home"]{order:4!important}
+ #nav .add{order:2!important}
 }
 #view .post video.m{
  display:block;width:100%!important;height:auto!important;
@@ -1231,7 +1236,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["me","Profile","user"],["chat","Message","inbox"],["reels","Channel","reels"],["home","Home","home"]];
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]];
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;
@@ -1282,7 +1287,7 @@ const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
  const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><button class="feed-world-link" data-world-open type="button">🌐 Explore World <span>→</span></button></section>`;
- const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"></div></div>`;
+ const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
@@ -1745,7 +1750,7 @@ function reelCamera(){
 
 /* ---------- create ---------- */
 const TBGS=[null,"linear-gradient(135deg,#5b2be0,#d63af9)","linear-gradient(135deg,#006a4e,#2fbf71)","linear-gradient(135deg,#f42a41,#ff8a5b)","linear-gradient(135deg,#0f2027,#2c5364)","linear-gradient(135deg,#ee0979,#ff6a00)","#111827"];
-function create(kind){if(!kind){$("#view").innerHTML=`<div class="f create-studio"><div class="studio-head"><span>AAMORA · CREATE STUDIO</span><h2>Make something memorable.</h2><p>Your thoughts, photos and moments — made yours.</p><div class="studio-orbit"><i></i><i></i><i></i><b>＋</b></div></div><div class="studio-options"><button class="studio-option" data-ck="text"><span>✍️</span><b>Text Story</b><small>Share an idea or thought</small></button><button class="studio-option" data-ck="photo"><span>📷</span><b>Photo Post</b><small>Capture a moment</small></button><button class="studio-option" type="button" onclick="go('reels')"><span>🎬</span><b>Video Reel</b><small>Create in Reels Studio</small></button></div><p class="studio-note">Choose a format to start creating. Your existing audience and privacy controls stay in place.</p></div>`;$$("[data-ck]").forEach(b=>b.onclick=()=>create(b.dataset.ck));return}
+function create(kind){if(!kind){$("#view").innerHTML=`<div class="f create-studio"><div class="studio-head"><span>AAMORA · CREATE STUDIO</span><h2>Make something memorable.</h2><p>Your thoughts, photos and moments — made yours.</p><div class="studio-orbit"><i></i><i></i><i></i><b>＋</b></div></div><div class="studio-options"><button class="studio-option" data-ck="text"><span>✍️</span><b>Text Story</b><small>Share an idea or thought</small></button><button class="studio-option" data-ck="photo"><span>📷</span><b>Photo Post</b><small>Capture a moment</small></button></div><p class="studio-note">Choose a format to start creating. Your existing audience and privacy controls stay in place.</p></div>`;$$("[data-ck]").forEach(b=>b.onclick=()=>create(b.dataset.ck));return}
 $("#view").innerHTML=`<div class="f create-studio create-editor"><div class="studio-editor-head"><span>AAMORA · CREATE STUDIO</span><button type="button" class="go alt" id="cback" style="width:auto;padding:8px 14px;margin-bottom:10px">‹ Back</button><h3 style="margin-bottom:10px">${kind==="reel"?"New Reel":kind==="photo"?"New Photo post":"New Text post"}</h3><textarea id="cp" maxlength="500" placeholder="${kind==="reel"?"Write a caption for your reel…":kind==="photo"?"Write a caption for your photo…":"What\'s on your mind?"}"></textarea>${kind==="text"?`<p style="font-size:13px;color:var(--mute);margin:0 0 6px">Background</p><div class="edrow" id="bgrow" style="margin-bottom:12px">${TBGS.map((c,i)=>`<button type="button" data-bi="${i}" aria-label="Background ${i+1}" style="flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:${c||"var(--chip)"}"></button>`).join("")}</div>`:""}
 <input id="ploc" maxlength="120" placeholder="📍 Add location (optional)"><button type="button" class="go alt" id="gps" style="margin-bottom:10px">📍 Use my current location</button>
 <div class="edrow" id="feelrow"><button type="button" data-feel="Feeling 😊 Happy">😊 Happy</button><button type="button" data-feel="Feeling 😍 Loved">😍 Loved</button><button type="button" data-feel="Feeling 🥳 Excited">🥳 Excited</button><button type="button" data-feel="Feeling 😇 Blessed">😇 Blessed</button><button type="button" data-feel="Feeling 😎 Cool">😎 Cool</button><button type="button" data-feel="Feeling 🙏 Thankful">🙏 Thankful</button><button type="button" data-feel="Feeling 😢 Sad">😢 Sad</button><button type="button" data-feel="Feeling 😡 Angry">😡 Angry</button><button type="button" data-feel="Feeling 😴 Tired">😴 Tired</button><button type="button" data-feel="Feeling 😋 Hungry">😋 Hungry</button></div>

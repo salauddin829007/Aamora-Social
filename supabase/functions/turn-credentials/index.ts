@@ -9,11 +9,19 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   try {
+    // Only signed-in users may get relay credentials (they cost money).
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data: auth } = await admin.auth.getUser(jwt);
+    if (!auth?.user) return json({ iceServers: [], error: "Not signed in" }, 401);
+
     let iceServers: unknown[] = [];
 
     const app = Deno.env.get("METERED_APP");

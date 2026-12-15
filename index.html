@@ -886,6 +886,11 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  html.nav-right #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
  html.nav-right .nav{grid-area:nav!important;min-width:0;min-height:0;width:58px;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:8px;padding:12px 3px;border-top:0;border-left:1px solid var(--line)}
  html.nav-right .nav .add{order:0!important;margin-bottom:0!important}
+ html.nav-right .top{padding-inline:22px!important}
+ html.nav-right #view{padding-inline:clamp(24px,5vw,72px)!important}
+ html.nav-right #view:has(.feed-intro) .feed-intro,html.nav-right #view:has(.feed-intro) .stories-shell,html.nav-right #view:has(.feed-intro) .post{width:min(100%,1000px)!important;max-width:1000px!important}
+ html.nav-right .nav .add{height:auto!important;min-height:58px!important;width:100%!important;padding:8px 2px!important;gap:4px!important}
+ html.nav-right .nav .add::after{content:"Create"!important;font-size:10px!important;line-height:1.1;white-space:normal}
  html.nav-right .nav button{width:100%;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:8px 1px;font-size:9px}
  html.nav-right .nav .add{width:42px;height:42px;margin:0 auto}
  html.nav-left #app{
@@ -1186,9 +1191,9 @@ try{
  prof=result.data;try{localStorage.setItem("aamora-prof-"+me.id,JSON.stringify(prof))}catch(_){}
  if(prof.is_active===false){if(!confirm("This account is deactivated. Reactivate it now?")){await sb.auth.signOut();return authView()}const {error}=await sb.from("profiles").update({is_active:true}).eq("id",me.id);if(error)throw error;prof.is_active=true;toast("Account reactivated successfully")}
  sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id).then(()=>{}).catch(e=>console.warn("Last active update failed",e));
- root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
+ root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button type="button" data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
  $("#view").addEventListener("click",e=>{const b=e.target.closest("[data-world-open]");if(b)worldHub()});
- $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t)};
+ $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();window.__inner=false;chatWith=null;$("#nav [data-t]").forEach(x=>x.classList.toggle("on",x===b));$("#nav").classList.remove("dark");setTop("create");create();return}go(b.dataset.t)};
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
  $("#view").onclick=viewClick;go("home");listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();

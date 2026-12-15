@@ -1259,7 +1259,7 @@ try{
  $("#view").addEventListener("click",e=>{const b=e.target.closest("[data-world-open]");if(b)worldHub()});
  $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();go("create");return}go(b.dataset.t)};
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
- $("#view").onclick=viewClick;go("home");listen();countUnread();initPush(false);runTap();clearTray();
+ $("#view").onclick=viewClick;const savedTab=localStorage.getItem("aamora-last-tab-"+me.id);go(["home","reels","chat","me"].includes(savedTab)?savedTab:"home");listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();
 }catch(e){
  console.error("AAMORA account startup failed",e);
@@ -1271,7 +1271,7 @@ try{
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
 $("#top").innerHTML=L+(t==="me"?`<div class="tools"><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`:`<div class="tools"><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button></div>`);paintUnread()}
-function go(t,arg){window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
+function go(t,arg){if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}
 function paintUnread(){const set=(s,n)=>{const e=$(s);if(e)e.textContent=n?(n>9?"9+":n):""};set("#nd",unread);set("#bd",nUnread)}

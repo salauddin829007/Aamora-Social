@@ -725,7 +725,7 @@ function loadIce(){if(ICE_CFG&&Date.now()-iceAt<25*60000)return Promise.resolve(
  icePromise=(async()=>{try{const r=await sb.functions.invoke("turn-credentials");const sv=r&&r.data&&r.data.iceServers;if(Array.isArray(sv)&&sv.length){ICE_CFG={iceServers:[...sv,{urls:"stun:stun.l.google.com:19302"}]};iceAt=Date.now()}}catch(_){}icePromise=null;return ICE_CFG})();return icePromise}
 const gid=id=>document.getElementById(id);
 function initCalls(){if(callCh||!me)return;callCh=sb.channel("callsig:"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:`receiver_id=eq.${me.id}`},({new:r})=>onSig({...(r.data||{}),type:r.type,from:r.sender_id,_id:r.id})).subscribe();pendingInvite();loadIce()}
-const raw=(c,type,data={})=>sb.from("call_signals").insert({receiver_id:c.peer,type,data});
+const raw=(c,type,data={})=>Promise.resolve(sb.from("call_signals").insert({receiver_id:c.peer,type,data}));
 const sig=(type,data)=>{if(!call)return;const c=call;return Promise.resolve(raw(c,type,data)).then(x=>{if(x&&x.error&&!c._se){c._se=1;toast("Call signal failed: "+x.error.message)}return x},e=>{if(!c._se){c._se=1;toast("Call signal failed: "+((e&&e.message)||e))}})};
 function startRing(back){stopRing();try{const C=window.AudioContext||window.webkitAudioContext;ringCtx=new C();if(ringCtx.state==="suspended")ringCtx.resume().catch(()=>{});
  const out=ringCtx.createGain();out.gain.value=back?.3:.9;out.connect(ringCtx.destination);
@@ -736,22 +736,24 @@ function startRing(back){stopRing();try{const C=window.AudioContext||window.webk
 function stopRing(){if(ringCtx){clearInterval(ringCtx._i);try{ringCtx.close()}catch(_){}ringCtx=null}if(ringVib){clearInterval(ringVib);ringVib=null}if(navigator.vibrate)navigator.vibrate(0)}
 function ensureCallAudio(){let a=gid("caudio");if(!a){a=document.createElement("audio");a.id="caudio";a.autoplay=true;a.setAttribute("playsinline","");a.style.display="none";document.body.append(a)}return a}
 function callUI(status,incoming){ensureCallAudio();let d=gid("callui");if(!d){d=document.createElement("div");d.id="callui";document.body.append(d)}
- d.innerHTML=`<div style="zoom:2.6;margin-bottom:18px">${call.av}</div><h2 style="margin:0">@${esc(call.name)}</h2><p id="cst" style="margin:0;opacity:.8">${status}</p><div class="cbtns">${incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button><button id="cend" class="cr">End</button>'}</div>`;
+ d.innerHTML=`<div style="zoom:2.6;margin-bottom:18px">${call.av}</div><h2 style="margin:0">@${esc(call.name)}</h2><p id="cst" style="margin:0;opacity:.8">${status}</p><div class="cbtns">${incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button>'+(window.AamoraAudio?'<button id="cspk" class="cm">'+(call.spk?"Earpiece":"Speaker")+'</button>':"")+'<button id="cend" class="cr">End</button>'}</div>`;
  if(gid("cend"))gid("cend").onclick=()=>endCall(true,"Call ended");
  if(gid("cmute"))gid("cmute").onclick=e=>{const t=call.stream.getAudioTracks()[0];t.enabled=!t.enabled;e.target.textContent=t.enabled?"Mute":"Unmute"};
+ if(gid("cspk"))gid("cspk").onclick=e=>{call.spk=!call.spk;setRoute(call.spk?"speaker":"earpiece");e.target.textContent=call.spk?"Earpiece":"Speaker"};
  if(gid("cdec"))gid("cdec").onclick=()=>{raw(call,"decline");endCall(false,"")};
  if(gid("cacc"))gid("cacc").onclick=acceptCall}
+function setRoute(m){try{if(window.AamoraAudio&&window.AamoraAudio[m])window.AamoraAudio[m]()}catch(_){}}
 const mic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
 function mkPc(){let pc;try{pc=new RTCPeerConnection(ICE_CFG||ICE)}catch(e){ICE_CFG=null;pc=new RTCPeerConnection(ICE)}call.pc=pc;pc.oniceconnectionstatechange=()=>{const el=gid("cst");if(el&&call&&!call.t0)el.textContent="Connecting… ("+pc.iceConnectionState+")"};call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
  pc.onicecandidate=e=>{if(e.candidate)sig("ice",{c:e.candidate})};
  pc.ontrack=e=>{const a=ensureCallAudio();a.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);a.muted=false;a.volume=1;a.play().catch(()=>{if(gid("ctap"))return;const b=document.createElement("button");b.id="ctap";b.textContent="🔊 Tap to hear the call";b.style.cssText="position:absolute;left:50%;bottom:150px;transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff;color:#111;font-weight:700;z-index:2";b.onclick=()=>{a.play().catch(()=>{});b.remove()};(gid("callui")||document.body).append(b)})};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="connected"){const au=gid("caudio");if(au&&au.paused)au.play().catch(()=>{});const tb=gid("ctap");if(tb&&au&&!au.paused)tb.remove()}if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==="disconnected"&&call&&!call.dc)call.dc=setTimeout(()=>{if(call&&call.pc&&call.pc.connectionState!=="connected")endCall(true,"Call ended")},7000);if(s==="connected"&&call&&call.dc){clearTimeout(call.dc);call.dc=null}if(s==="connected"){const au=gid("caudio");if(au&&au.paused)au.play().catch(()=>{});const tb=gid("ctap");if(tb&&au&&!au.paused)tb.remove()}if(s==="connected"&&call&&!call.t0){call.t0=Date.now();call.timer=setInterval(()=>{const el=gid("cst");if(el){const t=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}},1000)}if(s==="failed"||s==="closed")endCall(false,"Call ended")}}
 async function startCall(uid,p2){
  if(call)return toast("You are already in a call");
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast("Calling is not supported on this device");
  let stream;try{stream=await mic()}catch(_){return toast("Allow the microphone to make calls")}
  call={peer:uid,role:"caller",stream,pending:[],name:(p2&&p2.username)||"user",av:av(p2||{username:"?"})};
- callUI("Calling…",false);startRing(true);loadIce();startSigPoll();
+ setRoute("earpiece");callUI("Calling…",false);startRing(true);loadIce();startSigPoll();
  const inv=await raw(call,"invite");if(inv.error){endCall(false,/friend|policy|row-level/i.test(inv.error.message)?"You can only call your friends":inv.error.message);return}
  pushNotify("call",uid);
  ringTimer=setTimeout(()=>endCall(true,"No answer"),45000)}
@@ -761,7 +763,7 @@ function connectGuard(){if(!call)return;clearTimeout(call.ct);call.ct=setTimeout
 async function acceptCall(){
  if(!call)return;stopRing();clearTimeout(ringTimer);
  try{call.stream=await mic()}catch(_){raw(call,"decline");endCall(false,"Allow the microphone to answer calls");return}
- callUI("Connecting…",false);
+ setRoute("earpiece");callUI("Connecting…",false);
  try{mkPc()}catch(e){raw(call,"decline");endCall(false,"Call setup failed: "+((e&&e.message)||e));return}
  const ar=await sig("accept");if(ar&&ar.error){endCall(false,"Could not answer: "+ar.error.message);return}
  connectGuard()}
@@ -785,9 +787,9 @@ async function onSig(p){
  }catch(e){endCall(true,"Call failed: "+((e&&e.message)||e))}}
 function endCall(notify,msg){
  if(!call)return;const c=call;call=null;clearTimeout(ringTimer);stopRing();clearInterval(c.timer);clearInterval(c.poll);clearTimeout(c.ct);
- if(notify)raw(c,"end");
+ if(notify)raw(c,"end").then(r=>{if(r&&r.error)toast("Could not tell the other person: "+r.error.message)});setRoute("normal");
  try{c.pc&&c.pc.close()}catch(_){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(_){}
- setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},3000);
+ setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},6000);
  const d=gid("callui");if(d)d.remove();const au=gid("caudio");if(au){au.srcObject=null;au.remove()}const tb=gid("ctap");if(tb)tb.remove();if(msg)toast(msg)}
 addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- notifications page, names, push (Android app) ---------- */

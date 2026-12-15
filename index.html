@@ -871,6 +871,44 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  .sheet:has(.discovery-head) .tabs button{font-size:10px;padding:0 5px}
 }
 
+
+
+/* Desktop layout hardening: explicit grid tracks prevent feed collapse */
+@media(min-width:900px){
+ html.nav-right #app{
+  display:grid!important;
+  width:100%;max-width:none;height:100dvh;min-height:100dvh;
+  grid-template-columns:minmax(0,1fr) 58px!important;
+  grid-template-rows:64px minmax(0,1fr)!important;
+  grid-template-areas:"top nav" "view nav"!important;
+ }
+ html.nav-right .top{grid-area:top!important;min-width:0}
+ html.nav-right #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
+ html.nav-right .nav{grid-area:nav!important;min-width:0;min-height:0;width:58px;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:8px;padding:12px 3px;border-top:0;border-left:1px solid var(--line)}
+ html.nav-right .nav button{width:100%;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:8px 1px;font-size:9px}
+ html.nav-right .nav .add{width:42px;height:42px;margin:0 auto}
+ html.nav-left #app{
+  display:grid!important;width:100%;max-width:none;height:100dvh;min-height:100dvh;
+  grid-template-columns:58px minmax(0,1fr)!important;
+  grid-template-rows:64px minmax(0,1fr)!important;
+  grid-template-areas:"nav top" "nav view"!important;
+ }
+ html.nav-left .nav{grid-area:nav!important;width:58px;min-width:0;min-height:0;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:8px;padding:12px 3px;border-top:0;border-right:1px solid var(--line)}
+ html.nav-left .top{grid-area:top!important;min-width:0}
+ html.nav-left #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
+ html.nav-left .nav button{width:100%;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:8px 1px;font-size:9px}
+ html.nav-left .nav .add{width:42px;height:42px;margin:0 auto}
+ html:not(.nav-right):not(.nav-left) #app{
+  display:grid!important;width:100%;max-width:none;height:100dvh;min-height:100dvh;
+  grid-template-columns:250px minmax(0,1fr)!important;
+  grid-template-rows:64px minmax(0,1fr)!important;
+  grid-template-areas:"nav top" "nav view"!important;
+ }
+ html:not(.nav-right):not(.nav-left) .nav{grid-area:nav!important;min-width:0;min-height:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:18px 12px;border-top:0;border-right:1px solid var(--line)}
+ html:not(.nav-right):not(.nav-left) .top{grid-area:top!important;min-width:0}
+ html:not(.nav-right):not(.nav-left) #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
+}
+
 </style>
 <style>
 /* AAMORA CREATE EDITOR — polished controls, existing behavior unchanged */
@@ -1979,39 +2017,3 @@ if(data.session&&location.hash.includes("type=recovery")){root.innerHTML='<div c
 </script>
 </body>
 </html>
-
-/* Desktop layout hardening: explicit grid tracks prevent feed collapse */
-@media(min-width:900px){
- html.nav-right #app{
-  display:grid!important;
-  width:100%;max-width:none;height:100dvh;min-height:100dvh;
-  grid-template-columns:minmax(0,1fr) 58px!important;
-  grid-template-rows:64px minmax(0,1fr)!important;
-  grid-template-areas:"top nav" "view nav"!important;
- }
- html.nav-right .top{grid-area:top!important;min-width:0}
- html.nav-right #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
- html.nav-right .nav{grid-area:nav!important;min-width:0;min-height:0;width:58px;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:8px;padding:12px 3px;border-top:0;border-left:1px solid var(--line)}
- html.nav-right .nav button{width:100%;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:8px 1px;font-size:9px}
- html.nav-right .nav .add{width:42px;height:42px;margin:0 auto}
- html.nav-left #app{
-  display:grid!important;width:100%;max-width:none;height:100dvh;min-height:100dvh;
-  grid-template-columns:58px minmax(0,1fr)!important;
-  grid-template-rows:64px minmax(0,1fr)!important;
-  grid-template-areas:"nav top" "nav view"!important;
- }
- html.nav-left .nav{grid-area:nav!important;width:58px;min-width:0;min-height:0;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:8px;padding:12px 3px;border-top:0;border-right:1px solid var(--line)}
- html.nav-left .top{grid-area:top!important;min-width:0}
- html.nav-left #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
- html.nav-left .nav button{width:100%;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:8px 1px;font-size:9px}
- html.nav-left .nav .add{width:42px;height:42px;margin:0 auto}
- html:not(.nav-right):not(.nav-left) #app{
-  display:grid!important;width:100%;max-width:none;height:100dvh;min-height:100dvh;
-  grid-template-columns:250px minmax(0,1fr)!important;
-  grid-template-rows:64px minmax(0,1fr)!important;
-  grid-template-areas:"nav top" "nav view"!important;
- }
- html:not(.nav-right):not(.nav-left) .nav{grid-area:nav!important;min-width:0;min-height:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:18px 12px;border-top:0;border-right:1px solid var(--line)}
- html:not(.nav-right):not(.nav-left) .top{grid-area:top!important;min-width:0}
- html:not(.nav-right):not(.nav-left) #view{grid-area:view!important;min-width:0;min-height:0;width:100%;overflow-y:auto}
-}

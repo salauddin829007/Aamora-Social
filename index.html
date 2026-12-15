@@ -324,6 +324,26 @@ body{
 .aamora-ai-prompts{display:flex;gap:7px;overflow-x:auto;padding:2px 0 7px;scrollbar-width:none}.aamora-ai-prompts button{flex:none;padding:8px 12px;border:1px solid rgba(24,214,208,.24);border-radius:999px;background:var(--panel);color:var(--ink);font-size:11px;font-weight:700;white-space:nowrap;transition:transform .15s,border-color .15s}.aamora-ai-prompts button:active{transform:scale(.96);border-color:#18d6d0}.aamora-ai-prompts button:focus-visible{outline:2px solid #18d6d0;outline-offset:2px}
 @media(max-width:420px){.aamora-ai-head{padding:17px 14px}.aamora-ai-head h2{font-size:21px;max-width:225px}.aamora-ai-orb{width:76px;height:76px;right:12px;top:23px;opacity:.86}}
 @media(prefers-reduced-motion:reduce){.aamora-ai-orb *{animation:none!important}}
+
+/* Fix auth centering on mobile grid navigation */
+#app:has(.auth){
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr);
+}
+#app:has(.auth) .auth{
+ width:100%;
+ max-width:440px;
+ margin:auto;
+}
+@media(max-width:520px){
+ #app:has(.auth){min-height:100%;height:100%;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+ #app:has(.auth) .auth{padding:28px 24px}
+}
+
 </style>
 </head>
 <body>

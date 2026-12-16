@@ -5,5 +5,9 @@
   "backgroundColor": "#3b1bb8",
   "android": {
     "allowMixedContent": false
+  },
+  "server": {
+    "url": "https://salauddin829007.github.io/Aamora-Social/",
+    "androidScheme": "https"
   }
 }

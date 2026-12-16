@@ -1256,6 +1256,29 @@ html body #view:has(.reels) .reel video{position:absolute!important;inset:0!impo
 html body .toast{position:fixed!important;z-index:2147483000!important;left:50%!important;transform:translateX(-50%)!important;bottom:calc(var(--tb,90px) + env(safe-area-inset-bottom,0px))!important;max-width:min(92vw,520px)!important}
 html body .toast[data-click]{pointer-events:auto!important;cursor:pointer!important}
 @media(min-width:900px){html body .toast{bottom:calc(var(--tb,28px) + env(safe-area-inset-bottom,0px))!important}}
+/* ---- Frame & Style Studio ---- */
+.fs{padding:12px 14px 90px;max-width:560px;margin:0 auto}
+.fs-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.fs-kick{font-size:11px;letter-spacing:.14em;color:var(--mute)}
+.fs-modes,.fs-fmts{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.fs-modes button,.fs-fmts button,.fs-tabs button{border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:8px 12px;border-radius:999px;font-size:13px;cursor:pointer}
+.fs-modes button.on,.fs-fmts button.on,.fs-tabs button.on{background:var(--brand,#5b2be0);color:#fff;border-color:transparent}
+.fs-pick{display:block;text-align:center;cursor:pointer;margin:6px 0}
+.fs-stage{display:flex;justify-content:center;background:repeating-conic-gradient(#8883 0 25%,#0000 0 50%) 0 0/20px 20px;border-radius:14px;padding:6px}
+#fs-cv{display:block;max-width:100%;max-height:66vh;width:auto;height:auto;touch-action:none;border-radius:10px;cursor:grab}
+.fs-hint{font-size:12px;color:var(--mute);margin:6px 0}
+.fs-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px;flex-wrap:wrap}.fs-row>span{min-width:62px;color:var(--mute)}.fs-row input[type=range]{flex:1;min-width:120px}.fs-row input[type=color]{width:42px;height:34px;padding:0;border:0;background:none}
+.fs-tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-top:6px}.fs-tabs button{flex:none}
+.fs-panel{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--chip);min-height:90px}
+.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.fs-chip{border:1px solid var(--line);background:transparent;border-radius:12px;padding:6px;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.fs-chip i{display:block;width:100%;height:46px;border-radius:8px;box-sizing:border-box}
+.fs-emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}.fs-emojis button{font-size:24px;background:transparent;border:0;cursor:pointer;padding:4px;border-radius:8px}
+.fs-list{display:flex;flex-direction:column;gap:8px}
+.fs-fest{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px;border-radius:12px;text-align:left;cursor:pointer}
+.fs-fest i{flex:none;width:44px;height:44px;border-radius:10px}.fs-fest span{display:flex;flex-direction:column;flex:1;min-width:0}.fs-fest small{color:var(--mute)}.fs-fest.today{border-color:var(--brand,#5b2be0);box-shadow:0 0 0 2px #5b2be033}
+.fs-today{color:var(--brand,#5b2be0);font-weight:600;margin:0 0 8px}
+.fs-lc{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+.fs-actions{display:grid;gap:8px;margin-top:14px}
 </style>
 </head>
 <body>
@@ -1758,8 +1781,9 @@ if(own)$("#pagepostsend").onclick=async()=>{const body=$("#pagepostbody").value.
 }
 async function livePage(){const v=$("#view");v.innerHTML=featureHead("Live Video")+`<div style="padding:14px"><p class="setting-note">Start a live video. Camera and microphone permission are required. A streaming/signaling service must be configured for other people to watch.</p><video id="livepreview" autoplay muted playsinline style="width:100%;background:#111;border-radius:16px;max-height:55vh"></video><input id="livetitle" placeholder="Live video title"><button class="go" id="startlive">Start camera preview</button><button class="go alt" id="stoplive" style="margin-top:9px">Stop live preview</button><p class="setting-note" id="livestatus">Not live</p></div>`;backSettings();let stream=null;$("#startlive").onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});$("#livepreview").srcObject=stream;$("#livestatus").textContent="Camera preview active. Broadcasting is not connected yet.";toast("Camera started")}catch(e){toast(e.message||"Camera permission denied")}};$("#stoplive").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("#livepreview").srcObject=null;$("#livestatus").textContent="Preview stopped"}}
 
-function editProfile(){const s=sheet(`<h3 style="margin-bottom:12px">Edit profile</h3><input id="en" maxlength="40" placeholder="Full name" value="${esc(prof.full_name||"")}"><textarea id="eb" rows="4" maxlength="200" placeholder="Bio (for example: Dream Big, Work Hard)">${esc(prof.bio||"")}</textarea><input id="eloc" maxlength="80" placeholder="📍 City, Country" value="${esc(prof.location||"")}"><button type="button" class="go alt" id="egps" style="margin-bottom:10px">📍 Use my current location</button><button class="go" id="es">Save</button>`);
+function editProfile(){const s=sheet(`<h3 style="margin-bottom:12px">Edit profile</h3><input id="en" maxlength="40" placeholder="Full name" value="${esc(prof.full_name||"")}"><textarea id="eb" rows="4" maxlength="200" placeholder="Bio (for example: Dream Big, Work Hard)">${esc(prof.bio||"")}</textarea><input id="eloc" maxlength="80" placeholder="📍 City, Country" value="${esc(prof.location||"")}"><button type="button" class="go alt" id="egps" style="margin-bottom:10px">📍 Use my current location</button><button type="button" class="go alt" id="eframe" style="margin-bottom:10px">🖼 Profile photo frame</button><button class="go" id="es">Save</button>`);
 $("#egps").onclick=async()=>{const g=$("#egps");g.disabled=true;g.textContent="Finding you…";try{$("#eloc").value=await getPlace()}catch(e){toast(e.message)}g.disabled=false;g.textContent="📍 Use my current location"};
+$("#eframe").onclick=()=>{s.remove();frameStudio("avatar")};
 $("#es").onclick=async()=>{const {error}=await sb.from("profiles").update({full_name:$("#en").value.trim(),bio:$("#eb").value.trim(),location:$("#eloc").value.trim()||null}).eq("id",me.id);if(error)return toast(error.message);s.remove();toast("Saved");start()}}
 
 /* ---------- creator dashboard ---------- */
@@ -1986,7 +2010,147 @@ function reelCamera(){
 
 /* ---------- create ---------- */
 const TBGS=[null,"linear-gradient(135deg,#5b2be0,#d63af9)","linear-gradient(135deg,#006a4e,#2fbf71)","linear-gradient(135deg,#f42a41,#ff8a5b)","linear-gradient(135deg,#0f2027,#2c5364)","linear-gradient(135deg,#ee0979,#ff6a00)","#111827"];
-function create(kind){if(!kind){$("#view").innerHTML=`<div class="f create-studio"><div class="studio-head"><span>AAMORA · CREATE STUDIO</span><h2>Make something memorable.</h2><p>Your thoughts, photos and moments — made yours.</p><div class="studio-orbit"><i></i><i></i><i></i><b>＋</b></div></div><div class="studio-options"><button class="studio-option" data-ck="text"><span>✍️</span><b>Text Story</b><small>Share an idea or thought</small></button><button class="studio-option" data-ck="photo"><span>📷</span><b>Photo Post</b><small>Capture a moment</small></button></div><p class="studio-note">Choose a format to start creating. Your existing audience and privacy controls stay in place.</p></div>`;$$("[data-ck]").forEach(b=>b.onclick=()=>create(b.dataset.ck));return}
+
+/* ---------- Frame & Style Studio: renderer ---------- */
+const FS_FONTS={sans:'system-ui,"Noto Sans Bengali","Hind Siliguri","Segoe UI",Arial,sans-serif',serif:'Georgia,"Noto Serif Bengali","Times New Roman",serif',hand:'"Segoe Script","Brush Script MT","Comic Sans MS",cursive',mono:'ui-monospace,Consolas,monospace'};
+const FS_DIMS={"1:1":[1080,1080],"4:5":[1080,1350],"9:16":[1080,1920]};
+function fsRR(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function fsShape(c,S,L,grow){if(S.shape==="circle"){c.beginPath();c.arc(L.x+L.w/2,L.y+L.h/2,Math.min(L.w,L.h)/2+grow,0,Math.PI*2)}else fsRR(c,L.x-grow,L.y-grow,L.w+grow*2,L.h+grow*2,S.radius+grow)}
+function fsLayout(S,W,H){const pad=S.pad;if(S.shape==="circle"){const d=W-pad*2;return{x:pad,y:pad,w:d,h:d,extra:0}}const extra=S.bstyle==="polaroid"?Math.round(pad*1.8):0;return{x:pad,y:pad,w:W-pad*2,h:H-pad*2-extra,extra}}
+function fsFont(L,W){return(L.it?"italic ":"")+(L.bold?"700 ":"400 ")+Math.round(L.size*W/1080)+"px "+FS_FONTS[L.font||"sans"]}
+function fsLines(L){return String(L.text||"").split("\n")}
+function fsBox(c,L,W){c.save();c.font=fsFont(L,W);const ls=fsLines(L),lh=L.size*W/1080*1.2,w=Math.max(10,...ls.map(t=>c.measureText(t).width));c.restore();return{w,h:lh*ls.length,lh}}
+function fsBorder(c,S,L){const bw=S.bw,st=S.bstyle;if(!bw||st==="none"||st==="polaroid")return;c.save();c.strokeStyle=S.bc;c.lineJoin="round";
+ const stroke=(grow,lw)=>{fsShape(c,S,L,grow);c.lineWidth=lw;c.stroke()};
+ if(st==="corners"&&S.shape!=="circle"){const o=bw*.9,n=Math.min(L.w,L.h)*.2,x1=L.x-o,y1=L.y-o,x2=L.x+L.w+o,y2=L.y+L.h+o;c.lineWidth=bw*.45;c.lineCap="square";c.beginPath();[[x1,y1,1,1],[x2,y1,-1,1],[x1,y2,1,-1],[x2,y2,-1,-1]].forEach(k=>{c.moveTo(k[0]+k[2]*n,k[1]);c.lineTo(k[0],k[1]);c.lineTo(k[0],k[1]+k[3]*n)});c.stroke()}
+ else if(st==="double"){stroke(bw*.2,bw*.3);stroke(bw*.85,bw*.3)}
+ else if(st==="dashed"){c.setLineDash([bw*1.4,bw*.9]);stroke(bw/2,bw*.7)}
+ else if(st==="pearls"){c.setLineDash([.01,bw*1.5]);c.lineCap="round";stroke(bw/2,bw*.9)}
+ else if(st==="neon"){const lw=Math.max(5,bw*.28);c.shadowColor=S.bc;c.shadowBlur=bw*1.6;for(let i=0;i<3;i++)stroke(bw*.4,lw);c.shadowBlur=0;c.strokeStyle="#fff";stroke(bw*.4,Math.max(2,bw*.08))}
+ else if(st==="gold"){const g=c.createLinearGradient(L.x,L.y,L.x+L.w,L.y+L.h);[[0,"#fff3b0"],[.25,"#d4a017"],[.5,"#fff0a0"],[.75,"#b8860b"],[1,"#ffe58a"]].forEach(s=>g.addColorStop(s[0],s[1]));c.strokeStyle=g;stroke(bw/2,bw);c.strokeStyle="rgba(90,60,0,.55)";stroke(bw+1,2);stroke(0,2)}
+ else stroke(bw/2,bw);
+ c.restore()}
+function fsLayers(c,S,W,sel){S.layers.forEach((L,i)=>{c.save();c.translate(L.x*W,L.y*S._H);c.rotate((L.rot||0)*Math.PI/180);c.font=fsFont(L,W);c.textAlign="center";c.textBaseline="middle";const b=fsBox(c,L,W),ls=fsLines(L);
+ c.shadowColor="rgba(0,0,0,.45)";c.shadowBlur=W*.01;c.shadowOffsetY=W*.003;c.fillStyle=L.color||"#fff";
+ ls.forEach((t,k)=>c.fillText(t,0,(k-(ls.length-1)/2)*b.lh));
+ if(sel===i){c.shadowColor="transparent";c.strokeStyle="#22d3ee";c.lineWidth=Math.max(3,W*.004);c.setLineDash([12,8]);c.strokeRect(-b.w/2-10,-b.h/2-6,b.w+20,b.h+12)}
+ c.restore()})}
+function fsRender(c,S,img,W,H,o){o=o||{};S._H=H;c.save();c.clearRect(0,0,W,H);
+ if(S.shape==="circle"){c.beginPath();c.arc(W/2,H/2,W/2,0,Math.PI*2);c.clip()}
+ const a=(S.bg.ang||0)*Math.PI/180,r=Math.hypot(W,H)/2,g=c.createLinearGradient(W/2-Math.cos(a)*r,H/2-Math.sin(a)*r,W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);g.addColorStop(0,S.bg.c1);g.addColorStop(1,S.bg.c2);c.fillStyle=g;c.fillRect(0,0,W,H);
+ const L=fsLayout(S,W,H);
+ if(S.bstyle==="polaroid"&&S.shape!=="circle"&&S.bw){c.save();c.shadowColor="rgba(0,0,0,.35)";c.shadowBlur=30;c.shadowOffsetY=10;c.fillStyle=S.bc;fsRR(c,L.x-S.bw,L.y-S.bw,L.w+S.bw*2,L.h+S.bw*2+L.extra,S.radius+S.bw);c.fill();c.restore()}
+ c.save();fsShape(c,S,L,0);c.clip();
+ if(img){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,sc=Math.max(L.w/iw,L.h/ih)*S.zoom,dw=iw*sc,dh=ih*sc;c.drawImage(img,L.x+(L.w-dw)*S.px,L.y+(L.h-dh)*S.py,dw,dh)}
+ else if(o.preview){c.fillStyle="rgba(255,255,255,.14)";c.fillRect(L.x,L.y,L.w,L.h);c.fillStyle="rgba(255,255,255,.85)";c.font="600 "+Math.round(W*.045)+"px "+FS_FONTS.sans;c.textAlign="center";c.textBaseline="middle";c.fillText("Choose a photo",L.x+L.w/2,L.y+L.h/2)}
+ c.restore();
+ fsBorder(c,S,L);fsLayers(c,S,W,o.sel);c.restore()}
+function fsHit(c,S,W,H,x,y){for(let i=S.layers.length-1;i>=0;i--){const L=S.layers[i],b=fsBox(c,L,W),a=(L.rot||0)*Math.PI/180,dx=x-L.x*W,dy=y-L.y*H,rx=dx*Math.cos(a)+dy*Math.sin(a),ry=-dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(rx)<=b.w/2+24&&Math.abs(ry)<=b.h/2+24)return i}return -1}
+/* presets */
+const FS_FRAMES=[
+ {n:"Classic",bstyle:"solid",bc:"#ffffff",bw:18,pad:60,radius:22,bg:{c1:"#1e1b4b",c2:"#5b2be0",ang:45}},
+ {n:"Polaroid",bstyle:"polaroid",bc:"#ffffff",bw:26,pad:70,radius:6,bg:{c1:"#e2e8f0",c2:"#94a3b8",ang:90}},
+ {n:"Neon",bstyle:"neon",bc:"#22d3ee",bw:34,pad:76,radius:30,bg:{c1:"#05010f",c2:"#1b0b3a",ang:60}},
+ {n:"Gold",bstyle:"gold",bc:"#d4a017",bw:24,pad:66,radius:8,bg:{c1:"#1c1917",c2:"#57534e",ang:120}},
+ {n:"Double",bstyle:"double",bc:"#fde68a",bw:34,pad:70,radius:14,bg:{c1:"#7f1d1d",c2:"#be123c",ang:30}},
+ {n:"Dashed",bstyle:"dashed",bc:"#ffffff",bw:22,pad:64,radius:26,bg:{c1:"#0f766e",c2:"#14b8a6",ang:70}},
+ {n:"Pearls",bstyle:"pearls",bc:"#ffffff",bw:26,pad:64,radius:40,bg:{c1:"#be185d",c2:"#f472b6",ang:50}},
+ {n:"Corners",bstyle:"corners",bc:"#fbbf24",bw:26,pad:80,radius:0,bg:{c1:"#0f172a",c2:"#334155",ang:90}},
+ {n:"Round card",bstyle:"solid",bc:"#ffffff",bw:12,pad:50,radius:140,bg:{c1:"#f97316",c2:"#facc15",ang:135}},
+ {n:"No border",bstyle:"none",bc:"#ffffff",bw:0,pad:0,radius:0,bg:{c1:"#000000",c2:"#000000",ang:0}}];
+const FS_BGS=[["#5b2be0","#e83ad0"],["#0ea5e9","#6366f1"],["#f97316","#ec4899"],["#10b981","#06b6d4"],["#111827","#4b5563"],["#fde68a","#f59e0b"],["#ef4444","#7f1d1d"],["#ffffff","#e5e7eb"],["#0f172a","#7c3aed"],["#16a34a","#bef264"]];
+const FS_EMOJI=["😍","😂","🥰","😎","🔥","✨","⭐","🌟","💖","💜","💙","💚","🎉","🎊","🎈","🎂","🎁","🌹","🌺","🌸","🌼","🌙","☀️","🌈","⚡","👑","💎","🦋","🕊️","🕌","🕯️","🎆","🥳","🤝","🙏","👍","💯","📸","🎵","🍀","🏆","❤️","💍","🌴","🏝️","✈️","🍕","☕"];
+const FS_FEST=[
+ {id:"victory",n:"শুভ বিজয় দিবস",sub:"16 December",when:[12,16],bstyle:"solid",bc:"#ffffff",bw:18,pad:70,radius:20,bg:{c1:"#006a4e",c2:"#f42a41",ang:90},layers:[{text:"শুভ বিজয় দিবস",size:96,color:"#ffffff",font:"sans",bold:1,x:.5,y:.9,rot:0},{text:"💚",size:110,x:.173,y:.156,emoji:1},{text:"❤️",size:110,x:.827,y:.156,emoji:1}]},
+ {id:"indep",n:"স্বাধীনতা দিবস",sub:"26 March",when:[3,26],bstyle:"double",bc:"#ffffff",bw:34,pad:72,radius:14,bg:{c1:"#f42a41",c2:"#006a4e",ang:60},layers:[{text:"মহান স্বাধীনতা দিবস",size:84,color:"#ffffff",font:"sans",bold:1,x:.5,y:.9,rot:0},{text:"✨",size:100,x:.827,y:.156,emoji:1}]},
+ {id:"ekushey",n:"অমর একুশে",sub:"21 February",when:[2,21],bstyle:"solid",bc:"#f42a41",bw:20,pad:70,radius:6,bg:{c1:"#000000",c2:"#3b0a0a",ang:90},layers:[{text:"অমর একুশে",size:104,color:"#ffffff",font:"serif",bold:1,x:.5,y:.9,rot:0},{text:"🕊️",size:110,x:.81,y:.156,emoji:1}]},
+ {id:"eid",n:"ঈদ মোবারক",sub:"Eid",bstyle:"gold",bc:"#d4a017",bw:24,pad:70,radius:12,bg:{c1:"#064e3b",c2:"#022c22",ang:120},layers:[{text:"ঈদ মোবারক",size:112,color:"#fde68a",font:"serif",bold:1,x:.5,y:.9,rot:0},{text:"🌙",size:130,x:.81,y:.156,emoji:1},{text:"⭐",size:70,x:.706,y:.13,emoji:1},{text:"✨",size:80,x:.173,y:.173,emoji:1}]},
+ {id:"ramadan",n:"রমজান কারিম",sub:"Ramadan",bstyle:"neon",bc:"#a78bfa",bw:30,pad:76,radius:30,bg:{c1:"#1e1b4b",c2:"#4c1d95",ang:70},layers:[{text:"রমজান কারিম",size:100,color:"#ffffff",font:"serif",bold:1,x:.5,y:.9,rot:0},{text:"🕌",size:110,x:.19,y:.156,emoji:1},{text:"🌙",size:110,x:.818,y:.156,emoji:1}]},
+ {id:"boishakh",n:"শুভ নববর্ষ",sub:"Pohela Boishakh",when:[4,14],bstyle:"pearls",bc:"#ffffff",bw:28,pad:70,radius:30,bg:{c1:"#dc2626",c2:"#fbbf24",ang:45},layers:[{text:"শুভ নববর্ষ",size:112,color:"#ffffff",font:"sans",bold:1,x:.5,y:.9,rot:0},{text:"🌺",size:110,x:.173,y:.156,emoji:1},{text:"🎊",size:110,x:.827,y:.156,emoji:1}]},
+ {id:"newyear",n:"Happy New Year",sub:"1 January",when:[1,1],bstyle:"neon",bc:"#22d3ee",bw:30,pad:76,radius:28,bg:{c1:"#0f172a",c2:"#7c3aed",ang:60},layers:[{text:"Happy New Year",size:100,color:"#ffffff",font:"sans",bold:1,x:.5,y:.9,rot:0},{text:"🎆",size:120,x:.19,y:.156,emoji:1},{text:"🥳",size:110,x:.818,y:.156,emoji:1}]},
+ {id:"birthday",n:"Happy Birthday",sub:"Birthday",bstyle:"dashed",bc:"#ffffff",bw:22,pad:68,radius:30,bg:{c1:"#f472b6",c2:"#fbbf24",ang:50},layers:[{text:"Happy Birthday!",size:100,color:"#ffffff",font:"hand",bold:1,x:.5,y:.9,rot:0},{text:"🎂",size:120,x:.182,y:.156,emoji:1},{text:"🎈",size:110,x:.827,y:.156,emoji:1}]},
+ {id:"wedding",n:"শুভ বিবাহ",sub:"Wedding",bstyle:"double",bc:"#fde68a",bw:34,pad:72,radius:16,bg:{c1:"#7f1d1d",c2:"#be123c",ang:30},layers:[{text:"শুভ বিবাহ",size:108,color:"#fde68a",font:"serif",bold:1,x:.5,y:.9,rot:0},{text:"💍",size:110,x:.818,y:.156,emoji:1},{text:"🌹",size:100,x:.182,y:.156,emoji:1}]}];
+
+/* ---------- Frame & Style Studio: screen ---------- */
+function frameStudio(mode,keep){
+ mode=mode==="avatar"?"avatar":"post";
+ let img=keep?(window.__fsImg||null):null,sel=-1,tab="frames",drag=null,raf=0;if(!keep)window.__fsImg=null;
+ const S={fmt:"1:1",shape:mode==="avatar"?"circle":"rect",bg:{c1:"#5b2be0",c2:"#e83ad0",ang:45},pad:mode==="avatar"?30:60,radius:24,bw:mode==="avatar"?24:14,bc:"#ffffff",bstyle:mode==="avatar"?"gold":"solid",zoom:1,px:.5,py:.5,layers:[]};
+ const dims=()=>FS_DIMS[S.fmt]||FS_DIMS["1:1"];
+ const TABS=[["frames","🖼 Frames"],["border","✏️ Border"],["bg","🎨 Background"],["text","🔤 Text"],["stk","😊 Stickers"],["fest","🎉 Festival"],["saved","💾 My frames"]];
+ const savedKey="aamora-frames-"+me.id;
+ const getSaved=()=>{try{return JSON.parse(localStorage.getItem(savedKey)||"[]")}catch(_){return[]}};
+ const v=$("#view");
+ v.innerHTML=`<div class="fs" id="fs"><div class="fs-top"><button type="button" class="go alt" id="fs-back" style="width:auto;padding:8px 14px">‹ Back</button><span class="fs-kick">AAMORA · FRAME &amp; STYLE STUDIO</span></div>
+<div class="fs-modes"><button type="button" data-fm="post" class="${mode==="post"?"on":""}">📷 Post design</button><button type="button" data-fm="avatar" class="${mode==="avatar"?"on":""}">🙂 Profile photo frame</button></div>
+<label class="go fs-pick">📷 Choose / change photo<input id="fs-file" type="file" accept="image/*" hidden></label>
+<div class="fs-stage"><canvas id="fs-cv" width="1080" height="1080"></canvas></div>
+<p class="fs-hint">Drag the photo to reposition it. Tap a text or sticker to select and move it.</p>
+<div class="fs-row"><span>Zoom</span><input type="range" id="fs-zoom" min="1" max="3" step=".01" value="1"></div>
+${mode==="post"?`<div class="fs-fmts">${[["1:1","Square"],["4:5","Portrait 4:5"],["9:16","Story 9:16"]].map(f=>`<button type="button" data-fmt="${f[0]}" class="${S.fmt===f[0]?"on":""}">${f[1]}</button>`).join("")}</div>`:""}
+<div class="fs-tabs" id="fs-tabs"></div><div class="fs-panel" id="fs-panel"></div>
+<div class="fs-actions"><button type="button" class="go" id="fs-use">${mode==="avatar"?"✅ Set as profile photo":"📝 Use in a new post"}</button><button type="button" class="go alt" id="fs-save">💾 Save this frame</button><button type="button" class="go alt" id="fs-dl">⬇ Download</button></div></div>`;
+ const root_=$("#fs"),cvEl=$("#fs-cv");
+ const draw=()=>{const [W,H]=dims();if(cvEl.width!==W||cvEl.height!==H){cvEl.width=W;cvEl.height=H}fsRender(cvEl.getContext("2d"),S,img,W,H,{preview:true,sel})};
+ const redraw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)};
+ const rng=(k,label,min,max,val,step)=>`<div class="fs-row"><span>${label}</span><input type="range" data-s="${k}" min="${min}" max="${max}" step="${step||1}" value="${val}"></div>`;
+ function panelHtml(){let h="";
+  if(tab==="frames")h=`<div class="fs-grid">${FS_FRAMES.map((f,i)=>`<button type="button" class="fs-chip" data-frame="${i}"><i style="background:linear-gradient(135deg,${f.bg.c1},${f.bg.c2});border:4px ${f.bstyle==="dashed"?"dashed":f.bstyle==="pearls"?"dotted":f.bstyle==="double"?"double":"solid"} ${f.bstyle==="none"?"transparent":f.bc}"></i><small>${f.n}</small></button>`).join("")}</div>`;
+  else if(tab==="border")h=`<div class="fs-row"><span>Style</span><select data-s="bstyle">${[["solid","Solid"],["double","Double"],["dashed","Dashed"],["pearls","Pearls"],["neon","Neon glow"],["gold","Gold"],["corners","Corners"],["polaroid","Polaroid"],["none","None"]].map(o=>`<option value="${o[0]}"${S.bstyle===o[0]?" selected":""}>${o[1]}</option>`).join("")}</select></div><div class="fs-row"><span>Colour</span><input type="color" data-s="bc" value="${S.bc}"></div>`+rng("bw","Width",0,80,S.bw)+rng("pad","Space",0,160,S.pad)+(S.shape==="circle"?"":rng("radius","Corners",0,200,S.radius));
+  else if(tab==="bg")h=`<div class="fs-grid">${FS_BGS.map((b,i)=>`<button type="button" class="fs-chip" data-bgp="${i}"><i style="background:linear-gradient(135deg,${b[0]},${b[1]})"></i></button>`).join("")}</div><div class="fs-row"><span>Colour 1</span><input type="color" data-s="bg.c1" value="${S.bg.c1}"><span>Colour 2</span><input type="color" data-s="bg.c2" value="${S.bg.c2}"></div>`+rng("bg.ang","Angle",0,360,S.bg.ang);
+  else if(tab==="text")h=`<div class="fs-row"><input id="fs-txt" maxlength="60" placeholder="Write something…" style="flex:1;min-width:0"><button type="button" class="go" id="fs-addtxt" style="width:auto;padding:9px 14px">Add</button></div><div class="fs-row"><button type="button" class="go alt" id="fs-name" style="width:auto;padding:8px 12px">+ My name</button><button type="button" class="go alt" id="fs-user" style="width:auto;padding:8px 12px">+ @username</button></div>`;
+  else if(tab==="stk")h=`<div class="fs-emojis">${FS_EMOJI.map(e=>`<button type="button" data-emo="${e}">${e}</button>`).join("")}</div>`;
+  else if(tab==="fest"){const t=new Date(),td=FS_FEST.filter(f=>f.when&&f.when[0]===t.getMonth()+1&&f.when[1]===t.getDate());h=(td.length?`<p class="fs-today">✨ Today: ${td.map(f=>f.n).join(", ")}</p>`:"")+`<div class="fs-list">${FS_FEST.map(f=>`<button type="button" class="fs-fest${td.includes(f)?" today":""}" data-fest="${f.id}"><i style="background:linear-gradient(135deg,${f.bg.c1},${f.bg.c2})"></i><span><b>${f.n}</b><small>${f.sub}</small></span></button>`).join("")}</div>`}
+  else if(tab==="saved"){const a=getSaved();h=`<button type="button" class="go" id="fs-save2" style="margin-bottom:10px">💾 Save current design as a frame</button>`+(a.length?`<div class="fs-list">${a.map(f=>`<div class="fs-fest"><i data-apply="${f.id}" style="background:linear-gradient(135deg,${f.d.bg.c1},${f.d.bg.c2});cursor:pointer"></i><span data-apply="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b><small>${esc(f.d.bstyle)} · ${f.d.layers.length} items</small></span><button type="button" data-del="${f.id}" aria-label="Delete frame" style="background:none;border:0;font-size:18px;cursor:pointer">🗑</button></div>`).join("")}</div>`:'<p class="mut">No saved frames yet. Design something and tap Save.</p>')}
+  if((tab==="text"||tab==="stk")&&sel>=0&&S.layers[sel]){const L=S.layers[sel];h+=`<div class="fs-lc"><b>Selected ${L.emoji?"sticker":"text"}</b>`+rng("L.size","Size",24,420,L.size)+rng("L.rot","Rotate",-180,180,L.rot||0)+(L.emoji?"":`<div class="fs-row"><span>Colour</span><input type="color" data-s="L.color" value="${L.color||"#ffffff"}"><select data-s="L.font">${Object.keys(FS_FONTS).map(k=>`<option value="${k}"${(L.font||"sans")===k?" selected":""}>${k}</option>`).join("")}</select><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-s="L.bold"${L.bold?" checked":""}> Bold</label></div>`)+`<div class="fs-row"><button type="button" class="go alt" id="fs-dup" style="width:auto;padding:8px 12px">Duplicate</button><button type="button" class="go alt" id="fs-del" style="width:auto;padding:8px 12px">🗑 Delete</button></div></div>`}
+  return h}
+ const renderTabs=()=>{$("#fs-tabs").innerHTML=TABS.map(t=>`<button type="button" data-tab="${t[0]}" class="${tab===t[0]?"on":""}">${t[1]}</button>`).join("")};
+ const renderPanel=()=>{$("#fs-panel").innerHTML=panelHtml()};
+ const addLayer=(text,emoji)=>{S.layers.push({text,size:emoji?160:96,color:"#ffffff",font:"sans",bold:emoji?0:1,x:.5,y:.5,rot:0,emoji:emoji?1:0});sel=S.layers.length-1;renderPanel();redraw()};
+ const apply=(d,withLayers)=>{["bstyle","bc","bw","pad","radius"].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});if(d.bg)S.bg=Object.assign({},d.bg);
+  if(withLayers){const k=S.shape==="circle"?.62:1;S.layers=(d.layers||[]).map(l=>{const o=Object.assign({text:"",size:90,color:"#ffffff",font:"sans",bold:0,x:.5,y:.5,rot:0},l);if(k!==1){o.x=.5+(o.x-.5)*k;o.y=.5+(o.y-.5)*k;o.size=Math.round(o.size*.7)}return o});sel=-1}
+  if(S.shape==="circle"&&S.pad<20)S.pad=30};
+ const setS=(k,val)=>{if(k.slice(0,2)==="L."){const L=S.layers[sel];if(L)L[k.slice(2)]=val;return}const p=k.split(".");let o=S;while(p.length>1)o=o[p.shift()];o[p[0]]=val};
+ const exportBlob=(type,q,size)=>new Promise(res=>{const [W,H]=dims(),o=document.createElement("canvas"),k=size?size/W:1;o.width=Math.round(W*k);o.height=Math.round(H*k);const c=o.getContext("2d");c.scale(k,k);fsRender(c,S,img,W,H,{});o.toBlob(b=>res(b),type,q)});
+ const saveFrame=()=>{const sh=sheet(`<h3 style="margin-bottom:10px">Save this frame</h3><input id="fs-fname" maxlength="30" placeholder="Frame name" value="My frame"><button class="go" id="fs-fok">Save</button>`);const inp=sh.querySelector("#fs-fname");setTimeout(()=>{try{inp.select()}catch(_){}},50);
+  sh.querySelector("#fs-fok").onclick=()=>{const name=inp.value.trim()||"My frame",a=getSaved();a.unshift({id:Date.now().toString(36),name:name.slice(0,30),d:{bg:Object.assign({},S.bg),pad:S.pad,radius:S.radius,bw:S.bw,bc:S.bc,bstyle:S.bstyle,layers:S.layers.map(l=>Object.assign({},l))}});try{localStorage.setItem(savedKey,JSON.stringify(a.slice(0,30)));toast("Frame saved")}catch(_){toast("Could not save: storage is full")}sh.remove();if(tab==="saved")renderPanel()}};
+ const onVal=e=>{const t=e.target;if(t.id==="fs-zoom"){S.zoom=+t.value;return redraw()}const k=t.dataset&&t.dataset.s;if(!k)return;const val=t.type==="checkbox"?(t.checked?1:0):t.type==="range"?+t.value:t.value;if(k==="bstyle"&&val==="polaroid"&&S.bw<12)S.bw=24;setS(k,val);redraw()};
+ root_.addEventListener("input",onVal);root_.addEventListener("change",e=>{if(e.target.tagName==="SELECT")onVal(e)});
+ $("#fs-file").onchange=async e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");try{const r=await prepareMedia(f);if(r.error)return toast(r.error);img=await loadImg(r.file);window.__fsImg=img;S.zoom=1;S.px=.5;S.py=.5;$("#fs-zoom").value=1;redraw()}catch(_){toast("Could not open this image")}e.target.value=""};
+ const pt=e=>{const [W,H]=dims(),r=cvEl.getBoundingClientRect();return{W,H,x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}};
+ cvEl.onpointerdown=e=>{const p=pt(e),i=fsHit(cvEl.getContext("2d"),S,p.W,p.H,p.x,p.y);try{cvEl.setPointerCapture(e.pointerId)}catch(_){}
+  if(i>=0){sel=i;drag={t:"L",x:p.x,y:p.y,ox:S.layers[i].x,oy:S.layers[i].y};if(tab!=="text"&&tab!=="stk"){tab=S.layers[i].emoji?"stk":"text";renderTabs()}renderPanel()}
+  else{if(sel>=0){sel=-1;renderPanel()}drag={t:"P",x:p.x,y:p.y,px:S.px,py:S.py}}redraw()};
+ cvEl.onpointermove=e=>{if(!drag)return;const p=pt(e),dx=p.x-drag.x,dy=p.y-drag.y;
+  if(drag.t==="L"){const L=S.layers[sel];if(L){L.x=Math.min(1,Math.max(0,drag.ox+dx/p.W));L.y=Math.min(1,Math.max(0,drag.oy+dy/p.H))}}
+  else if(img){const L=fsLayout(S,p.W,p.H),sc=Math.max(L.w/(img.naturalWidth||img.width),L.h/(img.naturalHeight||img.height))*S.zoom,rx=L.w-(img.naturalWidth||img.width)*sc,ry=L.h-(img.naturalHeight||img.height)*sc;if(rx<-1)S.px=Math.min(1,Math.max(0,drag.px+dx/rx));if(ry<-1)S.py=Math.min(1,Math.max(0,drag.py+dy/ry))}
+  redraw()};
+ cvEl.onpointerup=cvEl.onpointercancel=()=>{drag=null};
+ root_.addEventListener("click",async e=>{const b=e.target.closest("button,[data-apply]");if(!b||!root_.contains(b))return;const d=b.dataset;
+  if(b.id==="fs-back")return mode==="avatar"?go("me"):create();
+  if(d.fm)return frameStudio(d.fm,true);
+  if(d.fmt){S.fmt=d.fmt;root_.querySelectorAll("[data-fmt]").forEach(x=>x.classList.toggle("on",x===b));return redraw()}
+  if(d.tab){tab=d.tab;renderTabs();renderPanel();return}
+  if(d.frame!==undefined){apply(FS_FRAMES[+d.frame],false);renderPanel();return redraw()}
+  if(d.bgp!==undefined){const g=FS_BGS[+d.bgp];S.bg.c1=g[0];S.bg.c2=g[1];renderPanel();return redraw()}
+  if(d.fest){const f=FS_FEST.find(x=>x.id===d.fest);if(f){apply(f,true);redraw();toast(f.n)}return}
+  if(d.emo)return addLayer(d.emo,true);
+  if(d.apply){const f=getSaved().find(x=>x.id===d.apply);if(f){apply(f.d,true);redraw();toast("Applied: "+f.name)}return}
+  if(d.del){const a=getSaved().filter(x=>x.id!==d.del);try{localStorage.setItem(savedKey,JSON.stringify(a))}catch(_){}renderPanel();return}
+  if(b.id==="fs-addtxt"){const t=$("#fs-txt").value.trim();if(!t)return toast("Write something first");$("#fs-txt").value="";return addLayer(t,false)}
+  if(b.id==="fs-name")return addLayer(prof.full_name||prof.username||"My name",false);
+  if(b.id==="fs-user")return addLayer("@"+(prof.username||"user"),false);
+  if(b.id==="fs-dup"&&S.layers[sel]){const c=Object.assign({},S.layers[sel]);c.x=Math.min(.95,c.x+.06);c.y=Math.min(.95,c.y+.06);S.layers.push(c);sel=S.layers.length-1;renderPanel();return redraw()}
+  if(b.id==="fs-del"&&S.layers[sel]){S.layers.splice(sel,1);sel=-1;renderPanel();return redraw()}
+  if(b.id==="fs-save"||b.id==="fs-save2")return saveFrame();
+  if(b.id==="fs-dl"){if(!img)return toast("Choose a photo first");const png=mode==="avatar",blob=await exportBlob(png?"image/png":"image/jpeg",.92,png?720:0);if(!blob)return toast("Could not create the image");const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="aamora-frame-"+Date.now()+(png?".png":".jpg");document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return}
+  if(b.id==="fs-use"){if(!img)return toast("Choose a photo first");b.disabled=true;
+   try{if(mode==="avatar"){const blob=await exportBlob("image/png",1,720);if(!blob)throw new Error("Could not create the image");const path=`${me.id}/avatar-${Date.now()}.png`,up=await sb.storage.from("media").upload(path,blob,{contentType:"image/png"});if(up.error)throw up.error;const {error}=await sb.from("profiles").update({avatar_url:sb.storage.from("media").getPublicUrl(path).data.publicUrl}).eq("id",me.id);if(error)throw error;toast("Profile photo updated");start();return}
+    const blob=await exportBlob("image/jpeg",.92);if(!blob)throw new Error("Could not create the image");window.__studioFile=new File([blob],"frame-"+Date.now()+".jpg",{type:"image/jpeg"});create("photo");return}
+   catch(err){toast((err&&err.message)||"Something went wrong")}b.disabled=false}});
+ renderTabs();renderPanel();draw()}
+
+function create(kind){if(kind==="studio")return frameStudio("post");if(!kind){$("#view").innerHTML=`<div class="f create-studio"><div class="studio-head"><span>AAMORA · CREATE STUDIO</span><h2>Make something memorable.</h2><p>Your thoughts, photos and moments — made yours.</p><div class="studio-orbit"><i></i><i></i><i></i><b>＋</b></div></div><div class="studio-options"><button class="studio-option" data-ck="text"><span>✍️</span><b>Text Story</b><small>Share an idea or thought</small></button><button class="studio-option" data-ck="photo"><span>📷</span><b>Photo Post</b><small>Capture a moment</small></button><button class="studio-option" data-ck="studio"><span>🎨</span><b>Frame Studio</b><small>Frames, borders &amp; stickers</small></button></div><p class="studio-note">Choose a format to start creating. Your existing audience and privacy controls stay in place.</p></div>`;$$("[data-ck]").forEach(b=>b.onclick=()=>create(b.dataset.ck));return}
 $("#view").innerHTML=`<div class="f create-studio create-editor"><div class="studio-editor-head"><span>AAMORA · CREATE STUDIO</span><button type="button" class="go alt" id="cback" style="width:auto;padding:8px 14px;margin-bottom:10px">‹ Back</button><h3 style="margin-bottom:10px">${kind==="reel"?"New Reel":kind==="photo"?"New Photo post":"New Text post"}</h3><textarea id="cp" maxlength="500" placeholder="${kind==="reel"?"Write a caption for your reel…":kind==="photo"?"Write a caption for your photo…":"What\'s on your mind?"}"></textarea>${kind==="text"?`<p style="font-size:13px;color:var(--mute);margin:0 0 6px">Background</p><div class="edrow" id="bgrow" style="margin-bottom:12px">${TBGS.map((c,i)=>`<button type="button" data-bi="${i}" aria-label="Background ${i+1}" style="flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:${c||"var(--chip)"}"></button>`).join("")}</div>`:""}
 <input id="ploc" maxlength="120" placeholder="📍 Add location (optional)"><button type="button" class="go alt" id="gps" style="margin-bottom:10px">📍 Use my current location</button>
 <div class="edrow" id="feelrow"><button type="button" data-feel="Feeling 😊 Happy">😊 Happy</button><button type="button" data-feel="Feeling 😍 Loved">😍 Loved</button><button type="button" data-feel="Feeling 🥳 Excited">🥳 Excited</button><button type="button" data-feel="Feeling 😇 Blessed">😇 Blessed</button><button type="button" data-feel="Feeling 😎 Cool">😎 Cool</button><button type="button" data-feel="Feeling 🙏 Thankful">🙏 Thankful</button><button type="button" data-feel="Feeling 😢 Sad">😢 Sad</button><button type="button" data-feel="Feeling 😡 Angry">😡 Angry</button><button type="button" data-feel="Feeling 😴 Tired">😴 Tired</button><button type="button" data-feel="Feeling 😋 Hungry">😋 Hungry</button></div>
@@ -2001,7 +2165,8 @@ const clearMusic=()=>{mf=null;if($("#cm"))$("#cm").value="";if($("#mprev"))$("#m
 $$("[data-feel]").forEach(b=>b.onclick=()=>{$("#pfeel").value=b.dataset.feel;$$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b))});
 $("#gps").onclick=async()=>{const g=$("#gps");g.disabled=true;g.textContent="Finding you…";try{$("#ploc").value=await getPlace()}catch(e){toast(e.message)}g.disabled=false;g.textContent="📍 Use my current location"};
 if($("#cm"))$("#cm").onchange=e=>{const a=e.target.files[0];if(!a)return;if(!a.type.startsWith("audio/")){e.target.value="";return toast("Please choose an audio file")}if(a.size>10*1024*1024){e.target.value="";return toast("Music file must be 10 MB or smaller")}if(f&&f.type.startsWith("video/")){e.target.value="";return toast("Music can be added to photo or text posts, not videos")}mf=a;if(!$("#mtitle").value)$("#mtitle").value=a.name.replace(/\.\w+$/,"");$("#mprev").innerHTML=`<audio controls src="${URL.createObjectURL(a)}" style="width:100%;margin-bottom:10px"></audio>`};
-if($("#cf"))$("#cf").onchange=async e=>{f=e.target.files[0];if(!f)return;{const r=await prepareMedia(f);if(r.error){f=null;e.target.value="";$("#pv").innerHTML="";return toast(r.error)}f=r.file;orig=f;if(f.type.startsWith("image/")&&f.type!=="image/gif"){const ed=await editPhoto(f);if(ed)f=ed}if(f.type.startsWith("video/"))clearMusic()}const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img loading="lazy" decoding="async" class="pv" src="${u}" alt="Preview">`+(f.type.startsWith("image/")&&f.type!=="image/gif"?'<button type="button" class="go alt" id="reedit" style="margin-bottom:10px">✂️ Crop / Filter</button>':"");const re=$("#reedit");if(re)re.onclick=async()=>{const ed=await editPhoto(orig||f);if(ed){f=ed;const im=$("#pv img");if(im)im.src=URL.createObjectURL(f)}}};
+if($("#cf"))$("#cf").onchange=async e=>{f=e.target.files[0];if(!f)return;{const r=await prepareMedia(f);if(r.error){f=null;e.target.value="";$("#pv").innerHTML="";return toast(r.error)}f=r.file;orig=f;if(f.type.startsWith("image/")&&f.type!=="image/gif"&&!window.__skipEdit){const ed=await editPhoto(f);if(ed)f=ed}window.__skipEdit=false;if(f.type.startsWith("video/"))clearMusic()}const u=URL.createObjectURL(f);$("#pv").innerHTML=f.type.startsWith("video")?`<video class="pv" src="${u}" controls></video>`:`<img loading="lazy" decoding="async" class="pv" src="${u}" alt="Preview">`+(f.type.startsWith("image/")&&f.type!=="image/gif"?'<button type="button" class="go alt" id="reedit" style="margin-bottom:10px">✂️ Crop / Filter</button>':"");const re=$("#reedit");if(re)re.onclick=async()=>{const ed=await editPhoto(orig||f);if(ed){f=ed;const im=$("#pv img");if(im)im.src=URL.createObjectURL(f)}}};
+;if(window.__studioFile&&$("#cf")){const sf=window.__studioFile;window.__studioFile=null;window.__skipEdit=true;try{Object.defineProperty($("#cf"),"files",{value:[sf],configurable:true});$("#cf").dispatchEvent(new Event("change"))}catch(_){window.__skipEdit=false}}
 $("#pb").onclick=async()=>{const caption=$("#cp").value.trim();if((f||mf)&&!$("#rights-confirm").checked)return toast("Please confirm you own or have permission to share this media");if(kind==="photo"&&!f)return toast("Please choose a photo");if(kind==="reel"&&!f)return toast("Please choose a video for your reel");if(kind==="text"&&!caption)return toast("Write something first");if(!caption&&!f)return toast("Write something or add a photo or video");
 const sv0=$("#psched").value;
 if(!navigator.onLine){if(f||mf)return toast("You are offline. Photos and videos need internet; text posts can be saved.");const qq=queueGet();qq.push({caption,media_type:"text",location:$("#ploc").value.trim()||null,feeling:$("#pfeel").value.trim()||null,tagged_usernames:$("#ptags").value.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean),visibility:$("#pvisibility").value,is_18_plus:$("#adultflag").checked,...(sv0?{publish_at:new Date(sv0).toISOString()}:{})});localStorage.setItem("aamora-q",JSON.stringify(qq));go("home");return toast("Offline: post saved, it will upload when you are online")}

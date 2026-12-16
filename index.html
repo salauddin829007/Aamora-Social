@@ -138,7 +138,7 @@ html.fest-on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #006a4e,0 0 0 6px #f42
 .rmrow.dis{opacity:.45}.rmrow.on b::after{content:" ✓";color:var(--brand)}
 .rmsep{height:1px;background:var(--line);margin:4px 0}
 .rc{position:fixed;inset:0;z-index:300;background:#000;color:#fff;overflow:hidden}
-.rc>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.rc>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 .rc button{color:#fff}
 .rctop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;z-index:3;background:linear-gradient(#0009,transparent)}
 .rctop button{font-size:24px;width:42px;height:42px}.rctop span{font-weight:700;font-size:15px}
@@ -963,8 +963,8 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
 :root[data-theme="light"] .muted,
 :root[data-theme="light"] small{color:var(--mute)}
 #view .post img.m{
- width:100%;aspect-ratio:16/9;height:auto;max-height:680px;
- object-fit:cover;background:transparent;
+ width:100%;aspect-ratio:auto;height:auto;max-height:82vh;
+ object-fit:contain;background:transparent;
 }
 
 
@@ -1903,7 +1903,7 @@ function reelCamera(){
  const close=()=>{clearInterval(tick);try{if(rec&&rec.state!=="inactive"){rec.onstop=null;rec.stop()}}catch(_){}stopCam();if(url)URL.revokeObjectURL(url);o.remove()};
  const msg=t=>{const m=g("#rcmsg");m.style.display=t?"block":"none";m.textContent=t||""};
  async function startCam(){stopCam();msg("");try{
-   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:720},height:{ideal:1280}},audio:true});
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:720},height:{ideal:1280},aspectRatio:{ideal:9/16}},audio:true});
    const v=g("#rcv");v.srcObject=stream;v.style.transform=facing==="user"?"scaleX(-1)":"";
    const tr=stream.getVideoTracks()[0],caps=(tr.getCapabilities&&tr.getCapabilities())||{};torch=false;g("#rcflash").style.display=caps.torch?"":"none";
   }catch(e){stream=null;msg("Camera or microphone is not available. Allow them in Android Settings > Apps > AAMORA Social > Permissions, or choose a video from your gallery with the button at the bottom left.")}}

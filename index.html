@@ -1396,7 +1396,7 @@ try{
 if(su){const username=$("#un").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g,"");if(username.length<3)throw new Error("Username needs 3+ letters or numbers.");
 const payload={email:identity,password,options:{data:{username,full_name:$("#fn").value.trim()}}};
 const {data,error}=await sb.auth.signUp(payload);if(error)throw error;if(!data.session){const token=prompt("Gmail-এ পাঠানো verification code লিখুন:");if(token){const verify=await sb.auth.verifyOtp({email:identity,token:token.trim(),type:"email"});if(verify.error)throw verify.error;toast("Account verified")}else toast("Gmail-এর verification code দিয়ে account verify করুন")}}
-else{if(!isPhone&&!identity.includes("@")){const {data,error}=await sb.functions.invoke("account-access",{body:{action:"login",identifier,password}});if(error)throw error;if(!data?.session)throw new Error("Username/password did not match, or username login service is not deployed.");const {error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError)throw sessionError}else{const credentials=isPhone?{phone,password}:{email:identity,password};const {error}=await sb.auth.signInWithPassword(credentials);if(error)throw error}}
+else{if(!isPhone&&!identity.includes("@")){const {data,error}=await sb.functions.invoke("account-access",{body:{action:"login",identifier:identity,password}});if(error)throw error;if(!data?.session)throw new Error("Username/password did not match, or username login service is not deployed.");const {error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError)throw sessionError}else{const credentials=isPhone?{phone,password}:{email:identity,password};const {error}=await sb.auth.signInWithPassword(credentials);if(error)throw error}}
 }catch(e){console.error("AAMORA authentication error:",e);toast(e?.message||"Login failed. Check your internet connection and try again.");}
 finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
@@ -1447,6 +1447,25 @@ async function countUnread(){const seen=+localStorage.getItem("seen"+me.id)||0;c
 
 /* ---------- feed ---------- */
 const Q="*,profiles!posts_user_id_fkey(id,username,avatar_url),likes(count),comments(count)";
+/* people close to me: who I follow, who follows me, accepted friends */
+let CIRCLE=new Set(),circleAt=0;
+async function loadCircle(force){
+ if(!CIRCLE.size){try{CIRCLE=new Set(JSON.parse(localStorage.getItem("aamora-circle-"+me.id)||"[]"))}catch(_){}}
+ if(!force&&Date.now()-circleAt<45000)return [...CIRCLE];
+ try{
+  const [a,b,c]=await Promise.all([
+   sb.from("follows").select("following").eq("follower",me.id).limit(2000),
+   sb.from("follows").select("follower").eq("following",me.id).limit(2000),
+   sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).limit(2000)]);
+  if(a.error&&b.error&&c.error)return [...CIRCLE];
+  const s=new Set();
+  (a.data||[]).forEach(x=>x.following&&s.add(x.following));
+  (b.data||[]).forEach(x=>x.follower&&s.add(x.follower));
+  (c.data||[]).forEach(x=>s.add(x.sender_id===me.id?x.receiver_id:x.sender_id));
+  s.delete(me.id);CIRCLE=s;circleAt=Date.now();
+  try{localStorage.setItem("aamora-circle-"+me.id,JSON.stringify([...s]))}catch(_){}
+ }catch(_){}
+ return [...CIRCLE]}
 async function mineLikes(ids){if(!ids.length)return new Set();const {data}=await sb.from("likes").select("post_id").eq("user_id",me.id).in("post_id",ids);return new Set((data||[]).map(x=>x.post_id))}
 function card(p,liked){return`<article class="post" data-post="${p.id}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
@@ -1490,6 +1509,7 @@ async function homeMain(){
  const v=$("#view"),tok=++homeSeq;
  const stillHome=()=>tok===homeSeq&&document.querySelector('#nav [data-t="home"].on');
  const sharedPost=new URLSearchParams(location.search).get("post");
+ if(!CIRCLE.size){try{CIRCLE=new Set(JSON.parse(localStorage.getItem("aamora-circle-"+me.id)||"[]"))}catch(_){}}
  const ck="aamora-feed-"+me.id+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
  if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c,false)}else cachedStr=null}catch(_){cachedStr=null}}
@@ -1518,8 +1538,14 @@ async function homeMain(){
  }
  paintFeed(v,feedData,!!sharedPost);
 }
+(function(){
+ const ok=()=>{try{const v=document.querySelector("#view"),on=document.querySelector('#nav [data-t="home"].on'),ae=document.activeElement;
+  return !!(typeof me!=="undefined"&&me&&v&&on&&v.scrollTop<80&&document.visibilityState==="visible"&&!moodFilter&&!/[?&]post=/.test(location.search)&&!document.querySelector(".sheet")&&!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))}catch(_){return false}};
+ const go=()=>{if(ok())home()};
+ if(!window.__feedPoll){window.__feedPoll=setInterval(go,40000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(go,300)});window.addEventListener("online",go)}
+})();
 const FEED_PAGE=10,FEED_WIN=60;let feedRest=[],feedOff=FEED_WIN,feedFull=false;
-function fairMix(list){const pin=list.filter(p=>p.pinned),rest=list.filter(p=>!p.pinned),by=new Map();for(const p of rest){if(!by.has(p.user_id))by.set(p.user_id,[]);by.get(p.user_id).push(p)}const qs=[...by.values()],out=[];for(let r=0;out.length<rest.length;r++){for(const q of qs)if(q[r])out.push(q[r])}return pin.concat(out)}
+function fairMix(list){const seen=new Set();list=list.filter(p=>p&&!seen.has(p.id)&&seen.add(p.id));const pin=list.filter(p=>p.pinned),rest=list.filter(p=>!p.pinned),near=rest.filter(p=>CIRCLE.has(p.user_id)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),far=rest.filter(p=>!CIRCLE.has(p.user_id)),by=new Map();for(const p of far){if(!by.has(p.user_id))by.set(p.user_id,[]);by.get(p.user_id).push(p)}const qs=[...by.values()],out=[];for(let r=0;out.length<far.length;r++){for(const q of qs)if(q[r])out.push(q[r])}return pin.concat(near,out)}
 async function loadMore(btn){btn.disabled=true;btn.textContent="Loading…";
  try{
   if(feedRest.length<FEED_PAGE&&feedFull){
@@ -1760,10 +1786,11 @@ async function creatorDashboard(){
 /* ---------- reels ---------- */
 async function reels(){try{return await reelsMain()}catch(e){try{console.error(e)}catch(_){}const v=$("#view");if(v&&/^\s*Loading…\s*$/.test(v.textContent||"")){v.innerHTML='<p class="mut">Could not load videos. <button class="go" id="reelRetry" style="margin-left:8px">Retry</button></p>';const b=document.getElementById("reelRetry");if(b)b.onclick=()=>reels()}}}
 async function reelsMain(){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';let channelHeader="";if(reelCreatorFilter){const [{data:cp},{count:cf},{count:cv},{data:myFollow}]=await Promise.all([sb.from("profiles").select("id,username,full_name,avatar_url,cover_url,bio").eq("id",reelCreatorFilter).maybeSingle(),sb.from("follows").select("*",{count:"exact",head:true}).eq("following",reelCreatorFilter),sb.from("posts").select("*",{count:"exact",head:true}).eq("user_id",reelCreatorFilter).eq("media_type","video").eq("archived",false),sb.from("follows").select("follower").eq("follower",me.id).eq("following",reelCreatorFilter).maybeSingle()]);if(cp){channelHeader=`<section class="creator-channel-head" style="padding:14px 16px 18px;background:linear-gradient(135deg,var(--panel),var(--chip));border-bottom:1px solid var(--line)"><div style="height:112px;border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#18243c,#5941a8);margin-bottom:-28px">${cp.cover_url?`<img src="${esc(cp.cover_url)}" alt="Channel cover" style="width:100%;height:100%;object-fit:cover">`:""}</div><div style="display:flex;align-items:end;gap:12px;position:relative;padding:0 10px"><div class="ring" style="width:68px;height:68px">${av(cp)}</div><div style="flex:1;min-width:0"><b>${esc(cp.full_name||cp.username)}</b><div class="mut" style="padding:2px 0;text-align:left">@${esc(cp.username)}</div></div>${cp.id!==me.id?`<button class="go" data-follow="${cp.id}" data-on="${myFollow?1:0}">${myFollow?"Following":"Follow"}</button>`:`<button class="go alt" data-creator-dashboard="1" style="width:auto;padding:8px 12px">Creator Studio</button>`}</div><p style="margin:12px 8px 8px;color:var(--ink)">${esc(cp.bio||"Welcome to my AAMORA Video Channel.")}</p><div class="cnt" style="margin:8px"><div><b>${kf(cf||0)}</b><span>Followers</span></div><div><b>${kf(cv||0)}</b><span>Videos</span></div></div></section>`}}let q=schedQ(sb.from("posts").select(Q).eq("archived",false).eq("media_type","video"));if(reelCreatorFilter)q=q.eq("user_id",reelCreatorFilter);if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);q=q.order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(8);
-if(reelTab==="following"){const {data:f}=await sb.from("follows").select("following").eq("follower",me.id);const ids=(f||[]).map(x=>x.following);if(!ids.length)q=null;else q=q.in("user_id",ids)}
+if(reelTab==="following"){const ids=await loadCircle(true);if(!ids.length)q=null;else q=q.in("user_id",ids)}
+let qc=null;if(reelTab==="foryou"&&!reelCreatorFilter){const cids=await loadCircle(true);if(cids.length){qc=schedQ(sb.from("posts").select(Q).eq("archived",false).eq("media_type","video").in("user_id",cids));if(localStorage.getItem("aamora-hide-adult")==="1")qc=qc.eq("is_18_plus",false);qc=qc.order("created_at",{ascending:false}).limit(8)}}
 const tabs=`<div class="rt"><span class="reel-brand"><b>AAMORA</b><small>VIDEO CHANNEL</small></span><button class="rm-top" data-rm="active" aria-label="Video options" title="Video options">⋮</button><button data-rt="following" class="${reelTab==="following"?"on":""}">Following</button><button data-rt="foryou" class="${reelTab==="foryou"?"on":""}">For You</button><button class="rcb" data-rc="1" aria-label="Create reel" title="Create a video">＋ <span>Create</span></button><button class="s" data-sa="1" aria-label="Search">${ic("search")}</button></div>`;
 $("#view").classList.remove("rclear");
-const res=q?await q:{data:[]};if(res.error)return v.innerHTML=`<p class="mut">${esc(res.error.message)}</p>`;const rhide=new Set(RP.get("hide",[])),ryes=new Set(RP.get("yes",[])),rno=new Set(RP.get("no",[]));const data=(res.data||[]).filter(p=>p&&p.profiles&&Array.isArray(p.likes)&&p.likes[0]&&p.media_url&&!rhide.has(p.id)).map((p,i)=>({p,i,s:ryes.has(p.user_id)?-1:rno.has(p.user_id)?1:0})).sort((a,b)=>a.s-b.s||a.i-b.i).map(x=>x.p);
+const res=q?await q:{data:[]};if(qc&&!res.error){try{const r2=await qc;if(!r2.error&&r2.data&&r2.data.length){const cs=new Set(r2.data.map(p=>p.id));res.data=r2.data.concat((res.data||[]).filter(p=>!cs.has(p.id)))}}catch(_){}}if(res.error)return v.innerHTML=`<p class="mut">${esc(res.error.message)}</p>`;const rhide=new Set(RP.get("hide",[])),ryes=new Set(RP.get("yes",[])),rno=new Set(RP.get("no",[]));const data=(res.data||[]).filter(p=>p&&p.profiles&&Array.isArray(p.likes)&&p.likes[0]&&p.media_url&&!rhide.has(p.id)).map((p,i)=>({p,i,s:ryes.has(p.user_id)?-1:rno.has(p.user_id)?1:0})).sort((a,b)=>a.s-b.s||a.i-b.i).map(x=>x.p);
 if(!data.length){v.innerHTML=`<div style="height:100%;background:#000">${channelHeader}${tabs}<p class="mut" style="padding-top:45%">${reelTab==="following"?"Follow people to see their reels here.":"No channel videos yet. Post a video with +."}</p></div>`;return}
 const m=await mineLikes(data.map(p=>p.id));
 v.innerHTML=`${channelHeader}${tabs}<div class="reels">${data.map((p,ix)=>`<div class="reel" data-post="${p.id}" data-creator="${p.user_id}" data-uname="${esc(p.profiles.username)}" data-likes="${p.likes[0].count}"><video src="${esc(p.media_url)}" loop muted playsinline webkit-playsinline controls preload="${ix===0&&!saver()?"auto":"metadata"}" controlsList="nodownload" disablePictureInPicture></video>${p.is_18_plus?`<span style="position:absolute;top:52px;left:14px;color:#fff;background:#9a3412;padding:5px 9px;border-radius:12px;font-size:12px;z-index:3">18+ Sensitive</span>`:""}<div class="side"><button class="fa" data-rf="${p.profiles.id}" data-u="${p.profiles.id}" aria-label="Follow">${av(p.profiles)}${p.profiles.id!==me.id?"<i>+</i>":""}</button><button data-like="${p.id}" class="${m.has(p.id)?"liked":""}">${ic("heart")}<span class="lc">${p.likes[0].count}</span></button><button data-cm="${p.id}">${ic("inbox")}<span>${p.comments[0].count}</span></button><button data-share="${p.id}">${ic("share")}<span>Share</span></button></div><div class="info"><b data-channel="${p.user_id}" role="button" tabindex="0" title="Open creator channel">@${esc(p.profiles.username)} · Channel ↗</b><span class="cap">${esc(p.caption||"")}</span><small>🎵 Original Sound – ${esc(p.profiles.username)}</small></div></div>`).join("")}</div>`;
@@ -1855,13 +1882,13 @@ window.__back=function(){
   return false
  }catch(e){return false}};
 async function latestPerUser(have){
- const ids=new Set(have.map(p=>p.id));
- const {data:l,error}=await sb.from("latest_post_per_user").select("id").order("created_at",{ascending:false}).limit(100);
- if(error||!l)return [];
- const need=l.map(x=>x.id).filter(i=>!ids.has(i));if(!need.length)return [];
- let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video").in("id",need));
- if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
- const {data:ex}=await q.order("created_at",{ascending:false});return ex||[]}
+ const ids=new Set(have.map(p=>p.id)),out=[];
+ const mk=()=>{let q=schedQ(sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video"));if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);return q};
+ const add=a=>(a||[]).forEach(p=>{if(p&&!ids.has(p.id)){ids.add(p.id);out.push(p)}});
+ try{const cids=await loadCircle(true);if(cids.length){const {data:c}=await mk().in("user_id",cids).order("created_at",{ascending:false}).limit(40);add(c)}}catch(_){}
+ try{const {data:l,error}=await sb.from("latest_post_per_user").select("id").order("created_at",{ascending:false}).limit(100);
+  if(!error&&l){const need=l.map(x=>x.id).filter(i=>!ids.has(i));if(need.length){const {data:ex}=await mk().in("id",need).order("created_at",{ascending:false});add(ex)}}}catch(_){}
+ return out}
 
 /* ---------- chat: take a photo, send photos and files ---------- */
 const MIME_EXT={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain",csv:"text/csv",zip:"application/zip",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",mp4:"video/mp4",webm:"video/webm",mp3:"audio/mpeg",m4a:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};

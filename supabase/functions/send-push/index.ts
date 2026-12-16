@@ -133,10 +133,12 @@ Deno.serve(async (req) => {
       const q = (cols: string) => admin.from("messages").select(cols)
         .eq("sender", caller).eq("receiver", to).gt("created_at", since(120))
         .order("created_at", { ascending: false }).limit(1);
-      let r: { data: any[] | null } = await q("body,message_type");
+      let r: { data: any[] | null } = await q("body,message_type,seen_at");
+      if (!r.data) r = await q("body,message_type");
       if (!r.data) r = await q("body");
       const data = r.data;
       if (!data?.length) return json({ error: "No recent message" }, 400);
+      if (data[0].seen_at) return json({ sent: 0, reason: "Message was already seen" });
       title = name;
       const mt = String(data[0].message_type || "text");
       text = mt === "image" ? "📷 Photo" : mt === "voice" ? "🎤 Voice message" : mt === "video" ? "🎥 Video" : mt === "file" ? "📎 " + String(data[0].body || "File").slice(0, 100) : String(data[0].body || "").slice(0, 120);

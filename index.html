@@ -1281,6 +1281,13 @@ html body .toast[data-click]{pointer-events:auto!important;cursor:pointer!import
 .fs-today{color:var(--brand,#5b2be0);font-weight:600;margin:0 0 8px}
 .fs-lc{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
 .fs-actions{display:grid;gap:8px;margin-top:14px}
+/* Desktop fix: centre video channel header + card, stop Create label clipping */
+@media(min-width:900px){
+  html body #view:has(.reels) .rt{left:auto!important;right:auto!important;margin-inline:auto!important}
+  html body #view:has(.reels) .reels{margin-inline:auto!important}
+  html body #view .rt:has(.reel-brand) .rcb{width:auto!important;min-width:112px;padding:0 12px!important;white-space:nowrap}
+  html body #nav .add{width:auto!important;padding:0 16px!important;margin:0!important;justify-content:flex-start!important}
+}
 </style>
 </head>
 <body>

@@ -1225,6 +1225,14 @@ html:not([data-theme]) #view:has(.reels) .reel,html:not([data-theme]) #view:has(
  html.nav-open #navorb .o1{opacity:0;transform:rotate(90deg)}
  html.nav-open #navorb .o2{opacity:1;transform:none}
 }
+/* ===== Floating touch button: transparent glass, slim outlines ===== */
+@media(max-width:899px){
+ #navorb{width:46px;height:46px;background:rgba(255,255,255,.10)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.30)!important;opacity:.72;transition:transform .15s ease,opacity .25s ease,background .2s ease}
+ html.nav-open #navorb,#navorb:active{opacity:1;background:rgba(255,255,255,.18)!important}
+ html[data-theme="light"] #navorb{background:rgba(255,255,255,.55)!important;color:#16233a;box-shadow:0 4px 14px rgba(20,35,60,.20),inset 0 0 0 1px rgba(20,35,60,.16)!important}
+ html:not(.nav-left):not(.nav-right) .nav{border:1px solid rgba(255,255,255,.10)!important;box-shadow:0 8px 22px rgba(0,0,0,.30)!important;background:rgba(11,20,36,.80)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+ html[data-theme="light"]:not(.nav-left):not(.nav-right) .nav{border-color:rgba(20,35,60,.12)!important;box-shadow:0 8px 22px rgba(20,35,60,.16)!important;background:rgba(255,255,255,.88)!important}
+}
 </style>
 </head>
 <body>
@@ -1242,8 +1250,8 @@ const siteBase=()=>/^https?:\/\/(localhost|127\.)/.test(location.origin)&&PUBLIC
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-function applyNavPos(p){try{if(p==="left"||p==="right")localStorage.setItem("aamora-nav",p);else{p="bottom";localStorage.removeItem("aamora-nav")}}catch(_){p="bottom"}document.documentElement.classList.toggle("nav-left",p==="left");document.documentElement.classList.toggle("nav-right",p==="right")}
-try{applyNavPos(new URLSearchParams(location.search).get("nav")||localStorage.getItem("aamora-nav")||"right")}catch(_){}
+function applyNavPos(p){try{if(p==="left"||p==="right")localStorage.setItem("aamora-nav2",p);else{p="bottom";localStorage.removeItem("aamora-nav2")}}catch(_){p="bottom"}document.documentElement.classList.toggle("nav-left",p==="left");document.documentElement.classList.toggle("nav-right",p==="right")}
+try{applyNavPos(new URLSearchParams(location.search).get("nav")||localStorage.getItem("aamora-nav2")||"bottom")}catch(_){}
 
 /* ---------- privacy-safe AI diagnostics ---------- */
 const aamoraDiag=[];
@@ -1605,7 +1613,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 </div>
 <div class="setting-group"><h4>Preferences</h4>
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
-<div class="setting-row"><span class="si">▥</span><span class="st"><b>Tab bar position</b><small>Choose where your navigation appears</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav")||"right")==="bottom"?"selected":""}>Bottom</option><option value="right" ${localStorage.getItem("aamora-nav")==="right"?"selected":""}>Right</option><option value="left" ${localStorage.getItem("aamora-nav")==="left"?"selected":""}>Left</option></select></div>
+<div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Photo saver</b><small>Photos load only when you tap them</small></span><select id="saver"><option value="0" ${saver()?"":"selected"}>Off</option><option value="1" ${saver()?"selected":""}>On</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="pushtest"><span class="si">🧪</span><span class="st"><b>Send test notification</b><small>Checks that this phone can receive push notifications</small></span></button>
@@ -1632,7 +1640,7 @@ $s("#hideadult").onchange=e=>{localStorage.setItem("aamora-hide-adult",e.target.
 $s("#privacy").onclick=async()=>{const {data:p,error}=await sb.from("profiles").select("profile_locked,follow_policy,friend_request_policy").eq("id",me.id).single();if(error)return toast(error.message);const a=sheet(`<h3 style="margin-bottom:12px">Profile privacy</h3><label class="setting-note">Who can follow me</label><select id="followpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends">Friends</option><option value="nobody">Nobody</option></select><label class="setting-note">Who can send friend requests</label><select id="friendpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends_of_friends">Friends of friends</option><option value="nobody">Nobody</option></select><label style="display:flex;gap:10px;align-items:center;padding:12px 0"><input id="lockprofile" type="checkbox" style="width:20px;height:20px"> Lock my profile</label><p class="setting-note">Views As preview is available from your profile. Locking is enforced for profile/post visibility by the SQL migration policies.</p><button class="go" id="saveprivacy">Save privacy settings</button>`);a.querySelector("#followpolicy").value=p.follow_policy||"everyone";a.querySelector("#friendpolicy").value=p.friend_request_policy||"everyone";a.querySelector("#lockprofile").checked=!!p.profile_locked;a.querySelector("#saveprivacy").onclick=async()=>{const {error}=await sb.from("profiles").update({follow_policy:a.querySelector("#followpolicy").value,friend_request_policy:a.querySelector("#friendpolicy").value,profile_locked:a.querySelector("#lockprofile").checked}).eq("id",me.id);if(error)return toast(error.message);a.remove();toast("Privacy settings saved")}};
 $s("#theme").onchange=e=>{applyTheme(e.target.value);toast("Appearance updated")};
 $s("#saver").onchange=e=>{localStorage.setItem("aamora-saver",e.target.value);toast("Photo saver "+(e.target.value==="1"?"on":"off"))};
-$s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Tab bar moved")};
+$s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Menu style changed")};
 $s("#notify").onclick=async()=>{if(isNative()){const r=await initPush(true);toast(r==="granted"?"Notifications are on":"Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");return}if(!("Notification" in window))return toast("This browser does not support notifications");if(Notification.permission==="denied")return toast("Allow notifications in your browser site settings");const permission=await Notification.requestPermission();toast(permission==="granted"?"Browser notifications allowed":permission==="denied"?"Notifications blocked":"No change");settings()};
 $s("#friends").onclick=()=>{s.remove();friendsPage()};
 $s("#groups").onclick=()=>{s.remove();groupsPage()};
@@ -1796,7 +1804,7 @@ function navOrbInit(){
  const de=document.documentElement;let hideT=null;
  const setOpen=on=>{de.classList.toggle("nav-open",on);o.setAttribute("aria-expanded",String(on));o.setAttribute("aria-label",on?"Hide menu":"Show menu");clearTimeout(hideT);if(on)hideT=setTimeout(()=>setOpen(false),8000)};
  setOpen(false);
- let pos={side:"left",top:.5};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem("aamora-orb")||"{}"))}catch(_){}
+ let pos={side:"left",top:.62};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem("aamora-orb")||"{}"))}catch(_){}
  const clampTop=t=>Math.min(Math.max(t,70),innerHeight-120);
  const place=()=>{o.style.top=clampTop(pos.top*innerHeight)+"px";o.style.left=pos.side==="left"?"10px":"auto";o.style.right=pos.side==="right"?"10px":"auto"};
  place();addEventListener("resize",place);

@@ -1193,6 +1193,38 @@ html body:has(.rt .reel-brand),html body:has(.rt .reel-brand) #app{background:#0
 /* Older or low-memory phones: no blur at all, solid bars */
 html.lite .top,html.lite .nav,html.lite .nav.dark,html.lite .auth{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.lite .top,html.lite .nav,html.lite .nav.dark{background:var(--bg)!important}
+
+/* ===== Channel page follows light / dark like Home ===== */
+html[data-theme="light"] body:has(.rt .reel-brand) .nav{background:var(--glass)!important;border-color:var(--line)!important}
+html[data-theme="light"] body:has(.rt .reel-brand) .nav [data-t]:not(.on):not(.add){color:var(--mute)!important}
+html[data-theme="light"] body:has(.rt .reel-brand),html[data-theme="light"] body:has(.rt .reel-brand) #app{background:var(--bg)!important}
+html[data-theme="light"] #view:has(.reels),html[data-theme="light"] #view:has(.reels) .reels{background:var(--bg)!important}
+html[data-theme="light"] #view:has(.reels) .reel,html[data-theme="light"] #view:has(.reels) .reel video{background:var(--chip)!important}
+@media(prefers-color-scheme:light){
+html:not([data-theme]) body:has(.rt .reel-brand) .nav{background:var(--glass)!important;border-color:var(--line)!important}
+html:not([data-theme]) body:has(.rt .reel-brand) .nav [data-t]:not(.on):not(.add){color:var(--mute)!important}
+html:not([data-theme]) body:has(.rt .reel-brand),html:not([data-theme]) body:has(.rt .reel-brand) #app{background:var(--bg)!important}
+html:not([data-theme]) #view:has(.reels),html:not([data-theme]) #view:has(.reels) .reels{background:var(--bg)!important}
+html:not([data-theme]) #view:has(.reels) .reel,html:not([data-theme]) #view:has(.reels) .reel video{background:var(--chip)!important}
+}
+/* ===== Slim floating menu: the bar hides behind a touch button ===== */
+#navorb{display:none}
+@media(max-width:899px){
+ html:not(.nav-left):not(.nav-right) .nav{position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;z-index:90;margin:0!important;width:auto!important;min-height:0!important;height:auto!important;padding:3px 8px!important;gap:0!important;border-radius:22px!important;
+  transform:translateY(calc(100% + 44px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.2,.9,.3,1),opacity .2s ease,visibility 0s linear .28s}
+ html.nav-open:not(.nav-left):not(.nav-right) .nav{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+ html:not(.nav-left):not(.nav-right) .nav button{padding:3px 0!important;min-height:0!important;gap:1px!important;font-size:8.5px!important}
+ html:not(.nav-left):not(.nav-right) .nav button .ic{width:19px!important;height:19px!important}
+ html:not(.nav-left):not(.nav-right) .nav .add{width:34px!important;height:32px!important;min-height:0!important;margin:0 auto!important;border-radius:13px!important}
+ html:not(.nav-left):not(.nav-right) #navorb{display:grid}
+ #navorb{position:fixed;z-index:95;width:44px;height:44px;border-radius:50%;padding:0;place-items:center;color:#fff;touch-action:none;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 8px 22px rgba(24,190,197,.30),inset 0 0 0 1px rgba(255,255,255,.22);opacity:.94;transition:transform .15s ease,opacity .2s}
+ #navorb:active{transform:scale(.92)}
+ #navorb svg{width:21px;height:21px;grid-area:1/1;transition:opacity .2s,transform .25s}
+ #navorb .o2{opacity:0;transform:rotate(-90deg)}
+ html.nav-open #navorb .o1{opacity:0;transform:rotate(90deg)}
+ html.nav-open #navorb .o2{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
@@ -1366,6 +1398,7 @@ try{
  root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.map(n=>`<button type="button" data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
  $("#view").addEventListener("click",e=>{const b=e.target.closest("[data-world-open]");if(b)worldHub()});
  $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();go("create");return}go(b.dataset.t)};
+navOrbInit();
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
  $("#view").onclick=viewClick;const savedTab=localStorage.getItem("aamora-last-tab-"+me.id);go(["home","reels","chat","me"].includes(savedTab)?savedTab:"home");listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();
@@ -1754,12 +1787,35 @@ async function reelWhy(uid,uname,likes){
  why.push("Use Interested or Not interested to change what you see.");
  sheet(`<div><h3 style="margin:2px 0 8px">Why am I seeing this reel?</h3>${why.map(x=>`<p style="margin:8px 4px">• ${esc(x)}</p>`).join("")}</div>`)}
 
+/* ---------- floating touch button that hides the navigation ---------- */
+function navOrbInit(){
+ const old=document.getElementById("navorb");if(old)old.remove();
+ const o=document.createElement("button");o.id="navorb";o.type="button";o.setAttribute("aria-label","Show menu");o.setAttribute("aria-expanded","false");
+ o.innerHTML='<svg class="o1" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="7" cy="17" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg><svg class="o2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ root.append(o);
+ const de=document.documentElement;let hideT=null;
+ const setOpen=on=>{de.classList.toggle("nav-open",on);o.setAttribute("aria-expanded",String(on));o.setAttribute("aria-label",on?"Hide menu":"Show menu");clearTimeout(hideT);if(on)hideT=setTimeout(()=>setOpen(false),8000)};
+ setOpen(false);
+ let pos={side:"left",top:.5};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem("aamora-orb")||"{}"))}catch(_){}
+ const clampTop=t=>Math.min(Math.max(t,70),innerHeight-120);
+ const place=()=>{o.style.top=clampTop(pos.top*innerHeight)+"px";o.style.left=pos.side==="left"?"10px":"auto";o.style.right=pos.side==="right"?"10px":"auto"};
+ place();addEventListener("resize",place);
+ let sx=0,sy=0,st=0,sl=0,drag=false,moved=false;
+ o.addEventListener("pointerdown",e=>{drag=true;moved=false;sx=e.clientX;sy=e.clientY;const r=o.getBoundingClientRect();st=r.top;sl=r.left;try{o.setPointerCapture(e.pointerId)}catch(_){}});
+ o.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)<8)return;moved=true;o.style.left=(sl+dx)+"px";o.style.right="auto";o.style.top=clampTop(st+dy)+"px"});
+ const end=()=>{if(!drag)return;drag=false;if(moved){const r=o.getBoundingClientRect();pos={side:(r.left+r.width/2)<innerWidth/2?"left":"right",top:r.top/innerHeight};try{localStorage.setItem("aamora-orb",JSON.stringify(pos))}catch(_){}place();o.dataset.moved="1";setTimeout(()=>{delete o.dataset.moved},80)}};
+ o.addEventListener("pointerup",end);o.addEventListener("pointercancel",end);
+ o.addEventListener("click",()=>{if(o.dataset.moved)return;setOpen(!de.classList.contains("nav-open"))});
+ $("#nav").addEventListener("click",e=>{if(e.target.closest("[data-t]")){clearTimeout(hideT);hideT=setTimeout(()=>setOpen(false),1200)}});
+}
+
 /* ---------- Android back button ---------- */
 {const _prof=profile;profile=function(id,...a){window.__inner=(id!==(me&&me.id));return _prof.call(this,id,...a)};
  const _op=openPost;openPost=function(...a){window.__inner=true;return _op.apply(this,a)};
  const _fl=followList;followList=function(...a){window.__inner=true;return _fl.apply(this,a)}}
 window.__back=function(){
  try{
+  if(document.documentElement.classList.contains("nav-open")){document.documentElement.classList.remove("nav-open");return true}
   const cam=document.querySelector(".rc");if(cam){const x=cam.querySelector("#rcx,#pcx");if(x)x.click();else cam.remove();return true}
   const sh=[...document.querySelectorAll(".sheet")].pop();if(sh){sh.remove();return true}
   if(call)return true;

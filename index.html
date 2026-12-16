@@ -2720,5 +2720,135 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-shop
  if(r.error)return shopErr(r.error);if(d.shopCancel){const {data:o}=await sb.from("shop_orders").select("seller_id").eq("id",d.shopCancel).maybeSingle();pushNotify("order",o?.seller_id)}d.shopCancel?shopOrders("buyer_id"):shopHome()});
 {const baseHome=home;home=async function(){await baseHome();shopFeed().catch(console.error)}}
 </script>
+<style id="aamora-patch-css">
+#ptr{position:fixed;left:50%;top:0;z-index:99990;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--panel,#1b1840);color:#fff;border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;font-size:18px;box-shadow:0 6px 18px rgba(0,0,0,.4);transform:translateY(-60px);opacity:0;pointer-events:none;transition:opacity .15s}
+#ptr.spin{animation:ptrspin .8s linear infinite}@keyframes ptrspin{to{rotate:360deg}}
+#newposts{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:99980;background:#20c9c5;color:#07111f;font-weight:800;font-size:14px;padding:10px 18px;border-radius:22px;border:0;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+#wbgate{position:fixed;inset:0;z-index:100000;background:radial-gradient(900px 600px at 50% 0,#3b1bb8,#070914);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
+#wbgate h2{font-size:26px}#wbgate p{opacity:.8;max-width:320px;line-height:1.5}
+#wbgate button{padding:12px 22px;border-radius:24px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:15px}
+.wbrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wbrow input[type=time],.wbrow select{background:var(--chip,#2a2650);color:inherit;border:1px solid var(--line,#444);border-radius:10px;padding:6px 8px}
+</style>
+<script id="aamora-patch">
+(()=>{
+const Q=s=>document.querySelector(s);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const uid=()=>(typeof me!=="undefined"&&me&&me.id)||null;
+const curTab=()=>{const t=Q("#nav .on");return t&&t.dataset?t.dataset.t:null};
+
+/* 1) Tap on video = pause / play (feed videos and reels) */
+document.addEventListener("click",e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  if(t.closest("button,a,input,select,textarea,.side,.info,.vprog,.rt,[data-channel],.video-error,.sheet"))return;
+  let vd=t.tagName==="VIDEO"?t:null,card=t.closest(".reel");
+  if(!vd&&card)vd=card.querySelector("video");
+  if(!vd)return;
+  if(vd.closest("#pcv,#rcv,#rcpv,.rcprev,.rc"))return;
+  if(!card&&vd.hasAttribute("controls")){ /* feed video: keep the native bar at the bottom usable */
+    const r=vd.getBoundingClientRect();if(e.clientY>r.bottom-56)return}
+  e.stopImmediatePropagation();e.preventDefault();
+  if(vd.paused){vd.play().catch(()=>{});if(card)card.classList.remove("vpaused")}
+  else{vd.pause();if(card)card.classList.add("vpaused")}
+},true);
+
+/* 2) Pull down from the top = refresh */
+const ptr=document.createElement("div");ptr.id="ptr";ptr.textContent="↻";document.body.appendChild(ptr);
+let sy=0,dy=0,pulling=false,busy=false;
+const scroller=el=>{while(el&&el!==document.body){const cs=getComputedStyle(el);if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+2)return el;el=el.parentElement}return Q("#view")};
+function refreshNow(){
+  if(busy)return;busy=true;ptr.classList.add("spin");ptr.style.opacity=1;ptr.style.transform="translateY(70px)";
+  const t=curTab();let p;
+  try{p=t==="reels"?reels():t==="home"?home():t?go(t):null}catch(_){}
+  Promise.resolve(p).catch(()=>{}).finally(()=>setTimeout(()=>{busy=false;ptr.classList.remove("spin");ptr.style.opacity=0;ptr.style.transform="translateY(-60px)";baseline().catch(()=>{});hidePill()},700));
+}
+document.addEventListener("touchstart",e=>{
+  pulling=false;if(busy||!uid()||window.__inner||document.getElementById("wbgate"))return;
+  if(e.touches.length!==1||e.target.closest(".sheet,input,textarea,select,.vprog,#nav,.chat,#msgs"))return;
+  const sc=scroller(e.target);if(sc&&sc.scrollTop>0)return;
+  sy=e.touches[0].clientY;dy=0;pulling=true;
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  if(!pulling)return;dy=e.touches[0].clientY-sy;
+  if(dy<=0){ptr.style.opacity=0;return}
+  const y=Math.min(dy*.5,80);ptr.style.opacity=Math.min(1,dy/80);ptr.style.transform="translateY("+y+"px) rotate("+dy*3+"deg)";
+},{passive:true});
+document.addEventListener("touchend",()=>{
+  if(!pulling)return;pulling=false;
+  if(dy>90)refreshNow();else{ptr.style.opacity=0;ptr.style.transform="translateY(-60px)"}
+  dy=0;
+},{passive:true});
+
+/* 3) New posts / reels from others -> "New posts" button (live + backup check) */
+let newest=null,pill=null;
+function hidePill(){if(pill){pill.remove();pill=null}}
+function showPill(){
+  if(pill||!["home","reels"].includes(curTab()))return;
+  pill=document.createElement("button");pill.id="newposts";pill.textContent="↑ New posts";
+  pill.onclick=()=>{hidePill();refreshNow()};document.body.appendChild(pill);
+}
+async function baseline(){
+  const {data}=await sb.from("posts").select("created_at").order("created_at",{ascending:false}).limit(1);
+  newest=(data&&data[0]&&data[0].created_at)||newest;
+}
+async function checkNew(){
+  if(!uid()||document.hidden||busy)return;
+  if(newest===null)return baseline().catch(()=>{});
+  const {data}=await sb.from("posts").select("created_at,user_id").gt("created_at",newest).order("created_at",{ascending:false}).limit(1);
+  if(data&&data.length){ if(data[0].user_id!==uid())showPill(); newest=data[0].created_at; }
+}
+let rtOn=false;
+function startLive(){
+  if(rtOn||!uid())return;rtOn=true;baseline().catch(()=>{});
+  try{sb.channel("aamora-newposts").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},x=>{
+    if(x.new&&x.new.user_id!==uid()){newest=x.new.created_at||newest;showPill()}}).subscribe()}catch(_){}
+  setInterval(()=>checkNew().catch(()=>{}),45000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkNew().catch(()=>{})});
+}
+
+/* 4) Digital wellbeing: daily limit + bed time */
+const WK=()=>"aamora-wb-"+uid(),UK=()=>"aamora-use-"+uid()+"-"+today();
+const wb=()=>{try{return Object.assign({limit:0,bed:false,from:"22:00",to:"06:00"},JSON.parse(localStorage.getItem(WK())||"{}"))}catch(_){return {limit:0,bed:false,from:"22:00",to:"06:00"}}};
+const saveWb=o=>{try{localStorage.setItem(WK(),JSON.stringify(o))}catch(_){}};
+const used=()=>+(localStorage.getItem(UK())||0);
+const mins=s=>s.split(":").reduce((a,b)=>a*60+ +b);
+function inBed(c){if(!c.bed)return false;const d=new Date(),n=d.getHours()*60+d.getMinutes(),a=mins(c.from),b=mins(c.to);return a<=b?(n>=a&&n<b):(n>=a||n<b)}
+let snooze=0;
+function gate(title,msg,snoozeMin){
+  if(document.getElementById("wbgate"))return;
+  document.querySelectorAll("video").forEach(v=>{try{v.pause()}catch(_){}});
+  const g=document.createElement("div");g.id="wbgate";
+  g.innerHTML=`<div style="font-size:54px">${title.startsWith("Bed")?"🌙":"⏳"}</div><h2>${title}</h2><p>${msg}</p><button id="wbsn">Snooze ${snoozeMin} min</button>`;
+  document.body.appendChild(g);
+  g.querySelector("#wbsn").onclick=()=>{snooze=Date.now()+snoozeMin*60000;g.remove()};
+}
+setInterval(()=>{
+  if(!uid())return;
+  if(!document.hidden){try{localStorage.setItem(UK(),used()+5)}catch(_){}}
+  if(Date.now()<snooze||document.hidden)return;
+  const c=wb();
+  if(inBed(c))return gate("Bed time","It is your bed time ("+c.from+" – "+c.to+"). Time to rest. See you tomorrow!",10);
+  if(c.limit>0&&used()>=c.limit*60)gate("Daily limit reached","You have used AAMORA for "+c.limit+" min today. Take a break!",10);
+},5000);
+
+const baseSettings=settings;
+settings=function(){
+  baseSettings();
+  const sh=document.querySelector(".sheet");if(!sh||sh.querySelector("#wbgroup"))return;
+  const c=wb(),opt=(v,l)=>`<option value="${v}" ${c.limit===v?"selected":""}>${l}</option>`;
+  const grp=document.createElement("div");grp.className="setting-group";grp.id="wbgroup";
+  grp.innerHTML=`<h4>Digital wellbeing</h4>
+  <div class="setting-row"><span class="si">⏳</span><span class="st"><b>Daily limit</b><small id="wbused">Used today: ${Math.round(used()/60)} min</small></span><select id="wblimit">${opt(0,"Off")}${opt(30,"30 min")}${opt(60,"1 hour")}${opt(120,"2 hours")}${opt(180,"3 hours")}</select></div>
+  <div class="setting-row"><span class="si">🌙</span><span class="st"><b>Bed time</b><small>App locks during these hours</small></span><input id="wbbed" type="checkbox" ${c.bed?"checked":""} style="width:20px;height:20px"></div>
+  <div class="setting-row"><span class="si"></span><span class="st wbrow"><small>From</small><input id="wbfrom" type="time" value="${c.from}"><small>to</small><input id="wbto" type="time" value="${c.to}"></span></div>`;
+  const heads=[...sh.querySelectorAll(".setting-group h4")],pref=heads.find(h=>/Preferences/i.test(h.textContent));
+  const at=pref?pref.parentElement:sh.querySelector(".setting-group:last-of-type");at.parentElement.insertBefore(grp,at);
+  const upd=()=>saveWb({limit:+grp.querySelector("#wblimit").value,bed:grp.querySelector("#wbbed").checked,from:grp.querySelector("#wbfrom").value||"22:00",to:grp.querySelector("#wbto").value||"06:00"});
+  grp.querySelectorAll("select,input").forEach(i=>i.onchange=()=>{upd();if(typeof toast==="function")toast("Saved")});
+};
+
+/* start once the user is signed in */
+const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
+})();
+</script>
 </body>
 </html>

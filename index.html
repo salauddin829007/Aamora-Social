@@ -2538,5 +2538,63 @@ const {data}=sessionResult;me=data.session?data.session.user:null;const warmOk=!
 sb.auth.onAuthStateChange((_e,s)=>{const u=s?s.user:null;if((u&&u.id)!==(me&&me.id)){me=u;start().catch(e=>{console.error("AAMORA auth refresh failed",e);authView()})}});
 if(data.session&&location.hash.includes("type=recovery")){root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><h3>Set a new password</h3><input id="rp1" type="password" placeholder="New password (6+ characters)"><input id="rp2" type="password" placeholder="Confirm new password"><button class="go" id="rpsave">Update password</button></div>';$("#rpsave").onclick=async()=>{const p=$("#rp1").value;if(p.length<6)return toast("Password must be at least 6 characters");if(p!==$("#rp2").value)return toast("Passwords do not match");const {error}=await sb.auth.updateUser({password:p});if(error)return toast(error.message);history.replaceState(null,"",location.pathname);toast("Password updated");start()};return}if(warmOk)return;start().catch(e=>{console.error("AAMORA startup failed",e);root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>App connection failed. Please refresh and try again.</p></div>'})})();
 </script>
+<style>
+.shop-card{display:flex;gap:12px;max-width:720px;margin:0 auto 12px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:left}
+.shop-card img{width:42%;max-width:200px;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.shop-card>div{flex:1;min-width:0;overflow-wrap:anywhere}.shop-card .price{color:var(--brand);font-size:20px;font-weight:800}
+.shop-box{max-height:80vh;overflow:auto;padding:4px}.shop-box input,.shop-box textarea,.shop-box select{width:100%;margin:0 0 8px}
+.shop-box .go{margin:4px 0}.shop-row{border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+</style>
+<script>
+/* ---------- AAMORA Shop (phase 1): pages, products, orders. No payments in the app. ---------- */
+const SHOP_ST={new:"নতুন",confirmed:"Confirmed",shipped:"পাঠানো হয়েছে",delivered:"Delivered",cancelled:"Cancel"};
+const shopSheet=h=>sheet('<div class="shop-box">'+h+'</div>');
+const shopErr=e=>toast(/shop_(pages|products|orders)/.test(e.message)?"Shop এখনো চালু হয়নি (database setup বাকি)":e.message);
+const shopVal=(s,id)=>s.querySelector("#"+id).value.trim();
+function shopCard(p){const mine=p.owner_id===me.id;return `<div class="shop-card"><img src="${esc(p.image_url)}" alt="" loading="lazy"><div><small>🛍 ${esc(p.shop_pages?.name)}</small><h3>${esc(p.name)}</h3><div class="price">৳${p.price.toLocaleString("en-IN")}</div><p>${esc(p.details)}</p>${!p.in_stock?"<b>Stock নেই</b>":mine?"":`<button class="go" data-shop-order="${p.id}">Order করুন</button>`}${mine?`<button class="go alt" data-shop-stock="${p.id}" data-v="${p.in_stock?0:1}">${p.in_stock?"Stock শেষ":"Stock আছে"}</button><button class="go alt" data-shop-del="${p.id}">Delete</button>`:`<button class="go alt" data-shop-msg="${esc(p.owner_id)}">Message</button>`}</div></div>`}
+const shopProducts=()=>sb.from("shop_products").select("*,shop_pages(name,delivery_charge,payment_note,area,phone)").order("created_at",{ascending:false});
+let shopList=[];
+async function shopFeed(){const v=$("#view");if(!me||!v||!document.querySelector('#nav [data-t="home"].on'))return;
+ const {data}=await shopProducts().eq("in_stock",true).limit(5);
+ if(!document.querySelector('#nav [data-t="home"].on'))return;
+ v.querySelector("#shop-feed")?.remove();shopList=data||[];
+ const box=document.createElement("div");box.id="shop-feed";box.innerHTML='<div style="text-align:center;margin:8px"><button class="go alt" data-shop-home style="width:auto;padding:8px 18px">🛍 Shop</button></div>'+shopList.map(shopCard).join("");
+ const at=v.querySelector(".stories-shell");at?at.after(box):v.prepend(box)}
+async function shopHome(){const [pg,pr]=await Promise.all([sb.from("shop_pages").select("*").eq("owner_id",me.id).maybeSingle(),shopProducts().limit(50)]);
+ if(pg.error||pr.error)return shopErr(pg.error||pr.error);shopList=pr.data;
+ shopSheet(`<h3>🛍 AAMORA Shop</h3><button class="go" data-shop-page>${pg.data?"আমার page edit":"Business page খুলুন"}</button>${pg.data?'<button class="go" data-shop-new>Product দিন</button><button class="go alt" data-shop-orders="seller_id">পাওয়া order</button>':""}<button class="go alt" data-shop-orders="buyer_id">My Orders</button>${shopList.map(shopCard).join("")||"<p>এখনো কোনো product নেই।</p>"}`)}
+async function shopPageForm(){const {data:p,error}=await sb.from("shop_pages").select("*").eq("owner_id",me.id).maybeSingle();if(error)return shopErr(error);
+ const s=shopSheet(`<h3>Business page</h3><input id="sn" maxlength="60" placeholder="Page এর নাম" value="${esc(p?.name)}"><input id="sp" type="tel" maxlength="20" placeholder="Phone" value="${esc(p?.phone)}"><input id="sa" maxlength="200" placeholder="কোথায় delivery দেন" value="${esc(p?.area)}"><input id="sc" type="number" min="0" placeholder="Delivery charge (৳)" value="${p?.delivery_charge??""}"><textarea id="sy" maxlength="300" placeholder="Payment কিভাবে নেবেন">${esc(p?.payment_note??"Cash on delivery")}</textarea><button class="go" id="sok">Save</button>`);
+ s.querySelector("#sok").onclick=async()=>{const row={name:shopVal(s,"sn"),phone:shopVal(s,"sp"),area:shopVal(s,"sa"),delivery_charge:+shopVal(s,"sc")||0,payment_note:shopVal(s,"sy")};
+  if(row.name.length<2||row.phone.length<6)return toast("Page এর নাম ও phone দিন");
+  const {error}=await (p?sb.from("shop_pages").update(row).eq("owner_id",me.id):sb.from("shop_pages").insert({...row,owner_id:me.id}));
+  if(error)return shopErr(error);toast("Page save হয়েছে");shopHome()}}
+function shopProductForm(){const s=shopSheet(`<h3>নতুন product</h3><input id="pi" type="file" accept="image/*"><input id="pn" maxlength="100" placeholder="Product এর নাম"><input id="pp" type="number" min="1" placeholder="দাম (৳)"><textarea id="pd" maxlength="1000" placeholder="বিবরণ"></textarea><button class="go" id="pok">Post</button>`);
+ const b=s.querySelector("#pok");b.onclick=async()=>{let f=s.querySelector("#pi").files[0];const name=shopVal(s,"pn"),price=parseInt(shopVal(s,"pp"),10);
+  if(!f||!f.type.startsWith("image/")||name.length<2||!(price>0))return toast("ছবি, নাম ও দাম দিন");b.disabled=true;
+  try{const r=await prepareMedia(f);if(r.error)throw new Error(r.error);f=r.file;
+   const path=`${me.id}/shop-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`,up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)throw up.error;
+   const {error}=await sb.from("shop_products").insert({name,price,details:shopVal(s,"pd"),image_url:sb.storage.from("media").getPublicUrl(path).data.publicUrl});if(error)throw error;
+   toast("Product post হয়েছে");s.remove();home()}catch(e){b.disabled=false;shopErr(e)}}}
+function shopOrderForm(id){const p=shopList.find(x=>x.id===id);if(!p)return;const pg=p.shop_pages||{};
+ const s=shopSheet(`<h3>${esc(p.name)}</h3><p>দাম ৳${p.price} + delivery ৳${pg.delivery_charge||0}</p><p><b>Payment:</b> ${esc(pg.payment_note)}</p><small>টাকা সরাসরি seller কে দেবেন। AAMORA কোনো payment নেয় না।</small><input id="oq" type="number" min="1" max="100" value="1"><input id="on" maxlength="80" placeholder="আপনার নাম"><input id="op" type="tel" maxlength="20" placeholder="Phone"><textarea id="oa" maxlength="400" placeholder="পুরো ঠিকানা"></textarea><p id="ot"></p><button class="go" id="ook">Order confirm</button>`);
+ const q=s.querySelector("#oq"),b=s.querySelector("#ook"),total=()=>s.querySelector("#ot").textContent="মোট: ৳"+(p.price*(parseInt(q.value,10)||1)+(pg.delivery_charge||0));q.oninput=total;total();
+ b.onclick=async()=>{const row={product_id:id,qty:parseInt(q.value,10),customer_name:shopVal(s,"on"),phone:shopVal(s,"op"),address:shopVal(s,"oa")};
+  if(!(row.qty>0&&row.qty<=100)||row.customer_name.length<2||row.phone.length<6||row.address.length<5)return toast("নাম, phone ও ঠিকানা ঠিকমতো দিন");
+  b.disabled=true;const {error}=await sb.from("shop_orders").insert(row);if(error){b.disabled=false;return shopErr(error)}s.remove();toast("Order পাঠানো হয়েছে")}}
+async function shopOrders(col){const {data,error}=await sb.from("shop_orders").select("*").eq(col,me.id).order("created_at",{ascending:false}).limit(100);if(error)return shopErr(error);
+ const sell=col==="seller_id";
+ const s=shopSheet(`<h3>${sell?"পাওয়া order":"My Orders"}</h3>`+(data.map(o=>`<div class="shop-row"><b>#${o.id} ${esc(o.product_name)} × ${o.qty}</b><br>মোট ৳${o.price*o.qty+o.delivery_charge}<br>${sell?`${esc(o.customer_name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.address)}<select data-oid="${o.id}">${Object.entries(SHOP_ST).map(([k,t])=>`<option value="${k}"${k===o.status?" selected":""}>${t}</option>`).join("")}</select>`:`অবস্থা: <b>${SHOP_ST[o.status]}</b>${o.status==="new"?`<button class="go alt" data-shop-cancel="${o.id}">Order cancel</button>`:""}`}</div>`).join("")||"<p>কোনো order নেই।</p>"));
+ s.onchange=async e=>{const id=e.target.dataset.oid;if(!id)return;const {error}=await sb.from("shop_orders").update({status:e.target.value}).eq("id",id);error?shopErr(error):toast("Status বদলানো হয়েছে")}}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-shop-home],[data-shop-page],[data-shop-new],[data-shop-orders],[data-shop-order],[data-shop-msg],[data-shop-stock],[data-shop-del],[data-shop-cancel]");if(!t)return;const d=t.dataset;
+ if("shopHome" in d)return shopHome();if("shopPage" in d)return shopPageForm();if("shopNew" in d)return shopProductForm();
+ if(d.shopOrders)return shopOrders(d.shopOrders);if(d.shopOrder)return shopOrderForm(+d.shopOrder);
+ if(d.shopMsg){document.querySelectorAll(".sheet").forEach(x=>x.remove());return openChat(d.shopMsg)}
+ let r;if(d.shopStock)r=await sb.from("shop_products").update({in_stock:d.v==="1"}).eq("id",d.shopStock);
+ else if(d.shopDel){if(!confirm("Product delete করবেন?"))return;r=await sb.from("shop_products").delete().eq("id",d.shopDel)}
+ else r=await sb.from("shop_orders").update({status:"cancelled"}).eq("id",d.shopCancel);
+ if(r.error)return shopErr(r.error);d.shopCancel?shopOrders("buyer_id"):shopHome()});
+{const baseHome=home;home=async function(){await baseHome();shopFeed().catch(console.error)}}
+</script>
 </body>
 </html>

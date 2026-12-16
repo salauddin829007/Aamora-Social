@@ -632,12 +632,7 @@ input,textarea,select{background:var(--panel)!important;color:var(--ink)!importa
  .grid{max-width:900px;margin:0 auto;gap:4px}
  .chat{max-width:1100px;margin:0 auto;width:100%;height:100%}
 }
-@media (min-width: 900px) and (prefers-color-scheme:light){
- body{background:radial-gradient(1100px 650px at 12% 0%,#e8f4fb 0%,#dfe7f7 48%,#e8e8f5 100%)}
- #app{background:linear-gradient(160deg,rgba(250,253,255,.98),rgba(241,246,253,.98))}
- .top{background:rgba(248,252,255,.84)}
- .nav{background:rgba(245,250,255,.94)}
-}
+/* removed: forced light page on desktop clashed with dark card colours in system theme */
 
 
 /* AAMORA Feed cards, reactions and comments — Future Glass polish */
@@ -1232,6 +1227,30 @@ html:not([data-theme]) #view:has(.reels) .reel,html:not([data-theme]) #view:has(
  html[data-theme="light"] #navorb{background:rgba(255,255,255,.55)!important;color:#16233a;box-shadow:0 4px 14px rgba(20,35,60,.20),inset 0 0 0 1px rgba(20,35,60,.16)!important}
  html:not(.nav-left):not(.nav-right) .nav{border:1px solid rgba(255,255,255,.10)!important;box-shadow:0 8px 22px rgba(0,0,0,.30)!important;background:rgba(11,20,36,.80)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
  html[data-theme="light"]:not(.nav-left):not(.nav-right) .nav{border-color:rgba(20,35,60,.12)!important;box-shadow:0 8px 22px rgba(20,35,60,.16)!important;background:rgba(255,255,255,.88)!important}
+}
+</style>
+<style id="aamora-final-fixes">
+/* ---- 1. Home: every feed block has the same width ---- */
+:root{--feed-w:820px}
+html body #view .feed-intro,
+html body #view .stories-shell,
+html body #view .post,
+html body #view .fest{width:min(100%,var(--feed-w))!important;max-width:var(--feed-w)!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+html body #view .fest{margin-top:8px!important;margin-bottom:12px!important}
+
+/* ---- 2. Channel: "Create reel" button stays inside its box ---- */
+html body #view .rt .rcb::after{content:none!important;display:none!important}
+html body #view .rt .rcb{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:6px!important;height:34px!important;width:auto!important;min-width:34px!important;padding:0 12px!important;line-height:1!important;white-space:nowrap!important;overflow:hidden!important}
+html body #view .rt .rcb *{display:inline!important;white-space:nowrap!important;line-height:1!important;margin:0!important}
+
+/* ---- 3. Channel: each reel fills one full card, video fills the card ---- */
+html body #view:has(.reels) .reels{width:min(100%,520px)!important;max-width:520px!important}
+html body #view:has(.reels) .rt{width:min(100%,520px)!important;max-width:520px!important}
+html body #view:has(.reels) .reel{position:relative!important;flex:0 0 100%!important;height:100%!important;min-height:100%!important;max-height:none!important;overflow:hidden!important}
+html body #view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:contain!important;object-position:center!important;background:#02040a!important}
+@media(min-width:900px){
+ html body #view:has(.reels) .reels,
+ html body #view:has(.reels) .rt{width:clamp(400px,calc((100dvh - 70px) * .5625),520px)!important;max-width:none!important}
 }
 </style>
 </head>

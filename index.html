@@ -1136,15 +1136,15 @@ html body #app:has(.auth) .auth{width:100%!important;max-width:440px!important;m
 }
 #view:has(.reels) .reel .side,#view:has(.reels) .reel .info{z-index:3}
 /* v60 video channel header: one row of controls + one row of tabs, nothing overlaps */
-#view:has(.reels) .rt{position:relative!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:4px 8px!important;padding:10px 12px 8px!important;height:auto!important;box-sizing:border-box!important}
-#view:has(.reels) .rt::after{content:""!important;order:5;flex:0 0 100%;height:0}
-#view:has(.reels) .rt .reel-brand{order:1;position:static!important;flex:1 1 auto;min-width:0;left:auto!important;top:auto!important;margin:0;padding-left:2px;pointer-events:none}
-#view:has(.reels) .rt .rm-top{order:2;position:static!important;margin:0!important;width:34px!important;height:34px!important;font-size:22px;display:grid;place-items:center}
-#view:has(.reels) .rt .rcb{order:3;position:static!important;margin:0!important;width:34px!important;height:34px!important}
-#view:has(.reels) .rt .s{order:4;position:static!important;margin:0!important;width:34px!important;height:34px!important}
-#view:has(.reels) .rt button[data-rt]{flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:center;min-height:34px;font-size:13px!important}
-#view:has(.reels) .rt button[data-rt="following"]{order:6}
-#view:has(.reels) .rt button[data-rt="foryou"]{order:7}
+#view .rt:has(.reel-brand){position:relative!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:4px 8px!important;padding:10px 12px 8px!important;height:auto!important;box-sizing:border-box!important}
+#view .rt:has(.reel-brand)::after{content:""!important;order:5;flex:0 0 100%;height:0}
+#view .rt:has(.reel-brand) .reel-brand{order:1;position:static!important;flex:1 1 auto;min-width:0;left:auto!important;top:auto!important;margin:0;padding-left:2px;pointer-events:none}
+#view .rt:has(.reel-brand) .rm-top{order:2;position:static!important;margin:0!important;width:34px!important;height:34px!important;font-size:22px;display:grid;place-items:center}
+#view .rt:has(.reel-brand) .rcb{order:3;position:static!important;margin:0!important;width:34px!important;height:34px!important}
+#view .rt:has(.reel-brand) .s{order:4;position:static!important;margin:0!important;width:34px!important;height:34px!important}
+#view .rt:has(.reel-brand) button[data-rt]{flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:center;min-height:34px;font-size:13px!important}
+#view .rt:has(.reel-brand) button[data-rt="following"]{order:6}
+#view .rt:has(.reel-brand) button[data-rt="foryou"]{order:7}
 /* v61 profile: cover label no longer stretches over the avatar, cover button moved up, equal tabs */
 #view .cover-wrap .living-cover-label{top:12px!important;bottom:auto!important;left:14px!important;right:auto!important;height:auto!important;padding:6px 10px;font-size:8px;letter-spacing:1.2px;white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis}
 #view .cover-wrap .cover-edit{top:12px!important;bottom:auto!important;right:12px!important;left:auto!important;padding:7px 11px;font-size:11px;white-space:nowrap}
@@ -1158,6 +1158,28 @@ html body #app:has(.auth) .auth{width:100%!important;max-width:440px!important;m
  html.nav-right .top .tools{gap:8px}
  html.nav-right .top .ib{width:36px;height:36px}
  html.nav-right .top .ib .ic{width:20px;height:20px}
+}
+/* v67 channel page stays dark in light mode: dark nav bar, readable header text */
+body:has(.rt .reel-brand) .nav{background:rgba(9,16,31,.97)!important;border-color:rgba(255,255,255,.09)!important}
+body:has(.rt .reel-brand) .nav [data-t]:not(.on):not(.add){color:#a9b6cc!important}
+html body:has(.rt .reel-brand),html body:has(.rt .reel-brand) #app{background:#000!important}
+#view .rt:has(.reel-brand) .reel-brand b{color:#fff}
+#view .rt:has(.reel-brand) .reel-brand small{color:#8fe3f0!important;opacity:1!important}
+#view .rt:has(.reel-brand) button[data-rt]:not(.on){color:#cbd5e8!important}
+/* v68 floating capsule navigation (like the reference design), thinner */
+@media(max-width:899px){
+ html .nav{border:1px solid var(--line)!important;border-radius:26px!important;box-shadow:0 8px 24px rgba(5,10,25,.22)!important}
+ html .nav button{border-radius:18px!important;transition:background .2s ease,color .2s ease}
+ html .nav button.on:not(.add){background:color-mix(in srgb,currentColor 15%,transparent)!important}
+ html.nav-right #app{grid-template-columns:minmax(0,1fr) 50px!important}
+ html.nav-left #app{grid-template-columns:50px minmax(0,1fr)!important}
+ html.nav-right .nav,html.nav-left .nav{align-self:center!important;height:auto!important;max-height:calc(100% - 16px);margin:0 3px!important;padding:8px 2px!important;gap:6px!important;justify-content:center!important}
+ html.nav-right .nav button,html.nav-left .nav button{width:100%!important;padding:6px 0!important;font-size:8.5px!important;font-weight:700;gap:2px}
+ html.nav-right .nav button .ic,html.nav-left .nav button .ic{width:20px!important;height:20px!important}
+ html.nav-right .nav .add,html.nav-left .nav .add{width:38px!important;height:38px!important;min-height:0;padding:0!important;margin:2px auto!important;border-radius:16px!important}
+ html.nav-right .nav .dot,html.nav-left .nav .dot{right:6px!important}
+ html:not(.nav-right):not(.nav-left) .nav{margin:0 12px calc(8px + env(safe-area-inset-bottom,0px))!important;padding:6px 8px!important;border-radius:28px!important}
+ html:not(.nav-right):not(.nav-left) .nav button{flex:1;width:auto!important;padding:6px 0!important;font-size:10px}
 }
 </style>
 </head>

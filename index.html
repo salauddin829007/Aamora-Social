@@ -1361,7 +1361,7 @@ function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
  const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><button class="feed-world-link" data-world-open type="button">🌐 Explore World <span>→</span></button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
- v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>card(p,false)).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
  }).catch(()=>{});
@@ -1389,6 +1389,10 @@ function worldHub(){
 }
 
 async function home(){
+ const wd=setTimeout(()=>{const v=$("#view");if(v&&document.querySelector('#nav [data-t="home"].on')&&!v.querySelector(".feed-intro")){v.innerHTML='<p class="mut">Still loading… <button class="go alt" id="homeRetry" style="margin:14px auto;max-width:180px">Retry</button></p>';const b=document.getElementById("homeRetry");if(b)b.onclick=()=>home()}},15000);
+ try{return await homeMain()}catch(e){try{console.error(e)}catch(_){}const v=$("#view");if(v&&document.querySelector('#nav [data-t="home"].on')&&!v.querySelector(".feed-intro")){v.innerHTML='<p class="mut">Could not show the feed: '+esc((e&&e.message)||String(e))+'<br><button class="go alt" id="homeRetry" style="margin:14px auto;max-width:180px">Retry</button></p>';const b=document.getElementById("homeRetry");if(b)b.onclick=()=>home()}}finally{clearTimeout(wd)}
+}
+async function homeMain(){
  const v=$("#view"),tok=++homeSeq;
  const stillHome=()=>tok===homeSeq&&document.querySelector('#nav [data-t="home"].on');
  const sharedPost=new URLSearchParams(location.search).get("post");

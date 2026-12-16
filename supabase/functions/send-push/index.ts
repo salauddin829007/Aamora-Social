@@ -163,6 +163,13 @@ Deno.serve(async (req) => {
         : kind === "friend_request"
           ? name + " sent you a friend request"
           : name + " accepted your friend request";
+    } else if (kind === "order" || kind === "order_status") {
+      const { data } = await admin.from("notifications").select("body")
+        .eq("user_id", to).eq("actor_id", caller).eq("type", kind).gt("created_at", since(60))
+        .order("created_at", { ascending: false }).limit(1);
+      if (!data?.length) return json({ error: "No recent order" }, 400);
+      title = kind === "order" ? "🛍 " + name : "🛍 আপনার order";
+      text = String(data[0].body || "").slice(0, 150);
     } else {
       return json({ error: "Unknown kind" }, 400);
     }

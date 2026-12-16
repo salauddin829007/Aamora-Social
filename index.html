@@ -1252,6 +1252,10 @@ html body #view:has(.reels) .reel video{position:absolute!important;inset:0!impo
  html body #view:has(.reels) .reels,
  html body #view:has(.reels) .rt{width:clamp(400px,calc((100dvh - 70px) * .5625),520px)!important;max-width:none!important}
 }
+/* ---- toast / in-app notification: always on top, always clickable ---- */
+html body .toast{position:fixed!important;z-index:2147483000!important;left:50%!important;transform:translateX(-50%)!important;bottom:calc(var(--tb,90px) + env(safe-area-inset-bottom,0px))!important;max-width:min(92vw,520px)!important}
+html body .toast[data-click]{pointer-events:auto!important;cursor:pointer!important}
+@media(min-width:900px){html body .toast{bottom:calc(var(--tb,28px) + env(safe-area-inset-bottom,0px))!important}}
 </style>
 </head>
 <body>
@@ -1317,7 +1321,7 @@ const P={home:'<path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?"Just now":s<3600?Math.floor(s/60)+"m":s<86400?Math.floor(s/3600)+"h":Math.floor(s/86400)+"d"};
 const kf=n=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1).replace(".0","")+"K":n;
-function toast(t,fn){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=document.createElement("div");e.className="toast";e.textContent=t;if(fn){e.style.cursor="pointer";e.style.pointerEvents="auto";e.onclick=()=>{e.remove();fn()}}root.append(e);setTimeout(()=>e.remove(),fn?6000:2600)}
+function toast(t,fn){document.querySelectorAll(".toast").forEach(x=>{if(fn||!x.dataset.click)x.remove()});const e=document.createElement("div");e.className="toast";e.textContent=t;if(fn){e.dataset.click="1";e.style.cursor="pointer";e.style.pointerEvents="auto";e.onclick=ev=>{ev.stopPropagation();e.remove();fn()}}else if(document.querySelector(".toast[data-click]")){e.style.setProperty("--tb","150px")}root.append(e);setTimeout(()=>e.remove(),fn?10000:2600)}
 const av=(p,c="")=>p&&p.avatar_url?`<img loading="lazy" decoding="async" class="av ${c}" src="${esc(p.avatar_url)}" alt="">`:`<div class="av ${c}">${esc(((p&&p.username)||"?")[0].toUpperCase())}</div>`;
 const media=p=>p.media_type==="image"&&saver()?`<button class="dsv" data-src="${esc(p.media_url)}">📶 Tap to load photo</button>`:p.media_type==="image"?`<img class="m" src="${esc(p.media_url)}" alt="" loading="lazy" draggable="false">`:p.media_type==="video"?`<video class="m" src="${esc(p.media_url)}" controls playsinline preload="${saver()?"none":"metadata"}" controlsList="nodownload noplaybackrate" disablePictureInPicture></video>`:"";
 
@@ -2095,7 +2099,7 @@ let onlineSet=new Set(),presCh=null;
 function paintPresence(){try{$$("[data-pres]").forEach(e=>{const on=onlineSet.has(e.dataset.pres);e.classList.toggle("on",on);if(e.dataset.ptxt!==undefined)e.textContent=on?"● Active now":"Offline"})}catch(_){}}
 function presenceInit(){if(presCh||!me)return;try{presCh=sb.channel("aamora-online",{config:{presence:{key:me.id}}});presCh.on("presence",{event:"sync"},()=>{onlineSet=new Set(Object.keys(presCh.presenceState()));paintPresence()}).subscribe(async st=>{if(st==="SUBSCRIBED")await presCh.track({at:Date.now()})});if(!window.__presAuth){window.__presAuth=1;sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&presCh){try{presCh.untrack();sb.removeChannel(presCh)}catch(_){}presCh=null;onlineSet=new Set()}})}}catch(_){}}
 function listen(){initCalls();presenceInit();sb.channel("dm-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`receiver=eq.${me.id}`},async x=>{if(x.new.sender===chatWith){bubble(x.new);playUiSound("message");await sb.from("messages").update({seen_at:new Date().toISOString()}).eq("id",x.new.id).eq("receiver",me.id)}else if(document.querySelector("#view [data-chat]")){playUiSound("notification");chat()}else{unread++;paintUnread();playUiSound("notification");nameOf(x.new.sender).then(n=>toast("New message from "+n+" - tap to open",()=>openChat(x.new.sender)))}}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages",filter:`sender=eq.${me.id}`},x=>{if(x.new.seen_at){const box=$("#msgs");if(box){const target=box.querySelector(`[data-mid="${x.new.id}"]`);if(target&&!target.querySelector("small")){const sm=document.createElement("small");sm.textContent="Seen";sm.style.cssText="display:block;text-align:right;opacity:.75";target.append(sm)}}}}).subscribe();
- sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${me.id}`},async x=>{if($("#nlist")){playUiSound("notification");notifPage();return}nUnread++;paintUnread();playUiSound("notification");const n=await nameOf(x.new.actor_id);toast(notifText(x.new.type,n))}).subscribe()}
+ sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${me.id}`},async x=>{const t=x.new.type;if($("#friendreq")&&(t==="friend_request"||t==="friend_accept")&&!($("#friendsearch")&&$("#friendsearch").value))friendsPage();if($("#nlist")){playUiSound("notification");notifPage();return}nUnread++;paintUnread();playUiSound("notification");const n=await nameOf(x.new.actor_id);const go=t==="friend_request"?()=>notifPage():((t==="like"||t==="comment")&&x.new.ref_id)?()=>openPost(+x.new.ref_id,t==="comment"):x.new.actor_id?()=>profile(x.new.actor_id):null;toast(notifText(t,n)+(go?" - tap to open":""),go||undefined)}).subscribe()}
 
 /* ---------- media save deterrence (cannot prevent screenshots or external capture) ---------- */
 document.addEventListener("contextmenu",e=>{if(e.target.closest("img,video,.post,.reel"))e.preventDefault()});

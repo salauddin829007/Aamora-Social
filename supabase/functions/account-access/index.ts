@@ -103,6 +103,31 @@ Deno.serve(async (req) => {
       return json(generic);
     }
 
+    if (action === "reset") {
+      // Password reset with the code that Supabase emailed (6-10 digits).
+      const code = String(body.code || "").replace(/\s/g, "");
+      const newPassword = String(body.newPassword || "");
+      const bad = () => json({ error: "Code is wrong or expired" }, 400);
+      if (!/^\d{6,10}$/.test(code)) return bad();
+      if (newPassword.length < 8 || newPassword.length > 72) return json({ error: "Password must be 8 to 72 characters" }, 400);
+
+      const [byIdent, byIp] = await Promise.all([
+        count("reset_fail", "identifier", identKey, WINDOW_MIN),
+        count("reset_fail", "ip", ip, WINDOW_MIN),
+      ]);
+      if (byIdent >= MAX_FAIL_PER_IDENT || byIp >= MAX_FAIL_PER_IP) {
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      }
+
+      const credentials = await resolveCredentials();
+      if (!credentials || !("email" in credentials)) { await record("reset_fail"); return bad(); }
+      const { data, error } = await publicAuth.auth.verifyOtp({ email: credentials.email, token: code, type: "recovery" });
+      if (error || !data?.user) { await record("reset_fail"); return bad(); }
+      const { error: upErr } = await admin.auth.admin.updateUserById(data.user.id, { password: newPassword });
+      if (upErr) return json({ error: "Could not set this password. Try a different one." }, 400);
+      return json({ ok: true });
+    }
+
     return json({ error: "Unsupported action" }, 400);
   } catch (_error) {
     return json({ error: "Request could not be completed" }, 400);

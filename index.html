@@ -1466,7 +1466,7 @@ ${su?'<input id="fn" placeholder="Full name" autocomplete="name"><input id="un" 
 ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b></div>'}
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
-if(!su){$("#findaccount").onclick=async()=>{const identifier=$("#em").value.trim();if(!identifier)return toast("Enter your username, email or phone first");const {error}=await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo:location.origin+location.pathname}});if(error)return toast("Recovery service is not deployed yet. Please contact support.");toast("If the account exists and has a registered email, a password reset link has been sent.")}}
+if(!su){$("#findaccount").onclick=async()=>{const identifier=$("#em").value.trim();if(!identifier)return toast("Enter your username, email or phone first");const {error}=await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo:location.origin+location.pathname}});if(error)return toast("Recovery service is not deployed yet. Please contact support.");resetCodeSheet(identifier)}}
 $("#ok").onclick=async()=>{const btn=$("#ok"),identity=$("#em").value.trim(),password=$("#pw").value;
 if(!identity||password.length<6)return toast("Enter your Gmail address and password (at least 6 characters).");
 const isPhone=/^\+?[0-9][0-9\s()-]{6,20}$/.test(identity),phone=identity.replace(/[\s()-]/g,"");
@@ -1706,6 +1706,22 @@ if(action==="favorite"){const {error}=await sb.from("favorite_posts").upsert({po
 if(action==="pin"){const {error}=await sb.from("posts").update({pinned:!pinned}).eq("id",id).eq("user_id",me.id);if(error)return toast(error.message);toast(pinned?"Removed from profile pin":"Pinned to profile");if(document.querySelector(".reels"))reels();else home();return}
 if(action==="report"){const reason=prompt("Why are you reporting this post?","Inappropriate content");if(reason===null)return;const {error}=await sb.from("reports").insert({post_id:id,reporter_id:me.id,reason:reason.trim()||"Other"});if(error)return toast(error.message);toast("Report submitted")}}
 
+/* Forgot password: code goes to the account's email, user types it here with a new password */
+function resetCodeSheet(identifier){
+ const st="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);color:var(--ink);margin-bottom:10px;box-sizing:border-box";
+ const redirectTo=location.origin+location.pathname;
+ const s=sheet(`<h3 style="margin:0 0 6px">Password reset</h3><p class="mut" style="margin:0 0 12px">অ্যাকাউন্টে Gmail/email দেওয়া থাকলে সেখানে একটি code পাঠানো হয়েছে। Code দিয়ে নতুন password দিন। (Spam folder-ও দেখুন)</p><input id="rc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Email-এ পাওয়া code" style="${st}"><input id="rp" type="password" autocomplete="new-password" placeholder="নতুন password (কমপক্ষে ৮ অক্ষর)" style="${st}"><input id="rp2" type="password" autocomplete="new-password" placeholder="নতুন password আবার" style="${st}"><button type="button" class="go" id="rok">Password বদলান</button><button type="button" class="go alt" id="rre">Code আবার পাঠান</button>`);
+ const b=s.querySelector("#rok"),rr=s.querySelector("#rre");
+ b.onclick=async()=>{const code=s.querySelector("#rc").value.replace(/\s/g,""),p1=s.querySelector("#rp").value,p2=s.querySelector("#rp2").value;
+  if(!/^\d{6,10}$/.test(code))return toast("Email-এ পাওয়া code লিখুন");
+  if(p1.length<8)return toast("Password কমপক্ষে ৮ অক্ষরের দিন");
+  if(p1!==p2)return toast("দুটি password মেলেনি");
+  b.disabled=true;
+  const {data,error}=await sb.functions.invoke("account-access",{body:{action:"reset",identifier,code,newPassword:p1}});
+  b.disabled=false;
+  if(error||!data||!data.ok){let m="Code ভুল বা মেয়াদ শেষ";try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}return toast(m)}
+  s.remove();toast("Password বদলে গেছে। এখন login করুন");const pw=document.querySelector("#pw");if(pw){pw.value="";pw.focus()}};
+ rr.onclick=async()=>{rr.disabled=true;await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo}});toast("আবার code পাঠানো হয়েছে");setTimeout(()=>{rr.disabled=false},60000)}}
 function sheet(html){document.querySelectorAll(".sheet").forEach(x=>x.remove());const s=document.createElement("div");s.className="sheet";s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)s.remove()};root.append(s);return s}
 const STICKERS=["😍","😂","🔥","❤️","👍","👏","🥰","😮","😢","😡","🎉","🙏","💯","😎","🤩","😘","🤣","👌","💪","🌹","✨","😇","🤝","💐"];
 const COMMENT_SUGGEST=["Nice! 👌","Wow! 😍","Mashallah ❤️","দারুণ! 🔥","অসাধারণ 👏","খুব সুন্দর 😍","Congratulations 🎉","Love this ❤️","Keep it up 💪","Great post 👍","Beautiful 🌹","Awesome! 🤩"];

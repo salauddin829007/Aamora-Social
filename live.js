@@ -113,12 +113,12 @@ async function liveShareToGroup(streamId,title){
   if(gr.error)throw gr.error;
   const groups=gr.data||[];
   if(!groups.length){liveSay("কোনো Group পাওয়া যায়নি।");return}
-  const menu=groups.map((g,i)=>(i+1)+". "+g.name).join("\\n");
-  const choice=prompt("কোন Group-এ Live শেয়ার করবে? নম্বর লিখো:\\n"+menu);
+  const menu=groups.map((g,i)=>(i+1)+". "+g.name).join("\n");
+  const choice=prompt("কোন Group-এ Live শেয়ার করবে? নম্বর লিখো:\n"+menu);
   if(choice===null)return;
   const n=Number(choice),g=groups[n-1];
   if(!Number.isInteger(n)||!g){liveSay("সঠিক Group নম্বর দাও।");return}
-  const body="🔴 AAMORA LIVE NOW\\n"+(title||"AAMORA Live")+"\\n"+link+"\\nAAMORA Social → Settings → AAMORA Live থেকে live-টি খুঁজে Watch Live চাপো।";
+  const body="🔴 AAMORA LIVE NOW\n"+(title||"AAMORA Live")+"\n"+link+"\nAAMORA Social → Settings → AAMORA Live থেকে live-টি খুঁজে Watch Live চাপো।";
   const sent=await sb.from("group_posts").insert({group_id:g.id,user_id:me.id,body});
   if(sent.error)throw sent.error;
   liveSay("Live link Group-এ শেয়ার হয়েছে: "+g.name);

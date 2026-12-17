@@ -86,7 +86,7 @@ async function livePage(){
    hostSession=state;
    if(state.saveReplay&&window.MediaRecorder){
     try{let mime="";for(const m of ["video/webm;codecs=vp8,opus","video/webm"]){if(MediaRecorder.isTypeSupported(m)){mime=m;break}}
-     state.recorder=new MediaRecorder(preview,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:500000,audioBitsPerSecond:64000});
+     state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:500000,audioBitsPerSecond:64000});
      state.recorder.ondataavailable=e=>{if(e.data&&e.data.size)state.chunks.push(e.data)};
      state.recordDone=new Promise(resolve=>{state.recorder.onstop=resolve});
      state.recorder.start(1000);

@@ -18,7 +18,7 @@ jobs:
       - name: Collect webpage files
         run: |
           mkdir -p site
-          cp index.html supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png site/
+          cp index.html live.js supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png site/
           cp creator.jpg site/ 2>/dev/null || echo "creator.jpg not found, skipping"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

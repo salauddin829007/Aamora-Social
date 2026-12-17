@@ -2737,6 +2737,17 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-shop
 #wbgate{position:fixed;inset:0;z-index:100000;background:radial-gradient(900px 600px at 50% 0,#3b1bb8,#070914);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
 #wbgate h2{font-size:26px}#wbgate p{opacity:.8;max-width:320px;line-height:1.5}
 #wbgate button{padding:12px 22px;border-radius:24px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:15px}
+.sp-box{margin:10px 12px;padding:12px;border-radius:18px;background:var(--card,var(--chip));border:1px solid var(--line)}
+.sp-head,.sp-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.sp-head{margin-bottom:8px}.sp-title{margin:14px 14px 2px}
+.sp-head small,.sp-title small{color:var(--mute);font-size:12px}
+.sp-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
+.sp-card{position:relative;flex:0 0 140px;scroll-snap-align:start;border:1px solid var(--line);border-radius:16px;padding:12px 8px 10px;text-align:center;background:var(--bg)}
+.sp-who{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-width:0}
+.sp-who .av{width:58px;height:58px;margin-bottom:4px}.sp-who b,.sp-who small,.sp-who em{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-who small{color:var(--mute);font-size:12px;min-height:15px}.sp-who em{font-style:normal;color:#159da8;font-size:12px;font-weight:700}
+.sp-follow{margin-top:8px;width:100%;padding:8px 0;border:0;border-radius:12px;background:linear-gradient(105deg,#13bfc0,#5967e9);color:#fff;font-weight:800;font-size:13px}
+.sp-follow.on{background:var(--chip);color:var(--ink)}
+.sp-x{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--mute);font-size:13px;padding:4px}
 .wbrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wbrow input[type=time],.wbrow select{background:var(--chip,#2a2650);color:inherit;border:1px solid var(--line,#444);border-radius:10px;padding:6px 8px}
 </style>
 <script id="aamora-patch">
@@ -2855,6 +2866,89 @@ settings=function(){
   const upd=()=>saveWb({limit:+grp.querySelector("#wblimit").value,bed:grp.querySelector("#wbbed").checked,from:grp.querySelector("#wbfrom").value||"22:00",to:grp.querySelector("#wbto").value||"06:00"});
   grp.querySelectorAll("select,input").forEach(i=>i.onchange=()=>{upd();if(typeof toast==="function")toast("Saved")});
 };
+
+/* 5) Suggest People + Suggest Posts (inside the home feed) */
+const SQ="*,profiles!posts_user_id_fkey(id,username,avatar_url),likes(count),comments(count)";
+const dkey=()=>"aamora-sp-dismiss-"+uid();
+const dismissed=()=>{try{return new Set(JSON.parse(localStorage.getItem(dkey())||"[]"))}catch(_){return new Set()}};
+const dismiss=id=>{try{localStorage.setItem(dkey(),JSON.stringify([...dismissed(),id].slice(-200)))}catch(_){}};
+async function relations(){
+  const m=uid();
+  const [a,b,c]=await Promise.all([
+    sb.from("follows").select("following").eq("follower",m).limit(1000),
+    sb.from("follows").select("follower").eq("following",m).limit(500),
+    sb.from("user_blocks").select("blocker_id,blocked_id").or("blocker_id.eq."+m+",blocked_id.eq."+m).limit(500)]);
+  const blocked=new Set();(c.data||[]).forEach(x=>blocked.add(x.blocker_id===m?x.blocked_id:x.blocker_id));
+  return {mine:new Set((a.data||[]).map(x=>x.following)),followers:new Set((b.data||[]).map(x=>x.follower)),blocked};
+}
+async function suggestPeopleData(rel){
+  const m=uid(),{mine,followers,blocked}=rel,skip=dismissed();
+  const ok=id=>id&&id!==m&&!mine.has(id)&&!blocked.has(id)&&!skip.has(id);
+  const score=new Map(),why=new Map();
+  followers.forEach(id=>{if(ok(id)){score.set(id,6);why.set(id,"Follows you")}});
+  if(mine.size){
+    const {data}=await sb.from("follows").select("follower,following").in("follower",[...mine].slice(0,80)).limit(2000);
+    const cnt=new Map();(data||[]).forEach(x=>{if(ok(x.following))cnt.set(x.following,(cnt.get(x.following)||0)+1)});
+    cnt.forEach((n,id)=>{score.set(id,(score.get(id)||0)+n*3);if(!why.has(id))why.set(id,n+" mutual "+(n>1?"connections":"connection"))});
+  }
+  if(score.size<10){
+    const {data}=await sb.from("profiles").select("id").order("created_at",{ascending:false}).limit(40);
+    (data||[]).forEach(x=>{if(ok(x.id)&&!score.has(x.id)){score.set(x.id,1);why.set(x.id,"New on AAMORA")}});
+  }
+  const ids=[...score.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
+  if(!ids.length)return [];
+  const {data:ps}=await sb.from("profiles").select("id,username,full_name,avatar_url").in("id",ids);
+  const by=new Map((ps||[]).map(p=>[p.id,p]));
+  return ids.map(id=>by.get(id)?Object.assign({},by.get(id),{why:why.get(id)}):null).filter(Boolean);
+}
+async function suggestPostsData(rel){
+  const m=uid(),{mine,blocked}=rel;
+  const lk=await sb.from("likes").select("post_id,posts(caption)").eq("user_id",m).limit(80);
+  const tags=new Map(),likedIds=new Set((lk.data||[]).map(x=>x.post_id));
+  (lk.data||[]).forEach(x=>{const c=((x.posts&&x.posts.caption)||"").toLowerCase();(c.match(/#[\p{L}\p{N}_]+/gu)||[]).forEach(t=>tags.set(t,(tags.get(t)||0)+1))});
+  const since=new Date(Date.now()-14*864e5).toISOString();
+  let q=sb.from("posts").select(SQ).eq("archived",false).or("media_type.is.null,media_type.neq.video").gt("created_at",since).neq("user_id",m).order("created_at",{ascending:false}).limit(80);
+  if(localStorage.getItem("aamora-hide-adult")==="1")q=q.eq("is_18_plus",false);
+  if(typeof schedQ==="function")q=schedQ(q);
+  const {data,error}=await q;if(error||!data)return [];
+  const now=Date.now(),seen=new Set();
+  return data.filter(p=>p.visibility==="public"&&!mine.has(p.user_id)&&!blocked.has(p.user_id)&&!likedIds.has(p.id)&&p.likes&&p.likes[0]&&p.comments&&p.comments[0])
+    .map(p=>{const own=((p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu)||[]).filter(t=>tags.has(t)).length,age=(now-new Date(p.created_at))/864e5/14;
+      return {p,s:p.likes[0].count*2+p.comments[0].count*3+own*4+5*Math.max(0,1-age)}})
+    .sort((a,b)=>b.s-a.s).filter(x=>!seen.has(x.p.user_id)&&seen.add(x.p.user_id)).slice(0,4).map(x=>x.p);
+}
+function peopleBox(list){
+  const d=document.createElement("section");d.id="sp-people";d.className="sp-box";
+  d.innerHTML=`<div class="sp-head"><b>People you may know</b><small>Suggested for you</small></div><div class="sp-row">`+list.map(p=>`<div class="sp-card"><button class="sp-x" data-spx="${p.id}" aria-label="Dismiss">✕</button><div class="sp-who" data-u="${p.id}">${av(p)}<b>${esc(p.username)}</b><small>${esc(p.full_name||"")}</small><em>${esc(p.why||"")}</em></div><button class="sp-follow" data-spf="${p.id}">Follow</button></div>`).join("")+`</div>`;
+  return d;
+}
+async function suggestions(){
+  if(!uid()||curTab()!=="home"||new URLSearchParams(location.search).get("post"))return;
+  const rel=await relations();
+  const [pp,sp]=await Promise.all([suggestPeopleData(rel).catch(()=>[]),suggestPostsData(rel).catch(()=>[])]);
+  const v=Q("#view");if(!v||curTab()!=="home")return;
+  v.querySelector("#sp-people")?.remove();v.querySelector("#sp-posts")?.remove();
+  const posts=[...v.querySelectorAll("article.post")];
+  let people=null,box=null;
+  if(pp.length){people=peopleBox(pp);const at=posts[1]||v.querySelector(".stories-shell");at?at.after(people):v.prepend(people)}
+  if(sp.length){
+    box=document.createElement("section");box.id="sp-posts";
+    box.innerHTML=`<div class="sp-title"><b>Suggested posts</b><small>Based on what you like</small></div>`+sp.map(p=>card(p,false)).join("");
+    const at=posts[4]||posts[posts.length-1]||people;at?at.after(box):v.append(box);
+  }
+}
+const baseHome2=home;
+home=async function(){const r=await baseHome2.apply(this,arguments);suggestions().catch(()=>{});return r};
+document.addEventListener("click",async e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const f=t.closest("[data-spf]");
+  if(f){const id=f.dataset.spf;f.disabled=true;
+    const r=await sb.from("follows").insert({following:id});
+    if(r.error&&r.error.code!=="23505"){f.disabled=false;return toast(r.error.message)}
+    f.textContent="Following ✓";f.classList.add("on");try{pushNotify("follow",id)}catch(_){}return}
+  const x=t.closest("[data-spx]");
+  if(x){dismiss(x.dataset.spx);const c=x.closest(".sp-card");if(c)c.remove()}
+});
 
 /* start once the user is signed in */
 const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);

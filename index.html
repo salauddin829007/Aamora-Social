@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>AAMORA Social</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#5b2be0">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,7 +17,7 @@
 :root[data-theme="light"]{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb}
 :root[data-theme="dark"]{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}
 *{box-sizing:border-box;margin:0}html,body{height:100%}
-body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:radial-gradient(1000px 600px at 20% 0,#6a2bd9,#2a0f7a 45%,#0d0a3a);display:flex;justify-content:center;align-items:center}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:#fff;display:flex;justify-content:center;align-items:center}
 button,input,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
 .ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -107,10 +107,10 @@ html.nav-right .nav .add,html.nav-left .nav .add{width:44px;height:44px;margin:0
 html.nav-right .nav .dot,html.nav-left .nav .dot{top:-2px;right:10px}
 }
 .acts .reaction-pop,.side .reaction-pop,.reaction-pop{gap:4px;padding:8px 10px}.acts .reaction-pop button,.side .reaction-pop button,.reaction-pop button{flex:none;display:block;width:auto;padding:5px 6px;font-size:32px;line-height:1.1;font-weight:400}
-#creator-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(1000px 600px at 20% 0,#6a2bd9,#2a0f7a 45%,#0d0a3a);color:#fff;text-align:center;pointer-events:none;animation:cfade .5s ease 1.7s forwards}
+#creator-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;color:#14122b;text-align:center;pointer-events:none;animation:cfade .35s ease .55s forwards}
 #creator-splash img.lg{width:84px;height:84px;border-radius:22px}#creator-splash .ap{font-size:26px;font-weight:800;letter-spacing:.3px}
 #creator-splash .by{margin-top:34px;font-size:12px;opacity:.7;letter-spacing:1px;text-transform:uppercase}
-#creator-splash .ph{position:relative;width:96px;height:96px;border-radius:50%;border:3px solid #ffffff55;background:#ffffff22;display:grid;place-items:center;font-size:30px;font-weight:800;overflow:hidden;padding:0}
+#creator-splash .ph{position:relative;width:96px;height:96px;border-radius:50%;border:3px solid #e8e8ef;background:#f4f4f8;display:grid;place-items:center;font-size:30px;font-weight:800;overflow:hidden;padding:0}
 #creator-splash .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #creator-splash .nm{font-size:20px;font-weight:700}
 @keyframes cfade{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#creator-splash{animation-duration:.01s}}
@@ -1346,7 +1346,7 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
 <div id="creator-splash"><img class="lg" src="icon.svg" alt=""><div class="ap">AAMORA Social</div><div class="by">Created by</div><div class="ph">SH<img src="creator.jpg" alt="" onerror="this.remove()"></div><div class="nm">Salauddin Hossen</div></div>
-<script>try{if(sessionStorage.getItem("aamora-cs"))document.getElementById("creator-splash").remove();else{sessionStorage.setItem("aamora-cs","1");setTimeout(function(){var e=document.getElementById("creator-splash");e&&e.remove()},2400)}}catch(_){}</script>
+<script>try{if(sessionStorage.getItem("aamora-cs"))document.getElementById("creator-splash").remove();else{sessionStorage.setItem("aamora-cs","1");setTimeout(function(){var e=document.getElementById("creator-splash");e&&e.remove()},950)}}catch(_){}</script>
 <script src="supabase.js"></script>
 <script>
 // 1) Paste your own values from Supabase > Project Settings > API

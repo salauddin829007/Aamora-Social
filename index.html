@@ -2380,7 +2380,7 @@ async function createAamoraGroup(){
  const {data:g,error}=await sb.from("group_chats").insert({name:name.trim().slice(0,70),created_by:me.id}).select().single();if(error)return toast(error.message);
  const ids=[me.id],wanted=raw.split(",").map(x=>x.trim().replace(/^@/,"").toLowerCase()).filter(Boolean);
  if(wanted.length){const {data:ps,error:pe}=await sb.from("profiles").select("id,username").in("username",wanted);if(pe)return toast(pe.message);for(const p of ps||[])if(!ids.includes(p.id))ids.push(p.id)}
- const {error:ie}=await sb.from("group_chat_members").insert(ids.map(user_id=>({group_chat_id:g.id,user_id,role:user_id===me.id?"admin":"member"})));if(ie)return toast(ie.message);toast("Group created");chat();
+ const {error:ownerErr}=await sb.from("group_chat_members").insert({group_chat_id:g.id,user_id:me.id,role:"admin"});if(ownerErr)return toast(ownerErr.message);const others=ids.filter(id=>id!==me.id);if(others.length){const {error:memberErr}=await sb.from("group_chat_members").insert(others.map(user_id=>({group_chat_id:g.id,user_id,role:"member"})));if(memberErr)return toast("Group created, but adding members failed: "+memberErr.message)}toast("Group created");chat();
 }
 async function openAamoraGroup(id){
  chatWith=null;const v=$("#view");v.innerHTML="<p>Loading group…</p>";

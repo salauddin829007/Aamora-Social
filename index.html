@@ -1790,6 +1790,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 </div>
 <div class="setting-group"><h4>Social features</h4>
 <button class="setting-row" id="friends"><span class="si">👥</span><span class="st"><b>Friends</b><small>Friend requests and friends list</small></span><span class="arr">›</span></button>
+<button class="setting-row" id="aamora-live-setting"><span class="si">🔴</span><span class="st"><b>AAMORA Live</b><small>See who is live and join live videos</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="groups"><span class="si">👨‍👩‍👧‍👦</span><span class="st"><b>Groups</b><small>Create and join communities</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="pages"><span class="si">📄</span><span class="st"><b>Pages</b><small>Create and follow pages</small></span><span class="arr">›</span></button>
 </div>
@@ -1830,6 +1831,7 @@ $s("#saver").onchange=e=>{localStorage.setItem("aamora-saver",e.target.value);to
 $s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Menu style changed")};
 $s("#notify").onclick=async()=>{if(isNative()){const r=await initPush(true);toast(r==="granted"?"Notifications are on":"Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");return}if(!("Notification" in window))return toast("This browser does not support notifications");if(Notification.permission==="denied")return toast("Allow notifications in your browser site settings");const permission=await Notification.requestPermission();toast(permission==="granted"?"Browser notifications allowed":permission==="denied"?"Notifications blocked":"No change");settings()};
 $s("#friends").onclick=()=>{s.remove();friendsPage()};
+$s("#aamora-live-setting").onclick=()=>{s.remove();if(typeof window.livePage==="function")window.livePage();else toast("AAMORA Live is loading. Please refresh and try again")};
 $s("#groups").onclick=()=>{s.remove();groupsPage()};
 $s("#pages").onclick=()=>{s.remove();pagesPage()};
 // Account deactivation and deletion handlers are attached inside the Account Information sheet above.

@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -6,14 +6,20 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Where password-reset links may send the user. Add more with the SITE_URLS secret (comma separated).
+const DEFAULT_SITE = "https://salauddin829007.github.io/Aamora-Social/";
+const SITES = (Deno.env.get("SITE_URLS") || DEFAULT_SITE).split(",").map((s) => s.trim()).filter(Boolean);
+
+const WINDOW_MIN = 15;
+const MAX_FAIL_PER_IDENT = 8;   // wrong passwords per username in 15 min
+const MAX_FAIL_PER_IP = 30;     // wrong passwords per IP in 15 min
+const MAX_RECOVER_PER_IP = 5;   // reset emails per IP per hour
+const MAX_RECOVER_PER_IDENT = 3;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { ...cors, "Content-Type": "application/json" },
-    });
-
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
@@ -22,67 +28,83 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
     const publicAuth = createClient(url, anonKey, { auth: { persistSession: false } });
+
     const body = await req.json();
     const action = String(body.action || "");
-    const identifier = String(body.identifier || "").trim();
+    const identifier = String(body.identifier || "").trim().slice(0, 120);
     if (!identifier) return json({ error: "Missing account identifier" }, 400);
 
-    // Looks through every page of users (the first 1000 are not enough once the app grows).
-    async function scanUsers(match: (u: { email?: string; phone?: string }) => boolean) {
-      for (let page = 1; page <= 50; page++) {
-        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error || !data?.users?.length) return null;
-        const hit = data.users.find(match);
-        if (hit) return hit;
-        if (data.users.length < 1000) return null;
-      }
-      return null;
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "unknown")
+      .split(",")[0].trim().slice(0, 64);
+    const identKey = identifier.toLowerCase();
+
+    const since = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    async function count(kind: string, col: "ip" | "identifier", val: string, minutes: number) {
+      const { count } = await admin.from("auth_attempts").select("id", { count: "exact", head: true })
+        .eq("kind", kind).eq(col, val).gte("created_at", since(minutes));
+      return count || 0;
+    }
+    async function record(kind: string) {
+      await admin.from("auth_attempts").insert({ kind, ip, identifier: identKey });
+      if (Math.random() < 0.02) await admin.rpc("purge_auth_attempts");
     }
 
-    async function findUser() {
-      if (identifier.includes("@")) {
-        return await scanUsers((u) => (u.email || "").toLowerCase() === identifier.toLowerCase());
-      }
-      if (/^\+?[0-9][0-9\s()-]{6,20}$/.test(identifier)) {
-        const phone = identifier.replace(/[\s()-]/g, "");
-        return await scanUsers((u) => u.phone === phone);
-      }
-      const username = identifier.toLowerCase().replace(/[^a-z0-9_.]/g, "");
+    // Find the auth user WITHOUT scanning every user: email/phone are tried directly,
+    // only usernames need one profiles lookup.
+    async function resolveCredentials(): Promise<{ email: string } | { phone: string } | null> {
+      if (identifier.includes("@")) return { email: identKey };
+      if (/^\+?[0-9][0-9\s()-]{6,20}$/.test(identifier)) return { phone: identifier.replace(/[\s()-]/g, "") };
+      const username = identKey.replace(/[^a-z0-9_.]/g, "");
+      if (!username) return null;
       const { data: profile } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
       if (!profile) return null;
       const { data } = await admin.auth.admin.getUserById(profile.id);
-      return data.user || null;
+      const u = data?.user;
+      if (!u) return null;
+      return u.email ? { email: u.email } : u.phone ? { phone: u.phone } : null;
     }
-
-    const user = await findUser();
 
     if (action === "login") {
       const password = String(body.password || "");
-      if (!user || password.length < 1) return json({ error: "Invalid login" }, 401);
-      const credentials = user.email
-        ? { email: user.email, password }
-        : user.phone
-          ? { phone: user.phone, password }
-          : null;
-      if (!credentials) return json({ error: "Invalid login" }, 401);
-      const { data, error } = await publicAuth.auth.signInWithPassword(credentials);
-      if (error || !data.session) return json({ error: "Invalid login" }, 401);
+      if (password.length < 1 || password.length > 200) return json({ error: "Invalid login" }, 401);
+
+      const [byIdent, byIp] = await Promise.all([
+        count("login_fail", "identifier", identKey, WINDOW_MIN),
+        count("login_fail", "ip", ip, WINDOW_MIN),
+      ]);
+      if (byIdent >= MAX_FAIL_PER_IDENT || byIp >= MAX_FAIL_PER_IP) {
+        return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      }
+
+      const credentials = await resolveCredentials();
+      if (!credentials) { await record("login_fail"); return json({ error: "Invalid login" }, 401); }
+      const { data, error } = await publicAuth.auth.signInWithPassword({ ...credentials, password } as any);
+      if (error || !data.session) { await record("login_fail"); return json({ error: "Invalid login" }, 401); }
       return json({ session: data.session });
     }
 
     if (action === "recover") {
-      // Never reveal whether an account exists or return its private email/phone.
-      if (user?.email) {
-        await publicAuth.auth.resetPasswordForEmail(user.email, {
-          redirectTo: String(body.redirectTo || url),
-        });
+      const generic = { message: "If the account exists and has an email, a reset link has been sent." };
+      const [byIp, byIdent] = await Promise.all([
+        count("recover", "ip", ip, 60),
+        count("recover", "identifier", identKey, 60),
+      ]);
+      if (byIp >= MAX_RECOVER_PER_IP || byIdent >= MAX_RECOVER_PER_IDENT) return json(generic); // silent: no info leak
+      await record("recover");
+
+      // Only allow redirects back to our own site(s).
+      const asked = String(body.redirectTo || "");
+      const redirectTo = SITES.find((s) => asked === s || asked.startsWith(s)) ? asked : SITES[0];
+
+      const credentials = await resolveCredentials();
+      if (credentials && "email" in credentials) {
+        await publicAuth.auth.resetPasswordForEmail(credentials.email, { redirectTo });
       }
-      return json({ message: "If the account exists and has an email, a reset link has been sent." });
+      return json(generic);
     }
 
     return json({ error: "Unsupported action" }, 400);
   } catch (_error) {
-    // Keep account lookup failures generic; do not expose user records or service details.
     return json({ error: "Request could not be completed" }, 400);
   }
 });

@@ -1,7 +1,7 @@
 // Sends a push notification (Firebase Cloud Messaging) to a phone, even when the app is closed.
 // The app calls this right after a real action (message, call, follow, friend request).
 // The function checks that the action really happened before it sends anything.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

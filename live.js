@@ -103,7 +103,7 @@ function liveCloseChannel(ch){try{if(ch&&typeof sb!=="undefined")sb.removeChanne
 function liveProfileName(p){return (p&& (p.full_name||p.username))||"AAMORA user"}
 function liveCommentHtml(c){return '<div class="live-comment"><b>'+esc(liveProfileName(c.profiles||c.profile||{}))+'</b>'+esc(c.body)+'</div>'}
 async function liveShareToGroup(streamId,title){
- const link=location.origin+location.pathname+"?live="+encodeURIComponent(streamId);
+ const link=location.origin+location.pathname;
  try{
   const memberships=await sb.from("group_members").select("group_id").eq("user_id",me.id);
   if(memberships.error)throw memberships.error;
@@ -118,7 +118,7 @@ async function liveShareToGroup(streamId,title){
   if(choice===null)return;
   const n=Number(choice),g=groups[n-1];
   if(!Number.isInteger(n)||!g){liveSay("সঠিক Group নম্বর দাও।");return}
-  const body="🔴 AAMORA LIVE NOW\\n"+(title||"AAMORA Live")+"\\n"+link+"\\nAAMORA Live খুলে Watch Live চাপো।";
+  const body="🔴 AAMORA LIVE NOW\\n"+(title||"AAMORA Live")+"\\n"+link+"\\nAAMORA Social → Settings → AAMORA Live থেকে live-টি খুঁজে Watch Live চাপো।";
   const sent=await sb.from("group_posts").insert({group_id:g.id,user_id:me.id,body});
   if(sent.error)throw sent.error;
   liveSay("Live link Group-এ শেয়ার হয়েছে: "+g.name);

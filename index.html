@@ -1518,7 +1518,7 @@ navOrbInit();
 }
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
-$("#top").innerHTML=L+(t==="me"?`<div class="tools"><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`:`<div class="tools"><button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button></div>`);paintUnread()}
+$("#top").innerHTML=L+(t==="me"?``:`<div class="tools"><button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`);paintUnread()}
 function go(t,arg){if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}

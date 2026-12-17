@@ -1323,6 +1323,25 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
 .reel .vprog.drag .vbar i{transition:none}
 .reel .vtime{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:6;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.75);font-variant-numeric:tabular-nums;pointer-events:none}
 </style>
+
+<style id="aamora-readable-fonts">
+/* Improve text readability without enlarging photos, videos, or icons */
+#view{font-size:16px}
+#view .mut{font-size:15px}
+#view small,#view .live-muted,#view .setting-note{font-size:max(13px,1em)}
+#view .story{font-size:14px}
+#view .ph small{font-size:13px}
+#view .stat{font-size:14px}
+#view .reaction-label{font-size:14px}
+#view .setting-group h4{font-size:13px}
+#view .setting-row b{font-size:15px}
+#view .setting-row small{font-size:13px}
+#view input,#view textarea,#view select{font-size:16px}
+.nav button{font-size:13px}
+@media(max-width:899px){
+ html.nav-right .nav button,html.nav-left .nav button{font-size:11px}
+}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
@@ -3329,5 +3348,5 @@ const boot2=setInterval(()=>{if(uid()){clearInterval(boot2);loadVerified().then(
 const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 })();
 </script>
-<script src="live.js?v=live-directory-1"></script>\n</body>
+<script src="live.js?v=readable-fonts-live-end-2"></script>\n</body>
 </html>

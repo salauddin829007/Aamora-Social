@@ -276,11 +276,11 @@ async function liveWatch(id){
  const s=r.data;
  if(s.status!=="live"&&s.replay_url){
   v.innerHTML=featureHead("Live Replay")+'<div class="live-wrap"><h3>'+esc(s.title)+'</h3><p class="live-muted">By '+esc(liveProfileName(s.profiles))+'</p><video class="live-replay" controls playsinline src="'+esc(s.replay_url)+'"></video><button class="go alt" id="live-back" style="margin-top:12px">Back to Live</button></div>';
-  backSettings();const b=$l("#live-back");if(b)b.onclick=livePage;return;
+  backSettings();const b=$l("#live-back");if(b)b.onclick=liveDirectory;return;
  }
  if(s.status!=="live"){liveSay("This live stream has ended.");return livePage()}
  v.innerHTML=featureHead("Watching Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="flex:1"><b>'+esc(s.title)+'</b><div class="live-muted">Live by '+esc(liveProfileName(s.profiles))+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><video id="live-remote-video" class="live-video" autoplay playsinline controls></video><div class="live-muted" id="live-watch-status" style="padding:8px 2px">Connecting to broadcaster…</div></div><h3>Live comments</h3><div class="live-comments" id="live-comments"><p class="live-muted">Loading comments…</p></div><div class="live-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…"><button id="live-comment-send">Send</button></div><button class="go alt" id="live-watch-back" style="margin-top:12px">Back to Live</button></div>';
- backSettings();const backBtn=$l("#backsettings");if(backBtn)backBtn.onclick=()=>{liveLeaveViewer();livePage()};
+ backSettings();const backBtn=$l("#backsettings");if(backBtn)backBtn.onclick=()=>{liveLeaveViewer();liveDirectory()};
  const remote=$l("#live-remote-video"),watchStatus=$l("#live-watch-status"),comments=$l("#live-comments");
  const viewerKey="viewer-"+me.id+"-"+Math.random().toString(36).slice(2),hostKey="host-"+id+"-"+s.host_id;
  const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:viewerKey}}});
@@ -316,7 +316,7 @@ async function liveWatch(id){
  st.commentChannel=commentChannel;
  const send=async()=>{const input=$l("#live-comment-input"),body=input.value.trim();if(!body)return;input.disabled=true;const x=await sb.from("live_comments").insert({stream_id:id,user_id:me.id,body});input.disabled=false;if(x.error)liveSay(x.error.message);else input.value=""};
  $l("#live-comment-send").onclick=send;$l("#live-comment-input").onkeydown=e=>{if(e.key==="Enter")send()};
- $l("#live-watch-back").onclick=()=>{liveLeaveViewer();livePage()};
+ $l("#live-watch-back").onclick=()=>{liveLeaveViewer();liveDirectory()};
 }
 function liveLeaveViewer(){
  const st=viewerSession;if(!st)return;

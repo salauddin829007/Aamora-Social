@@ -34,7 +34,8 @@ async function livePage(){
   go.disabled=true;cam.disabled=true;status.textContent="Connecting to AAMORA Live…";
   try{
    const title=$l("#live-title").value.trim()||"AAMORA Live";
-   let id=null;\n   const ins=await sb.from("live_streams").insert({host_id:me.id,title:title,status:"ended",heartbeat_at:new Date().toISOString()}).select("id").single();
+   let id=null;
+   const ins=await sb.from("live_streams").insert({host_id:me.id,title:title,status:"ended",heartbeat_at:new Date().toISOString()}).select("id").single();
    if(ins.error)throw ins.error;
    id=ins.data.id;const hostKey="host-"+id+"-"+me.id;
    const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:hostKey}}});
@@ -61,7 +62,7 @@ async function livePage(){
    cam.style.display="none";go.style.display="none";stop.style.display="none";
    const float=document.createElement("button");float.className="live-float";float.id="live-float-control";float.textContent="🔴 LIVE · End";float.onclick=()=>endAamoraLive(true);document.body.appendChild(float);
    liveSay("AAMORA Live started!");
-  }catch(e){console.error(e);await sb.from("live_streams").delete().eq("host_id",me.id).eq("status","ended").order("created_at",{ascending:false}).limit(1);stopPreview();status.textContent="Could not start live: "+liveErr(e);liveSay("Could not start live: "+liveErr(e))}
+  }catch(e){console.error(e);if(id)await sb.from("live_streams").delete().eq("id",id).eq("host_id",me.id);stopPreview();status.textContent="Could not start live: "+liveErr(e);liveSay("Could not start live: "+liveErr(e))}
  };
  await liveLoadList();
 }
@@ -134,7 +135,7 @@ async function liveWatch(id){
  }
  if(s.status!=="live"){liveSay("This live stream has ended.");return livePage()}
  v.innerHTML=featureHead("Watching Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="flex:1"><b>'+esc(s.title)+'</b><div class="live-muted">Live by '+esc(liveProfileName(s.profiles))+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><video id="live-remote-video" class="live-video" autoplay playsinline controls></video><div class="live-muted" id="live-watch-status" style="padding:8px 2px">Connecting to broadcaster…</div></div><h3>Live comments</h3><div class="live-comments" id="live-comments"><p class="live-muted">Loading comments…</p></div><div class="live-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…"><button id="live-comment-send">Send</button></div><button class="go alt" id="live-watch-back" style="margin-top:12px">Back to Live</button></div>';
- backSettings();
+ backSettings();const backBtn=$l("#backsettings");if(backBtn)backBtn.onclick=()=>{liveLeaveViewer();livePage()};
  const remote=$l("#live-remote-video"),watchStatus=$l("#live-watch-status"),comments=$l("#live-comments");
  const viewerKey="viewer-"+me.id+"-"+Math.random().toString(36).slice(2),hostKey="host-"+id+"-"+s.host_id;
  const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:viewerKey}}});

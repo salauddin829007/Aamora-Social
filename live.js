@@ -102,13 +102,44 @@ function livePeerConfig(){return (typeof ICE_CFG!=="undefined"&&ICE_CFG)||(typeo
 function liveCloseChannel(ch){try{if(ch&&typeof sb!=="undefined")sb.removeChannel(ch)}catch(_){}}
 function liveProfileName(p){return (p&& (p.full_name||p.username))||"AAMORA user"}
 function liveCommentHtml(c){return '<div class="live-comment"><b>'+esc(liveProfileName(c.profiles||c.profile||{}))+'</b>'+esc(c.body)+'</div>'}
+async function liveShareToGroup(streamId,title){
+ const link=location.origin+location.pathname+"?live="+encodeURIComponent(streamId);
+ try{
+  const memberships=await sb.from("group_members").select("group_id").eq("user_id",me.id);
+  if(memberships.error)throw memberships.error;
+  const ids=(memberships.data||[]).map(x=>x.group_id);
+  if(!ids.length){liveSay("তুমি এখনো কোনো Group-এর সদস্য নও।");return}
+  const gr=await sb.from("groups").select("id,name").in("id",ids).order("name");
+  if(gr.error)throw gr.error;
+  const groups=gr.data||[];
+  if(!groups.length){liveSay("কোনো Group পাওয়া যায়নি।");return}
+  const menu=groups.map((g,i)=>(i+1)+". "+g.name).join("\\n");
+  const choice=prompt("কোন Group-এ Live শেয়ার করবে? নম্বর লিখো:\\n"+menu);
+  if(choice===null)return;
+  const n=Number(choice),g=groups[n-1];
+  if(!Number.isInteger(n)||!g){liveSay("সঠিক Group নম্বর দাও।");return}
+  const body="🔴 AAMORA LIVE NOW\\n"+(title||"AAMORA Live")+"\\n"+link+"\\nAAMORA Live খুলে Watch Live চাপো।";
+  const sent=await sb.from("group_posts").insert({group_id:g.id,user_id:me.id,body});
+  if(sent.error)throw sent.error;
+  liveSay("Live link Group-এ শেয়ার হয়েছে: "+g.name);
+ }catch(e){liveSay("Group-এ Live শেয়ার করা যায়নি: "+liveErr(e))}
+}
 async function livePage(){
  const v=$("#view");if(!v||!me)return;
- v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters"></div><div class="live-adjustments" id="live-adjustments"><div class="live-adjust-title">✨ Beauty &amp; image tuning</div><label>Beauty <output id="live-beauty-value">0</output><input id="live-beauty" type="range" min="0" max="100" value="0"></label><label>Smoothness <output id="live-smooth-value">0</output><input id="live-smooth" type="range" min="0" max="100" value="0"></label><label>Sharpness <output id="live-sharp-value">0</output><input id="live-sharp" type="range" min="0" max="100" value="0"></label></div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go alt" id="live-switch" disabled>Switch camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><button class="go" id="live-end" style="display:none;background:#d71943;color:#fff">End Live</button><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p><p id="live-duration" class="live-muted" style="display:none;font-size:15px;font-weight:800;color:#e11d48">LIVE · 00:00</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
+ v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters"></div><div class="live-adjustments" id="live-adjustments"><div class="live-adjust-title">✨ Beauty &amp; image tuning</div><label>Beauty <output id="live-beauty-value">0</output><input id="live-beauty" type="range" min="0" max="100" value="0"></label><label>Smoothness <output id="live-smooth-value">0</output><input id="live-smooth" type="range" min="0" max="100" value="0"></label><label>Sharpness <output id="live-sharp-value">0</output><input id="live-sharp" type="range" min="0" max="100" value="0"></label></div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go alt" id="live-switch" disabled>Switch camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><button class="go" id="live-end" style="display:none;background:#d71943;color:#fff">End Live</button><div class="live-actions" id="live-host-tools" style="display:none"><button class="go alt" id="live-voice-mute">🎙️ Voice On</button><button class="go alt" id="live-share">↗ Share Live</button></div><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p><p id="live-duration" class="live-muted" style="display:none;font-size:15px;font-weight:800;color:#e11d48">LIVE · 00:00</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
  const filterMount=$l("#live-filters");if(filterMount)filterMount.innerHTML=AAMORA_FILTERS.map(f=>'<button type="button" data-live-filter="'+f.id+'">'+f.name+'</button>').join("");
  backSettings();
  let preview=null,filtered=null,selectedFilter="none",cameraFacing="user";
   const endBtn=$l("#live-end");if(endBtn)endBtn.onclick=()=>{endBtn.disabled=true;endAamoraLive(true)};
+ const voiceBtn=$l("#live-voice-mute"),shareBtn=$l("#live-share");
+ let voiceMuted=false;
+ if(voiceBtn)voiceBtn.onclick=()=>{
+  voiceMuted=!voiceMuted;
+  (preview?preview.getAudioTracks():[]).forEach(t=>t.enabled=!voiceMuted);
+  voiceBtn.textContent=voiceMuted?"🔇 Voice Muted":"🎙️ Voice On";
+ };
+ if(shareBtn)shareBtn.onclick=()=>hostSession&&liveShareToGroup(hostSession.id,$l("#live-title").value.trim());
+
  const cam=$l("#live-camera"),go=$l("#live-start"),stop=$l("#live-stop-preview"),video=$l("#live-local-preview"),status=$l("#live-status"),switchCam=$l("#live-switch");
  const filterBox=$l("#live-filters");if(filterBox)filterBox.querySelectorAll("[data-live-filter]").forEach(b=>b.onclick=()=>{selectedFilter=b.dataset.liveFilter;filterBox.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(filtered)filtered.setFilter(selectedFilter);updateAdjust()});
  const adjust={beauty:0,smooth:0,sharp:0};
@@ -189,7 +220,7 @@ async function livePage(){
    }else state.saveReplay=false;
    state.heartbeat=setInterval(()=>{sb.from("live_streams").update({heartbeat_at:new Date().toISOString()}).eq("id",state.id).eq("host_id",me.id).then(()=>{})},30000);
    video.muted=true;status.textContent="You are LIVE. Viewers can join and comment below.";
-   cam.style.display="none";go.style.display="none";stop.style.display="none";if(switchCam)switchCam.style.display="none";if(endBtn)endBtn.style.display="block";
+   cam.style.display="none";go.style.display="none";stop.style.display="none";if(switchCam)switchCam.style.display="none";if(endBtn)endBtn.style.display="block";const hostTools=$l("#live-host-tools");if(hostTools)hostTools.style.display="flex";
    liveSay("AAMORA Live started!");
   }catch(e){console.error(e);if(id)await sb.from("live_streams").delete().eq("id",id).eq("host_id",me.id);stopPreview();status.textContent="Could not start live: "+liveErr(e);liveSay("Could not start live: "+liveErr(e))}
  };
@@ -302,9 +333,12 @@ async function liveWatch(id){
   backSettings();const b=$l("#live-back");if(b)b.onclick=liveDirectory;return;
  }
  if(s.status!=="live"){liveSay("This live stream has ended.");return livePage()}
- v.innerHTML=featureHead("Watching Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="flex:1"><b>'+esc(s.title)+'</b><div class="live-muted">Live by '+esc(liveProfileName(s.profiles))+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><video id="live-remote-video" class="live-video" autoplay playsinline controls></video><div class="live-muted" id="live-watch-status" style="padding:8px 2px">Connecting to broadcaster…</div></div><h3>Live comments</h3><div class="live-comments" id="live-comments"><p class="live-muted">Loading comments…</p></div><div class="live-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…"><button id="live-comment-send">Send</button></div><button class="go alt" id="live-watch-back" style="margin-top:12px">Back to Live</button></div>';
+ v.innerHTML=featureHead("Watching Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="flex:1"><b>'+esc(s.title)+'</b><div class="live-muted">Live by '+esc(liveProfileName(s.profiles))+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><video id="live-remote-video" class="live-video" autoplay playsinline controls></video><button class="go alt" id="live-sound-mute" style="margin-top:8px">🔊 Sound On</button><div class="live-muted" id="live-watch-status" style="padding:8px 2px">Connecting to broadcaster…</div></div><h3>Live comments</h3><div class="live-comments" id="live-comments"><p class="live-muted">Loading comments…</p></div><div class="live-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…"><button id="live-comment-send">Send</button></div><button class="go alt" id="live-watch-back" style="margin-top:12px">Back to Live</button></div>';
  backSettings();const backBtn=$l("#backsettings");if(backBtn)backBtn.onclick=()=>{liveLeaveViewer();liveDirectory()};
  const remote=$l("#live-remote-video"),watchStatus=$l("#live-watch-status"),comments=$l("#live-comments");
+ const soundBtn=$l("#live-sound-mute");
+ if(soundBtn)soundBtn.onclick=()=>{remote.muted=!remote.muted;soundBtn.textContent=remote.muted?"🔇 Sound Muted":"🔊 Sound On"};
+
  const viewerKey="viewer-"+me.id+"-"+Math.random().toString(36).slice(2),hostKey="host-"+id+"-"+s.host_id;
  const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:viewerKey}}});
  const st={id:id,channel:ch,pc:null,viewerKey:viewerKey,hostKey:hostKey,pendingIce:[],commentChannel:null};viewerSession=st;

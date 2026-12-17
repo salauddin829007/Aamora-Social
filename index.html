@@ -2215,7 +2215,7 @@ function frameStudio(mode,keep){
 <div class="fs-row"><span>Zoom</span><input type="range" id="fs-zoom" min="1" max="3" step=".01" value="1"></div>
 ${mode==="post"?`<div class="fs-fmts">${[["1:1","Square"],["4:5","Portrait 4:5"],["9:16","Story 9:16"]].map(f=>`<button type="button" data-fmt="${f[0]}" class="${S.fmt===f[0]?"on":""}">${f[1]}</button>`).join("")}</div>`:""}
 <div class="fs-tabs" id="fs-tabs"></div><div class="fs-panel" id="fs-panel"></div>
-<div class="fs-actions"><button type="button" class="go" id="fs-use">${mode==="avatar"?"✅ Set as profile photo":"📝 Use in a new post"}</button><button type="button" class="go alt" id="fs-save">💾 Save this frame</button><button type="button" class="go alt" id="fs-dl">⬇ Download</button></div></div>`;
+<div class="fs-actions"><button type="button" class="go" id="fs-use">${mode==="avatar"?"✅ Set as profile photo":"📝 Use in a new post"}</button><button type="button" class="go alt" id="fs-save">💾 Save & Post</button><button type="button" class="go alt" id="fs-dl">⬇ Download</button></div></div>`;
  const root_=$("#fs"),cvEl=$("#fs-cv");
  const draw=()=>{const [W,H]=dims();if(cvEl.width!==W||cvEl.height!==H){cvEl.width=W;cvEl.height=H}fsRender(cvEl.getContext("2d"),S,img,W,H,{preview:true,sel})};
  const redraw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)};
@@ -2268,7 +2268,8 @@ ${mode==="post"?`<div class="fs-fmts">${[["1:1","Square"],["4:5","Portrait 4:5"]
   if(b.id==="fs-user")return addLayer("@"+(prof.username||"user"),false);
   if(b.id==="fs-dup"&&S.layers[sel]){const c=Object.assign({},S.layers[sel]);c.x=Math.min(.95,c.x+.06);c.y=Math.min(.95,c.y+.06);S.layers.push(c);sel=S.layers.length-1;renderPanel();return redraw()}
   if(b.id==="fs-del"&&S.layers[sel]){S.layers.splice(sel,1);sel=-1;renderPanel();return redraw()}
-  if(b.id==="fs-save"||b.id==="fs-save2")return saveFrame();
+  if(b.id==="fs-save2")return saveFrame();
+  if(b.id==="fs-save"){if(!img)return toast("Choose a photo first");b.disabled=true;try{const blob=await exportBlob("image/jpeg",.92);if(!blob)throw new Error("Could not create the framed image");window.__studioFile=new File([blob],"aamora-framed-"+Date.now()+".jpg",{type:"image/jpeg"});create("photo");return}catch(err){toast((err&&err.message)||"Could not prepare the post")}b.disabled=false;return}
   if(b.id==="fs-dl"){if(!img)return toast("Choose a photo first");const png=mode==="avatar",blob=await exportBlob(png?"image/png":"image/jpeg",.92,png?720:0);if(!blob)return toast("Could not create the image");const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="aamora-frame-"+Date.now()+(png?".png":".jpg");document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return}
   if(b.id==="fs-use"){if(!img)return toast("Choose a photo first");b.disabled=true;
    try{if(mode==="avatar"){const blob=await exportBlob("image/png",1,720);if(!blob)throw new Error("Could not create the image");const path=`${me.id}/avatar-${Date.now()}.png`,up=await sb.storage.from("media").upload(path,blob,{contentType:"image/png"});if(up.error)throw up.error;const {error}=await sb.from("profiles").update({avatar_url:sb.storage.from("media").getPublicUrl(path).data.publicUrl}).eq("id",me.id);if(error)throw error;toast("Profile photo updated");start();return}

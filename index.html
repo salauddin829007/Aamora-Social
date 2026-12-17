@@ -3315,9 +3315,9 @@ settings=function(){
   const anchor=sh.querySelector("#wbgroup");if(!anchor)return;
   const row=(id,i,t,d)=>`<button class="setting-row" id="${id}"><span class="si">${i}</span><span class="st"><b>${t}</b><small>${d}</small></span><span class="arr">›</span></button>`;
   const g=document.createElement("div");g.className="setting-group";g.id="toolsgroup";
-  g.innerHTML="<h4>AAMORA tools</h4>"+row("tl-events","📅","Events","Create events and RSVP")+row("tl-vault","🔐","Private Vault","PIN-locked photos & videos")+row("tl-cf","💚","Close friends","Choose who sees close-friends posts")+row("tl-np","🔔","Notification settings","Choose which alerts you get")+row("tl-vf","✔","Verified badge",verified.has(uid())?"You are verified":"Request a blue tick")+`<div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>Menus and buttons</small></span><select id="tl-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>`;
+  g.innerHTML="<h4>AAMORA tools</h4>"+row("tl-live","🔴","AAMORA Live","See who is live and join")+row("tl-events","📅","Events","Create events and RSVP")+row("tl-vault","🔐","Private Vault","PIN-locked photos & videos")+row("tl-cf","💚","Close friends","Choose who sees close-friends posts")+row("tl-np","🔔","Notification settings","Choose which alerts you get")+row("tl-vf","✔","Verified badge",verified.has(uid())?"You are verified":"Request a blue tick")+`<div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>Menus and buttons</small></span><select id="tl-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>`;
   anchor.parentElement.insertBefore(g,anchor);
-  g.querySelector("#tl-events").onclick=eventsSheet;g.querySelector("#tl-vault").onclick=vaultSheet;
+  g.querySelector("#tl-live").onclick=()=>{if(window.liveDirectory)window.liveDirectory();else say("AAMORA Live is loading. Try again.");};g.querySelector("#tl-events").onclick=eventsSheet;g.querySelector("#tl-vault").onclick=vaultSheet;
   g.querySelector("#tl-cf").onclick=closeFriendsSheet;g.querySelector("#tl-np").onclick=npSheet;g.querySelector("#tl-vf").onclick=verifySheet;
   const sel=g.querySelector("#tl-lang");sel.value=lang();
   sel.onchange=()=>{try{localStorage.setItem("aamora-lang",sel.value)}catch(_){}location.reload()};

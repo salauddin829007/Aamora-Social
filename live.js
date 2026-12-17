@@ -12,17 +12,37 @@ const AAMORA_FILTERS=[
 ];
 window.AAMORA_FILTERS=AAMORA_FILTERS;
 window.aamoraOpenCamera=async function(facing){
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("এই অ্যাপে Camera access পাওয়া যাচ্ছে না। অ্যাপের Camera permission চালু করে আবার চেষ্টা করো।");
- const options=[{facingMode:{ideal:facing||"user"},width:{ideal:1280},height:{ideal:1280}},{facingMode:{ideal:facing||"user"}},true];
- let last=null,stream=null;
- for(const video of options){try{stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});break}catch(e){last=e}}
- if(!stream)for(const video of options){try{stream=await navigator.mediaDevices.getUserMedia({video,audio:false});break}catch(e){last=e}}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("এই অ্যাপে Camera access পাওয়া যাচ্ছে না।");
+ const wanted=facing==="environment"?"environment":"user";
+ const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+ let devices=[];
+ try{devices=await navigator.mediaDevices.enumerateDevices()}catch(_){}
+ const cams=devices.filter(d=>d.kind==="videoinput");
+ const back=cams.find(d=>/back|rear|environment|facing back/i.test(d.label));
+ const front=cams.find(d=>/front|user|facing front/i.test(d.label));
+ const chosen=wanted==="environment"?back:front;
+ const attempts=[];
+ if(chosen&&chosen.deviceId)attempts.push({deviceId:{exact:chosen.deviceId}});
+ attempts.push({facingMode:{exact:wanted},width:{ideal:720},height:{ideal:1280}});
+ attempts.push({facingMode:{ideal:wanted},width:{ideal:720},height:{ideal:1280}});
+ if(wanted==="user")attempts.push({facingMode:{ideal:"user"}});
+ let stream=null,last=null;
+ for(const video of attempts){
+  try{stream=await navigator.mediaDevices.getUserMedia({video,audio});break}catch(e){last=e}
+ }
+ if(!stream&&wanted==="environment"){
+  try{
+   const now=await navigator.mediaDevices.enumerateDevices();
+   const candidates=now.filter(d=>d.kind==="videoinput");
+   const rear=candidates.find(d=>/back|rear|environment|facing back/i.test(d.label));
+   if(rear)stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:rear.deviceId}},audio});
+  }catch(e){last=e}
+ }
  if(!stream){
   const n=last&&last.name;
-  if(n==="NotFoundError"||n==="DevicesNotFoundError")throw new Error("এই ডিভাইসে Camera পাওয়া যায়নি। অন্য Camera অ্যাপ বন্ধ করে আবার চেষ্টা করো, অথবা ফোনের Camera permission পরীক্ষা করো।");
-  if(n==="NotAllowedError"||n==="PermissionDeniedError")throw new Error("Camera permission বন্ধ আছে। Android Settings → Apps → AAMORA Social → Permissions থেকে Camera Allow করো।");
-  if(n==="NotReadableError"||n==="TrackStartError")throw new Error("Camera অন্য কোনো অ্যাপ ব্যবহার করছে। অন্য Camera অ্যাপ বন্ধ করে আবার চেষ্টা করো।");
-  throw last||new Error("Camera চালু করা যায়নি।");
+  if(n==="NotAllowedError"||n==="PermissionDeniedError")throw new Error("Android Settings → Apps → AAMORA Social → Permissions থেকে Camera Allow করো।");
+  if(n==="NotReadableError"||n==="TrackStartError")throw new Error("Camera অন্য অ্যাপ ব্যবহার করছে। অন্য Camera অ্যাপ বন্ধ করে আবার চেষ্টা করো।");
+  throw last||new Error(wanted==="environment"?"Back camera পাওয়া যায়নি।":"Front camera পাওয়া যায়নি।");
  }
  if(!stream.getAudioTracks().length){try{const a=await navigator.mediaDevices.getUserMedia({audio:true,video:false});a.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(_){}}
  return stream;
@@ -41,7 +61,7 @@ const MAX_LIVE_VIEWERS=4;
 let hostSession=null,viewerSession=null;
 const liveTopic=id=>"aamora-live-"+id;
 const liveStyle=document.createElement("style");
-liveStyle.textContent=".live-wrap{padding:14px}.live-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:12px 0;background:var(--bg)}.live-card-top{display:flex;align-items:center;gap:10px;padding:12px}.live-tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 10px;background:#ffe8ed;color:#d71943;font-size:11px;font-weight:800}.live-dot{width:7px;height:7px;border-radius:50%;background:#ef234e;display:inline-block}.live-video{display:block;width:100%;height:auto;max-height:68vh;aspect-ratio:9/16;object-fit:contain;background:#050505;border-radius:14px}.live-actions{display:flex;gap:8px;margin:10px 0}.live-actions>*{flex:1}.live-comments{border:1px solid var(--line);border-radius:14px;max-height:230px;overflow:auto;padding:8px;margin:10px 0}.live-comment{padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px;word-break:break-word}.live-comment:last-child{border:0}.live-comment b{margin-right:6px}.live-compose{display:flex;gap:8px}.live-compose input{flex:1;min-width:0;padding:11px;border-radius:20px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}.live-compose button{padding:0 16px;border-radius:20px;background:var(--brand);color:white;font-weight:700}.live-float{position:fixed;right:14px;bottom:85px;z-index:9999;background:#d71943;color:white;padding:10px 14px;border-radius:24px;box-shadow:0 6px 20px #0005;font-weight:800}.live-muted{font-size:12px;color:var(--mute);line-height:1.5}.live-filters{display:flex;gap:7px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.live-filters button{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--chip);color:var(--ink);font-size:12px}.live-filters button.on{background:var(--brand);color:#fff;border-color:transparent}.live-replay{width:100%;max-height:65vh;background:#000;border-radius:14px}";
+liveStyle.textContent=".live-wrap{padding:14px}.live-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:12px 0;background:var(--bg)}.live-card-top{display:flex;align-items:center;gap:10px;padding:12px}.live-tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 10px;background:#ffe8ed;color:#d71943;font-size:11px;font-weight:800}.live-dot{width:7px;height:7px;border-radius:50%;background:#ef234e;display:inline-block}.live-video{display:block;width:100%;height:min(68vh,620px);min-height:320px;aspect-ratio:9/16;object-fit:cover;object-position:center;background:#050505;border-radius:14px}.live-actions{display:flex;gap:8px;margin:10px 0}.live-actions>*{flex:1}.live-comments{border:1px solid var(--line);border-radius:14px;max-height:230px;overflow:auto;padding:8px;margin:10px 0}.live-comment{padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px;word-break:break-word}.live-comment:last-child{border:0}.live-comment b{margin-right:6px}.live-compose{display:flex;gap:8px}.live-compose input{flex:1;min-width:0;padding:11px;border-radius:20px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}.live-compose button{padding:0 16px;border-radius:20px;background:var(--brand);color:white;font-weight:700}.live-float{position:fixed;right:14px;bottom:85px;z-index:9999;background:#d71943;color:white;padding:10px 14px;border-radius:24px;box-shadow:0 6px 20px #0005;font-weight:800}.live-muted{font-size:12px;color:var(--mute);line-height:1.5}.live-filters{display:flex;gap:7px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.live-filters button{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--chip);color:var(--ink);font-size:12px}.live-filters button.on{background:var(--brand);color:#fff;border-color:transparent}.live-replay{width:100%;max-height:65vh;background:#000;border-radius:14px}";
 document.head.appendChild(liveStyle);
 function liveSay(m){if(typeof toast==="function")toast(m);else alert(m)}
 function liveErr(e){return e&&e.message?e.message:String(e||"Unknown error")}
@@ -63,11 +83,29 @@ async function livePage(){
  cam.onclick=async()=>{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSay("Camera is not supported here. Open AAMORA using HTTPS.");
   cam.disabled=true;
-  try{cameraFacing="user";preview=await window.aamoraOpenCamera(cameraFacing);video.srcObject=preview;video.style.transform="scaleX(-1)";await video.play().catch(()=>{});go.disabled=false;if(switchCam)switchCam.disabled=false;stop.style.display="block";status.textContent="Camera and microphone are ready. Press Go Live to start broadcasting."}
+  try{cameraFacing="user";preview=await window.aamoraOpenCamera(cameraFacing);video.srcObject=preview;video.style.aspectRatio="9 / 16";video.style.objectFit="cover";video.style.transform="scaleX(-1)";await video.play().catch(()=>{});go.disabled=false;if(switchCam)switchCam.disabled=false;stop.style.display="block";status.textContent="Camera and microphone are ready. Press Go Live to start broadcasting."}
   catch(e){cam.disabled=false;liveSay("Camera/microphone permission failed: "+liveErr(e))}
  };
  stop.onclick=stopPreview;
- if(switchCam)switchCam.onclick=async()=>{if(!preview||hostSession)return;switchCam.disabled=true;go.disabled=true;try{const old=preview;const nextFacing=cameraFacing==="user"?"environment":"user";const next=await window.aamoraOpenCamera(nextFacing);old.getTracks().forEach(t=>t.stop());preview=next;cameraFacing=nextFacing;video.srcObject=next;video.style.transform=cameraFacing==="user"?"scaleX(-1)":"none";await video.play().catch(()=>{});go.disabled=false;status.textContent=(cameraFacing==="user"?"Front":"Back")+" camera ready. Press Go Live to start broadcasting."}catch(e){go.disabled=false;liveSay("Could not switch camera: "+liveErr(e))}finally{switchCam.disabled=false}};
+ if(switchCam)switchCam.onclick=async()=>{
+  if(!preview||hostSession)return;
+  switchCam.disabled=true;go.disabled=true;
+  const old=preview,oldFacing=cameraFacing,nextFacing=oldFacing==="user"?"environment":"user";
+  try{
+   old.getTracks().forEach(t=>t.stop());
+   preview=null;
+   await new Promise(resolve=>setTimeout(resolve,250));
+   const next=await window.aamoraOpenCamera(nextFacing);
+   preview=next;cameraFacing=nextFacing;video.srcObject=next;
+   video.style.transform=cameraFacing==="user"?"scaleX(-1)":"none";
+   await video.play().catch(()=>{});
+   go.disabled=false;
+   status.textContent=(cameraFacing==="user"?"Front":"Back")+" camera ready. Press Go Live to start broadcasting.";
+  }catch(e){
+   try{preview=await window.aamoraOpenCamera(oldFacing);cameraFacing=oldFacing;video.srcObject=preview;video.style.transform=oldFacing==="user"?"scaleX(-1)":"none";await video.play().catch(()=>{});go.disabled=false}catch(_){preview=null;go.disabled=true;video.srcObject=null;cam.disabled=false}
+   liveSay("Could not switch to "+(nextFacing==="environment"?"back":"front")+" camera: "+liveErr(e));
+  }finally{switchCam.disabled=false}
+ };
  go.onclick=async()=>{
   if(!preview)return;
   go.disabled=true;cam.disabled=true;status.textContent="Connecting to AAMORA Live…";

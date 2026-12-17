@@ -34,9 +34,9 @@ async function livePage(){
   go.disabled=true;cam.disabled=true;status.textContent="Connecting to AAMORA Live…";
   try{
    const title=$l("#live-title").value.trim()||"AAMORA Live";
-   const ins=await sb.from("live_streams").insert({host_id:me.id,title:title,status:"ended"}).select("id").single();
+   let id=null;\n   const ins=await sb.from("live_streams").insert({host_id:me.id,title:title,status:"ended",heartbeat_at:new Date().toISOString()}).select("id").single();
    if(ins.error)throw ins.error;
-   const id=ins.data.id,hostKey="host-"+id+"-"+me.id;
+   id=ins.data.id;const hostKey="host-"+id+"-"+me.id;
    const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:hostKey}}});
    const state={id:id,hostKey:hostKey,stream:preview,channel:ch,pcs:new Map(),recorder:null,chunks:[],saveReplay:$l("#live-save-replay").checked,ending:false,heartbeat:null,limitTimer:null};
    ch.on("broadcast",{event:"signal"},async({payload})=>{try{await liveHostSignal(state,payload)}catch(e){console.warn("Live signal:",e)}});
@@ -56,7 +56,7 @@ async function livePage(){
      state.limitTimer=setTimeout(()=>endAamoraLive(true),10*60*1000);
     }catch(e){state.saveReplay=false;liveSay("Live started, but replay recording is unavailable on this device.")}
    }else state.saveReplay=false;
-   state.heartbeat=setInterval(()=>{sb.from("live_streams").update({started_at:state.startedAt||new Date().toISOString()}).eq("id",state.id).eq("host_id",me.id).then(()=>{})},60000);
+   state.heartbeat=setInterval(()=>{sb.from("live_streams").update({heartbeat_at:new Date().toISOString()}).eq("id",state.id).eq("host_id",me.id).then(()=>{})},30000);
    video.muted=true;status.textContent="You are LIVE. Viewers can join and comment below.";
    cam.style.display="none";go.style.display="none";stop.style.display="none";
    const float=document.createElement("button");float.className="live-float";float.id="live-float-control";float.textContent="🔴 LIVE · End";float.onclick=()=>endAamoraLive(true);document.body.appendChild(float);
@@ -69,7 +69,7 @@ async function liveLoadList(){
  const box=$l("#live-list");if(!box)return;
  const r=await sb.from("live_streams").select("id,host_id,title,status,replay_url,replay_type,started_at,created_at,profiles!live_streams_host_id_fkey(username,full_name,avatar_url)").or("status.eq.live,replay_url.not.is.null").order("started_at",{ascending:false}).limit(30);
  if(r.error){box.innerHTML='<p class="mut">Live list error: '+esc(r.error.message)+'</p>';return}
- const rows=r.data||[];
+ const rows=(r.data||[]).filter(x=>x.status!=="live"||Date.now()-Date.parse(x.heartbeat_at||x.started_at)<120000);
  box.innerHTML=rows.map(x=>'<div class="live-card"><div class="live-card-top"><div style="flex:1;min-width:0"><b>'+esc(x.title)+'</b><div class="live-muted">'+esc(liveProfileName(x.profiles))+' · '+new Date(x.started_at||x.created_at).toLocaleString()+'</div></div>'+(x.status==="live"?'<span class="live-tag"><i class="live-dot"></i> LIVE</span>':'<span class="live-tag" style="background:var(--chip);color:var(--mute)">REPLAY</span>')+'</div><div style="padding:0 12px 12px"><button class="go" data-live-open="'+x.id+'">'+(x.status==="live"?(x.host_id===me.id?"Manage live":"Watch live"):"▶ Watch replay")+'</button></div></div>').join("")||'<p class="mut">No live videos right now. Start the first live video!</p>';
  box.querySelectorAll("[data-live-open]").forEach(b=>b.onclick=()=>liveWatch(Number(b.dataset.liveOpen)));
 }
@@ -178,7 +178,7 @@ function liveLeaveViewer(){
  liveCloseChannel(st.channel);liveCloseChannel(st.commentChannel);viewerSession=null;
 }
 window.addEventListener("pagehide",()=>{
- if(hostSession){try{hostSession.stream.getTracks().forEach(t=>t.stop());hostSession.channel.untrack();sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",hostSession.id).eq("host_id",me.id)}catch(_){}}
+ if(hostSession){try{clearInterval(hostSession.heartbeat);clearTimeout(hostSession.limitTimer);hostSession.stream.getTracks().forEach(t=>t.stop());hostSession.channel.untrack();sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),heartbeat_at:new Date().toISOString()}).eq("id",hostSession.id).eq("host_id",me.id)}catch(_){}}
  if(viewerSession)liveLeaveViewer();
 });
 window.livePage=livePage;

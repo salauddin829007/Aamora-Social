@@ -110,7 +110,7 @@ async function livePage(){
  let preview=null,filtered=null,selectedFilter="none",cameraFacing="user";
   const endBtn=$l("#live-end");if(endBtn)endBtn.onclick=()=>{endBtn.disabled=true;endAamoraLive(true)};
  const cam=$l("#live-camera"),go=$l("#live-start"),stop=$l("#live-stop-preview"),video=$l("#live-local-preview"),status=$l("#live-status"),switchCam=$l("#live-switch");
- const filterBox=$l("#live-filters");if(filterBox)filterBox.querySelectorAll("[data-live-filter]").forEach(b=>b.onclick=()=>{selectedFilter=b.dataset.liveFilter;filterBox.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(filtered)filtered.setFilter(selectedFilter);video.style.filter=(AAMORA_FILTERS.find(x=>x.id===selectedFilter)||AAMORA_FILTERS[0]).css});
+ const filterBox=$l("#live-filters");if(filterBox)filterBox.querySelectorAll("[data-live-filter]").forEach(b=>b.onclick=()=>{selectedFilter=b.dataset.liveFilter;filterBox.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(filtered)filtered.setFilter(selectedFilter);updateAdjust()});
  const adjust={beauty:0,smooth:0,sharp:0};
  const updateAdjust=()=>{
   const css=aamoraLiveAdjustFilter(adjust);

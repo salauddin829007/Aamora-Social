@@ -32,9 +32,9 @@ async function livePage(){
  go.onclick=async()=>{
   if(!preview)return;
   go.disabled=true;cam.disabled=true;status.textContent="Connecting to AAMORA Live…";
+  let id=null;
   try{
    const title=$l("#live-title").value.trim()||"AAMORA Live";
-   let id=null;
    const ins=await sb.from("live_streams").insert({host_id:me.id,title:title,status:"ended",heartbeat_at:new Date().toISOString()}).select("id").single();
    if(ins.error)throw ins.error;
    id=ins.data.id;const hostKey="host-"+id+"-"+me.id;

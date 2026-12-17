@@ -48,11 +48,33 @@ window.aamoraOpenCamera=async function(facing){
  return stream;
 };
 window.aamoraCreateFilteredStream=function(video,source,initial){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=480;canvas.height=854;
- let active=initial||"none",raf=0,closed=false;
- const draw=()=>{if(closed)return;if(video.videoWidth&&video.videoHeight){if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight}const f=AAMORA_FILTERS.find(x=>x.id===active)||AAMORA_FILTERS[0];ctx.filter=f.css==="none"?"none":f.css;ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.filter="none"}raf=requestAnimationFrame(draw)};
- const canvasStream=canvas.captureStream(15);source.getAudioTracks().forEach(t=>canvasStream.addTrack(t));raf=requestAnimationFrame(draw);
- return {stream:canvasStream,setFilter:id=>{active=id},stop:()=>{closed=true;if(raf)cancelAnimationFrame(raf);canvasStream.getVideoTracks().forEach(t=>t.stop())}};
+ const W=360,H=640,FPS=10,canvas=document.createElement("canvas");
+ canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
+ if(!ctx)throw new Error("Video processing is not supported on this device.");
+ let active=initial||"none",raf=0,closed=false,lastDraw=0;
+ const draw=now=>{
+  if(closed)return;
+  if(video.readyState>=2&&video.videoWidth&&video.videoHeight&&now-lastDraw>=100){
+   lastDraw=now;
+   try{
+    const vw=video.videoWidth,vh=video.videoHeight,scale=Math.max(W/vw,H/vh);
+    const sw=W/scale,sh=H/scale,sx=(vw-sw)/2,sy=(vh-sh)/2;
+    const f=AAMORA_FILTERS.find(x=>x.id===active)||AAMORA_FILTERS[0];
+    ctx.save();ctx.filter=f.css==="none"?"none":f.css;
+    ctx.drawImage(video,sx,sy,sw,sh,0,0,W,H);ctx.restore();
+   }catch(e){console.warn("Live frame render:",e)}
+  }
+  if(!closed)raf=requestAnimationFrame(draw);
+ };
+ const canvasStream=canvas.captureStream(FPS);
+ source.getAudioTracks().forEach(t=>canvasStream.addTrack(t));
+ raf=requestAnimationFrame(draw);
+ return {stream:canvasStream,setFilter:id=>{active=id},stop:()=>{
+  closed=true;if(raf)cancelAnimationFrame(raf);
+  try{ctx.clearRect(0,0,W,H)}catch(_){}
+  canvasStream.getTracks().forEach(t=>t.stop());
+ }};
 };
 (function(){
 "use strict";
@@ -134,10 +156,10 @@ async function livePage(){
    hostSession=state;state.startedAt=Date.now();const durationEl=$l("#live-duration");if(durationEl){durationEl.style.display="block";const tick=()=>{const sec=Math.floor((Date.now()-state.startedAt)/1000);durationEl.textContent="🔴 LIVE · "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")};tick();state.durationTimer=setInterval(tick,1000)}
    if(state.saveReplay&&window.MediaRecorder){
     try{let mime="";for(const m of ["video/webm;codecs=vp8,opus","video/webm"]){if(MediaRecorder.isTypeSupported(m)){mime=m;break}}
-     state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:280000,audioBitsPerSecond:48000});
+     state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:160000,audioBitsPerSecond:32000});
      state.recorder.ondataavailable=e=>{if(e.data&&e.data.size)state.chunks.push(e.data)};
      state.recordDone=new Promise(resolve=>{state.recorder.onstop=resolve});
-     state.recorder.start(1000);
+     state.recorder.start(5000);
      state.limitTimer=setTimeout(()=>endAamoraLive(true),10*60*1000);
     }catch(e){state.saveReplay=false;liveSay("Live started, but replay recording is unavailable on this device.")}
    }else state.saveReplay=false;

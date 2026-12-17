@@ -1563,7 +1563,7 @@ function adCard(a){
  return`<article class="post ad" data-ad="${a.id}"${a.post_id?` data-adpost="${a.post_id}"`:""}><div class="ph"><button class="post-menu" data-adhide="${a.id}" aria-label="Ad options">⋮</button>${av({username:a.advertiser,avatar_url:a.avatar_url})}<div class="who"><b>${esc(a.advertiser)}${a.verified?ADTICK:""}</b><small>Sponsored · 🌐</small></div></div>${a.headline?`<p class="cap">${esc(a.headline)}</p>`:""}${body}${eng}</article>`}
 async function adStats(list){const ids=[...new Set(list.filter(a=>a.post_id).map(a=>a.post_id))];if(!ids.length)return;try{const [r,m]=await Promise.all([sb.from("posts").select("id,likes(count),comments(count)").in("id",ids),mineLikes(ids)]);const by={};(r.data||[]).forEach(x=>by[x.id]=x);list.forEach(a=>{const x=by[a.post_id];a.hasStats=!!x;if(x){a.likeN=(x.likes&&x.likes[0]&&x.likes[0].count)||0;a.cmN=(x.comments&&x.comments[0]&&x.comments[0].count)||0;a.liked=m.has(a.post_id)}})}catch(_){}}
 function injectAds(v){adsLoad().then(async all=>{const hid=adHidden(),list=all.filter(a=>!hid.includes(String(a.id)));if(!list.length||!v||!v.isConnected)return;await adStats(list);if(!v.isConnected)return;[...v.querySelectorAll("article.post[data-post]:not(.ad)")].forEach((el,i)=>{const n=i+1;if(n%AD_EVERY)return;const nx=el.nextElementSibling;if(nx&&nx.classList.contains("ad"))return;el.insertAdjacentHTML("afterend",adCard(list[(n/AD_EVERY-1)%list.length]))})}).catch(()=>{})}
-function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
+function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
@@ -2267,7 +2267,7 @@ $("#view").innerHTML=`<div class="f create-studio create-editor"><div class="stu
 <div class="edrow" id="feelrow"><button type="button" data-feel="Feeling 😊 Happy">😊 Happy</button><button type="button" data-feel="Feeling 😍 Loved">😍 Loved</button><button type="button" data-feel="Feeling 🥳 Excited">🥳 Excited</button><button type="button" data-feel="Feeling 😇 Blessed">😇 Blessed</button><button type="button" data-feel="Feeling 😎 Cool">😎 Cool</button><button type="button" data-feel="Feeling 🙏 Thankful">🙏 Thankful</button><button type="button" data-feel="Feeling 😢 Sad">😢 Sad</button><button type="button" data-feel="Feeling 😡 Angry">😡 Angry</button><button type="button" data-feel="Feeling 😴 Tired">😴 Tired</button><button type="button" data-feel="Feeling 😋 Hungry">😋 Hungry</button></div>
 <input id="pfeel" maxlength="60" placeholder="😊 Feeling / activity (or type your own)">
 <input id="ptags" maxlength="160" placeholder="@ Tag usernames, comma separated">
-<select id="pvisibility" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);margin-bottom:10px;color:var(--ink)"><option value="public">🌐 Public — সবাই দেখতে পারবে</option><option value="friends">👥 Friends — শুধু বন্ধুরা</option><option value="only_me">🔒 Only Me — শুধু আমি</option></select>
+<select id="pvisibility" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);margin-bottom:10px;color:var(--ink)"><option value="public">🌐 Public — সবাই দেখতে পারবে</option><option value="friends">👥 Friends — শুধু বন্ধুরা</option><option value="circle">💚 Close friends — শুধু close friends</option><option value="only_me">🔒 Only Me — শুধু আমি</option></select>
 <label style="display:block;margin:8px 0;font-size:14px">⏰ Time capsule: publish later (optional)<input id="psched" type="datetime-local"></label>
 <label style="display:flex;gap:9px;align-items:center;margin:8px 0 12px;font-size:14px"><input id="adultflag" type="checkbox" style="width:19px;height:19px"> Mark this post 18+ / sensitive</label>${kind==="text"?"":`<label class="pick">${kind==="reel"?"🎬 Choose reel video":"📷 Choose photo"}<input id="cf" type="file" accept="${kind==="reel"?"video/*":"image/*"}" hidden></label>`}<div id="pv"></div>${kind==="reel"?"":`<label class="pick">🎵 Add music (optional, up to 10 MB)<input id="cm" type="file" accept="audio/*" hidden></label><input id="mtitle" maxlength="80" placeholder="Song title (optional)"><div id="mprev"></div><p style="font-size:12px;color:var(--mute);margin:0 0 10px">Only add music you have the right to share.</p>`}<section class="rights-panel"><b>© Rights & Originality Check</b><p>Confirm you own this media or have permission/licensing to share it. AAMORA checks exact file duplicates saved on this device; this is not a full copyright scan.</p><label><input id="rights-confirm" type="checkbox"> I own this content or have permission to share it.</label><small id="rights-status">Photo, video and music will be checked before upload.</small></section><button class="go" id="pb">Post</button></div>`;
 let f=null,orig=null,mf=null,tbg=null;$("#cback").onclick=()=>kind==="reel"?go("reels"):create();
@@ -2748,6 +2748,38 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-shop
 .sp-follow{margin-top:8px;width:100%;padding:8px 0;border:0;border-radius:12px;background:linear-gradient(105deg,#13bfc0,#5967e9);color:#fff;font-weight:800;font-size:13px}
 .sp-follow.on{background:var(--chip);color:var(--ink)}
 .sp-x{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--mute);font-size:13px;padding:4px}
+:root{--ok:#12805c;--warn:#b45309;--danger:#c62828;--accent:#13bfc0}
+:root[data-theme="dark"]{--ok:#4ade80;--warn:#fbbf24;--danger:#f87171}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ok:#4ade80;--warn:#fbbf24;--danger:#f87171}}
+:root[data-theme="light"]{--mute:#4b5d77}
+.vtick{vertical-align:-3px;margin-left:4px}
+.trbtn{display:block;margin:2px 14px 8px;padding:0;border:0;background:none;color:#159da8;font-size:12.5px;font-weight:700}
+.trout{background:var(--chip);border-radius:12px;padding:8px 10px!important;margin:0 14px 8px!important}
+.trend{margin:2px 0 12px}.trend>b{display:block;margin-bottom:6px}.trow{display:flex;gap:7px;flex-wrap:wrap}
+.tchip{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font-size:13px;font-weight:700}.tchip small{color:var(--mute);font-weight:600}
+.evcard{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:var(--card,var(--chip))}
+.evt{font-size:16px;display:block;margin-bottom:4px}.evmeta{font-size:13px;color:var(--mute);margin:2px 0}.evmeta a{color:#159da8}
+.evbtn{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}.evbtn button,.cfbtn{padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font-weight:700;font-size:13px}
+.evbtn button.on,.cfbtn.on{background:linear-gradient(105deg,#13bfc0,#5967e9);color:#fff;border-color:transparent}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.vcell{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--chip)}
+.vcell img,.vcell video{width:100%;height:100%;object-fit:cover;display:block}.vcell span{position:absolute;right:6px;bottom:4px;color:#fff;text-shadow:0 1px 3px #000}
+.vview{position:fixed;inset:0;z-index:100001;background:#000;display:flex;align-items:center;justify-content:center}
+.vview img,.vview video{max-width:100%;max-height:100%;object-fit:contain}
+.vx,.vdel{position:absolute;padding:10px 16px;border:0;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;top:calc(env(safe-area-inset-top,0px) + 14px)}
+.vx{left:14px}.vdel{right:14px}
+.sk-hide{display:none!important}.sk-wrap{padding:6px 12px}
+.sk-card{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.sk-row{display:flex;gap:10px;align-items:center;margin-bottom:12px}.sk-row>span{flex:1}
+.sk-av,.sk-l,.sk-img{display:block;background:linear-gradient(100deg,var(--chip) 30%,rgba(150,160,190,.28) 50%,var(--chip) 70%);background-size:220% 100%;animation:skshim 1.3s linear infinite;border-radius:10px}
+.sk-av{width:42px;height:42px;border-radius:50%}.sk-l{height:11px;margin:6px 0}.sk-img{height:170px;margin-top:10px;border-radius:14px}
+.w25{width:25%}.w40{width:40%}.w90{width:90%}@keyframes skshim{to{background-position:-220% 0}}
+.mut.empty-state{text-align:center;padding:30px 16px;font-size:14px}.mut.empty-state::before{content:"🌱";display:block;font-size:36px;margin-bottom:8px}
+@keyframes likepop{40%{transform:scale(1.4) rotate(-8deg)}100%{transform:scale(1)}}.likepop svg,.likepop .ic{animation:likepop .38s ease}
+#offbar{position:fixed;left:0;right:0;top:0;z-index:99995;padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 6px;text-align:center;font-size:12.5px;font-weight:700;background:#b45309;color:#fff}
+.stories .story .ring{position:relative;isolation:isolate;box-shadow:none}
+.stories .story .ring::before{content:"";position:absolute;inset:-3px;border-radius:50%;z-index:-1;background:conic-gradient(from 200deg,#13bfc0,#5967e9,#c35cf0,#ff7aa8,#13bfc0)}
+@media(prefers-reduced-motion:reduce){.sk-av,.sk-l,.sk-img,.likepop svg,.likepop .ic{animation:none}}
 .wbrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wbrow input[type=time],.wbrow select{background:var(--chip,#2a2650);color:inherit;border:1px solid var(--line,#444);border-radius:10px;padding:6px 8px}
 </style>
 <script id="aamora-patch">
@@ -2949,6 +2981,275 @@ document.addEventListener("click",async e=>{
   const x=t.closest("[data-spx]");
   if(x){dismiss(x.dataset.spx);const c=x.closest(".sp-card");if(c)c.remove()}
 });
+
+/* 6) AAMORA tools: verified badge, notification settings, trending, translate, events, vault, close friends, language, polish */
+const IN="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--chip);color:var(--ink);margin-bottom:10px;box-sizing:border-box";
+const back=t=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button type="button" data-tb class="setting-row" style="width:auto;padding:6px 14px;margin:0">‹</button><h3 style="margin:0">${t}</h3></div>`;
+const wireBack=s=>{const b=s.querySelector("[data-tb]");if(b)b.onclick=()=>settings()};
+const safeUrl=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:null}catch(_){return null}};
+const say=m=>{if(typeof toast==="function")toast(m)};
+
+/* --- verified badge --- */
+let verified=new Set();
+const TICK='<svg class="vtick" viewBox="0 0 24 24" width="15" height="15" aria-label="Verified"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+async function loadVerified(){try{const {data,error}=await sb.from("profiles").select("id").eq("is_verified",true).limit(3000);if(!error&&data)verified=new Set(data.map(x=>x.id))}catch(_){}}
+function badge(){
+  if(!verified.size)return;
+  document.querySelectorAll("[data-u]").forEach(el=>{
+    if(!verified.has(el.dataset.u))return;
+    const b=el.querySelector("b");if(b&&!b.dataset.vt){b.dataset.vt="1";b.insertAdjacentHTML("beforeend",TICK)}});
+}
+async function verifySheet(){
+  const s=sheet(back("✔ Verified badge")+`<div id="vfbody"><p class="mut">Loading…</p></div>`);wireBack(s);
+  const body=s.querySelector("#vfbody");
+  if(verified.has(uid())){body.innerHTML='<p>🎉 Your account is verified.</p>';return}
+  const {data,error}=await sb.from("verification_requests").select("status,created_at").eq("user_id",uid()).order("created_at",{ascending:false}).limit(1);
+  if(error){body.innerHTML='<p class="mut">This needs the new database update (update7.sql).</p>';return}
+  if(data&&data[0]&&data[0].status==="pending"){body.innerHTML='<p>⏳ Your request is pending review.</p>';return}
+  body.innerHTML=`<p class="setting-note">Tell us who you are (creator, business, public figure…). We review real identity and activity before giving the blue tick.</p><textarea id="vfnote" maxlength="500" rows="4" placeholder="About you / links" style="${IN}"></textarea><button class="go" id="vfsend">Send request</button>`;
+  body.querySelector("#vfsend").onclick=async()=>{const r=await sb.from("verification_requests").insert({note:body.querySelector("#vfnote").value.trim()||null});
+    if(r.error)return say(r.error.code==="23505"?"Request already pending":r.error.message);say("Request sent");verifySheet()};
+}
+
+/* --- notification settings --- */
+const NP=[["likes","❤️ Likes"],["comments","💬 Comments"],["follows","➕ New followers"],["friends","👥 Friend requests"],["messages","✉️ Messages"],["calls","📞 Calls"],["orders","🛍 Orders"]];
+const npKey=()=>"aamora-np-"+uid();
+function npGet(){const o={};NP.forEach(x=>o[x[0]]=true);try{Object.assign(o,JSON.parse(localStorage.getItem(npKey())||"{}"))}catch(_){}return o}
+function npApply(){
+  let st=document.getElementById("np-css");if(!st){st=document.createElement("style");st.id="np-css";document.head.appendChild(st)}
+  const p=npGet(),map={likes:["like"],comments:["comment"],follows:["follow"],friends:["friend_request","friend_accept"]};
+  st.textContent=Object.keys(map).filter(k=>p[k]===false).flatMap(k=>map[k]).map(t=>`[data-nrow="${t}"]{display:none!important}`).join("");
+}
+async function npSync(){try{const {data}=await sb.from("notification_prefs").select("*").eq("user_id",uid()).maybeSingle();
+  if(data){const o={};NP.forEach(x=>o[x[0]]=data[x[0]]!==false);localStorage.setItem(npKey(),JSON.stringify(o))}npApply()}catch(_){}}
+function npSheet(){
+  const p=npGet(),s=sheet(back("🔔 Notification settings")+NP.map(x=>`<label class="setting-row" style="cursor:pointer"><span class="st"><b>${x[1]}</b></span><input type="checkbox" data-np="${x[0]}" ${p[x[0]]?"checked":""} style="width:20px;height:20px"></label>`).join("")+`<p class="setting-note">Push alerts and the activity list follow these choices.</p>`);
+  wireBack(s);
+  s.querySelectorAll("[data-np]").forEach(i=>i.onchange=async()=>{
+    const o=npGet();s.querySelectorAll("[data-np]").forEach(x=>o[x.dataset.np]=x.checked);
+    try{localStorage.setItem(npKey(),JSON.stringify(o))}catch(_){}npApply();
+    try{await sb.from("notification_prefs").upsert(Object.assign({user_id:uid(),updated_at:new Date().toISOString()},o),{onConflict:"user_id"})}catch(_){}
+    say("Saved")});
+}
+
+/* --- trending hashtags in Discovery --- */
+async function trendingTags(){
+  const since=new Date(Date.now()-7*864e5).toISOString();
+  const {data}=await sb.from("posts").select("caption").eq("visibility","public").gt("created_at",since).order("created_at",{ascending:false}).limit(400);
+  const m=new Map();(data||[]).forEach(p=>{new Set((String(p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu))||[]).forEach(t=>m.set(t,(m.get(t)||0)+1))});
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
+}
+async function addTrending(){
+  const sq=document.querySelector(".sheet #sq");if(!sq||document.getElementById("trend"))return;
+  const box=document.createElement("div");box.id="trend";box.className="trend";box.innerHTML='<b>🔥 Trending hashtags</b><div class="trow"><span class="mut">Loading…</span></div>';
+  sq.insertAdjacentElement("afterend",box);
+  let tags=[];try{tags=await trendingTags()}catch(_){}
+  const row=box.querySelector(".trow");
+  if(!tags.length){row.innerHTML='<span class="mut">No trending tags yet. Use #hashtags in your posts!</span>';return}
+  row.innerHTML=tags.map(([t,n])=>`<button type="button" class="tchip" data-tg="${esc(t)}">${esc(t)} <small>${n}</small></button>`).join("");
+  row.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{
+    const k=[...document.querySelectorAll(".sheet [data-sk]")].find(x=>/post|tag/i.test(x.textContent+x.dataset.sk));if(k)k.click();
+    sq.value=b.dataset.tg;sq.dispatchEvent(new Event("input",{bubbles:true}));sq.focus()});
+}
+const baseSearch=searchSheet;
+searchSheet=function(){const r=baseSearch.apply(this,arguments);setTimeout(()=>addTrending().catch(()=>{}),0);return r};
+
+/* --- translate button on posts --- */
+const hasBn=s=>/[\u0980-\u09FF]/.test(s);
+function addTranslate(){
+  document.querySelectorAll("article.post:not([data-tr])").forEach(a=>{
+    const cap=a.querySelector("p.cap,.tbg p");
+    if(!cap||cap.textContent.trim().length<2){a.dataset.tr="0";return}
+    a.dataset.tr="1";const b=document.createElement("button");b.type="button";b.className="trbtn";
+    b.textContent=hasBn(cap.textContent)?"Translate to English":"বাংলায় অনুবাদ";
+    (cap.closest(".tbg")||cap).after(b);
+  });
+}
+document.addEventListener("click",async e=>{
+  const b=e.target.closest&&e.target.closest(".trbtn");if(!b)return;
+  const holder=b.previousElementSibling,cap=holder&&(holder.matches("p")?holder:holder.querySelector("p"));if(!cap)return;
+  if(b.dataset.shown==="1"){const o=b.nextElementSibling;if(o&&o.classList.contains("trout"))o.remove();b.dataset.shown="0";b.textContent=b.dataset.lbl;return}
+  const txt=cap.textContent.trim();b.dataset.lbl=b.textContent;b.disabled=true;b.textContent="…";
+  try{
+    const {data,error}=await sb.functions.invoke("aamora-translate",{body:{text:txt.slice(0,2000),target:hasBn(txt)?"English":"Bengali"}});
+    if(error||!data||!data.translation)throw (error||new Error("fail"));
+    const o=document.createElement("p");o.className="cap trout";o.textContent=data.translation;b.after(o);b.dataset.shown="1";b.textContent="Show original";
+  }catch(_){say("Translate is not available right now");b.textContent=b.dataset.lbl}
+  finally{b.disabled=false}
+});
+
+/* --- events + RSVP --- */
+const when=d=>new Date(d).toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+async function eventsSheet(){
+  const s=sheet(back("📅 Events")+`<button class="go" id="evnew">+ Create event</button><div id="evlist"><p class="mut">Loading…</p></div>`);
+  wireBack(s);s.querySelector("#evnew").onclick=eventForm;
+  const list=s.querySelector("#evlist");
+  const draw=async()=>{
+    const from=new Date(Date.now()-3*3600e3).toISOString();
+    const {data,error}=await sb.from("events").select("*,host:profiles!events_host_id_fkey(id,username,avatar_url),event_rsvps(user_id,status)").gte("starts_at",from).order("starts_at").limit(40);
+    if(error){list.innerHTML='<p class="mut">Events need the new database update (update7.sql).</p>';return}
+    if(!data.length){list.innerHTML='<p class="mut">No upcoming events yet. Create the first one!</p>';return}
+    list.innerHTML=data.map(ev=>{
+      const rs=ev.event_rsvps||[],going=rs.filter(r=>r.status==="going").length,maybe=rs.filter(r=>r.status==="maybe").length,mine=(rs.find(r=>r.user_id===uid())||{}).status;
+      const url=safeUrl(ev.online_url||"");
+      return `<div class="evcard"><b class="evt">${esc(ev.title)}</b><div class="evmeta">🗓 ${esc(when(ev.starts_at))}</div>${ev.place?`<div class="evmeta">📍 ${esc(ev.place)}</div>`:""}${url?`<div class="evmeta">💻 <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Online link</a></div>`:""}${ev.description?`<p class="cap" style="margin:6px 0">${esc(ev.description)}</p>`:""}<div class="evmeta" data-u="${ev.host?ev.host.id:""}">Host: <b>${esc(ev.host?ev.host.username:"")}</b> · ${going} going${maybe?` · ${maybe} maybe`:""}</div><div class="evbtn">${[["going","Going"],["maybe","Maybe"],["no","Can't go"]].map(([k,l])=>`<button type="button" class="${mine===k?"on":""}" data-rsvp="${ev.id}" data-st="${k}">${l}</button>`).join("")}${ev.host_id===uid()?`<button type="button" data-evdel="${ev.id}">🗑</button>`:""}</div></div>`}).join("");
+  };
+  list.onclick=async e=>{
+    const r=e.target.closest("[data-rsvp]"),d=e.target.closest("[data-evdel]");
+    if(r){const x=await sb.from("event_rsvps").upsert({event_id:+r.dataset.rsvp,user_id:uid(),status:r.dataset.st},{onConflict:"event_id,user_id"});if(x.error)return say(x.error.message);draw()}
+    else if(d&&confirm("Delete this event?")){const x=await sb.from("events").delete().eq("id",+d.dataset.evdel);if(x.error)return say(x.error.message);draw()}
+  };
+  draw();
+}
+function eventForm(){
+  const s=sheet(back("Create event")+`<input id="et" maxlength="120" placeholder="Event title" style="${IN}"><textarea id="ed" maxlength="2000" rows="3" placeholder="Details (optional)" style="${IN}"></textarea><label class="setting-note">Starts</label><input id="es" type="datetime-local" style="${IN}"><input id="ep" maxlength="160" placeholder="Place (optional)" style="${IN}"><input id="eu" maxlength="400" placeholder="Online link https://… (optional)" style="${IN}"><select id="ev" style="${IN}"><option value="public">🌐 Public</option><option value="friends">👥 Friends only</option></select><button class="go" id="esave">Create event</button>`);
+  s.querySelector("[data-tb]").onclick=eventsSheet;
+  s.querySelector("#esave").onclick=async()=>{
+    const title=s.querySelector("#et").value.trim(),st=s.querySelector("#es").value,url=s.querySelector("#eu").value.trim();
+    if(!title)return say("Add a title");if(!st)return say("Choose a start time");
+    if(url&&!safeUrl(url))return say("Online link must start with https://");
+    const r=await sb.from("events").insert({title,description:s.querySelector("#ed").value.trim()||null,starts_at:new Date(st).toISOString(),place:s.querySelector("#ep").value.trim()||null,online_url:url||null,visibility:s.querySelector("#ev").value});
+    if(r.error)return say(r.error.message);say("Event created");eventsSheet();
+  };
+}
+
+/* --- private vault --- */
+const vk=()=>"aamora-vault-"+uid();
+async function sha(t){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+let vfail=0,vlockUntil=0;
+function vaultSheet(){
+  let st=null;try{st=JSON.parse(localStorage.getItem(vk())||"null")}catch(_){}
+  const s=sheet(back("🔐 Private Vault")+(st?`<p class="setting-note">Enter your PIN to open the vault.</p><input id="vp" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" style="${IN}"><button class="go" id="vgo">Unlock</button><button class="go alt" id="vreset">Forgot PIN?</button>`:`<p class="setting-note">Create a 4–6 digit PIN. Your vault files are private to your account.</p><input id="vp" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN" style="${IN}"><input id="vp2" type="password" inputmode="numeric" maxlength="6" placeholder="Repeat PIN" style="${IN}"><button class="go" id="vgo">Create vault</button>`));
+  wireBack(s);
+  s.querySelector("#vgo").onclick=async()=>{
+    const pin=s.querySelector("#vp").value.trim();
+    if(!/^\d{4,6}$/.test(pin))return say("PIN must be 4–6 digits");
+    if(!st){if(pin!==s.querySelector("#vp2").value.trim())return say("PINs do not match");
+      const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,"0")).join("");
+      localStorage.setItem(vk(),JSON.stringify({salt,h:await sha(salt+pin)}));return vaultOpen()}
+    if(Date.now()<vlockUntil)return say("Too many tries. Wait a little.");
+    if(await sha(st.salt+pin)===st.h){vfail=0;return vaultOpen()}
+    if(++vfail>=5){vlockUntil=Date.now()+30000;vfail=0}say("Wrong PIN");
+  };
+  const rs=s.querySelector("#vreset");
+  if(rs)rs.onclick=async()=>{
+    const pw=prompt("Enter your account password to reset the vault PIN");if(!pw)return;
+    const r=await sb.auth.signInWithPassword({email:me.email,password:pw});
+    if(r.error)return say("Wrong password");localStorage.removeItem(vk());vaultSheet();
+  };
+}
+async function vaultOpen(){
+  const s=sheet(back("🔐 Vault")+`<label class="go" style="display:block;text-align:center;cursor:pointer">+ Add photo / video<input id="vfile" type="file" accept="image/*,video/*" multiple hidden></label><p class="setting-note">Private to your account. The PIN locks this device only.</p><div id="vgrid" class="vgrid"><p class="mut">Loading…</p></div>`);
+  wireBack(s);const g=s.querySelector("#vgrid");let items=[];
+  const load=async()=>{
+    const {data,error}=await sb.from("vault_items").select("*").order("created_at",{ascending:false}).limit(120);
+    if(error){g.innerHTML='<p class="mut">The vault needs the new database update (update7.sql).</p>';return}
+    items=data||[];if(!items.length){g.innerHTML='<p class="mut">Your vault is empty. Add photos or videos.</p>';return}
+    const {data:urls}=await sb.storage.from("vault").createSignedUrls(items.map(x=>x.path),3600);
+    const u=new Map((urls||[]).map(x=>[x.path,x.signedUrl]));
+    g.innerHTML=items.map(x=>{const url=u.get(x.path);if(!url)return"";x._url=url;
+      return `<button type="button" class="vcell" data-vi="${x.id}">${x.kind==="video"?`<video src="${esc(url)}#t=0.1" preload="metadata" muted playsinline></video><span>▶</span>`:`<img src="${esc(url)}" loading="lazy" alt="">`}</button>`}).join("");
+  };
+  g.onclick=e=>{
+    const c=e.target.closest("[data-vi]");if(!c)return;const it=items.find(x=>String(x.id)===c.dataset.vi);if(!it||!it._url)return;
+    const o=document.createElement("div");o.className="vview";
+    o.innerHTML=`<button type="button" data-vx class="vx">✕</button>${it.kind==="video"?`<video src="${esc(it._url)}" controls autoplay playsinline></video>`:`<img src="${esc(it._url)}" alt="">`}<button type="button" data-vdel class="vdel">🗑 Delete</button>`;
+    document.body.appendChild(o);
+    o.querySelector("[data-vx]").onclick=()=>o.remove();
+    o.querySelector("[data-vdel]").onclick=async()=>{if(!confirm("Delete from vault?"))return;
+      await sb.storage.from("vault").remove([it.path]);const r=await sb.from("vault_items").delete().eq("id",it.id);
+      if(r.error)return say(r.error.message);o.remove();load()};
+  };
+  s.querySelector("#vfile").onchange=async e=>{
+    const files=[...e.target.files];let ok=0;
+    for(const f of files){
+      const kind=f.type.startsWith("video/")?"video":f.type.startsWith("image/")?"image":null;
+      if(!kind){say("Only photos and videos");continue}
+      if(f.size>100*1048576){say(f.name+" is over 100 MB");continue}
+      const ext=(f.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"bin";
+      const path=uid()+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+      say("Uploading "+(++ok)+"/"+files.length+"…");
+      const up=await sb.storage.from("vault").upload(path,f,{contentType:f.type});if(up.error){say(up.error.message);continue}
+      const r=await sb.from("vault_items").insert({path,kind,name:f.name.slice(0,120),size:f.size});if(r.error)say(r.error.message);
+    }
+    e.target.value="";load();
+  };
+  load();
+}
+
+/* --- close friends --- */
+async function closeFriendsSheet(){
+  const s=sheet(back("💚 Close friends")+`<p class="setting-note">Posts shared with “Close friends” are visible only to people on this list.</p><input id="cfq" placeholder="Search…" style="${IN}"><div id="cfl"><p class="mut">Loading…</p></div>`);
+  wireBack(s);const box=s.querySelector("#cfl"),m=uid();
+  const [a,f,c]=await Promise.all([
+    sb.from("follows").select("following").eq("follower",m).limit(400),
+    sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or("sender_id.eq."+m+",receiver_id.eq."+m).limit(400),
+    sb.from("close_friends").select("friend_id").eq("user_id",m)]);
+  if(c.error){box.innerHTML='<p class="mut">Close friends needs the new database update (update7.sql).</p>';return}
+  const ids=new Set((a.data||[]).map(x=>x.following));(f.data||[]).forEach(x=>ids.add(x.sender_id===m?x.receiver_id:x.sender_id));ids.delete(m);
+  const chosen=new Set((c.data||[]).map(x=>x.friend_id));chosen.forEach(i=>ids.add(i));
+  if(!ids.size){box.innerHTML='<p class="mut">Follow people or add friends first.</p>';return}
+  const {data:ps}=await sb.from("profiles").select("id,username,full_name,avatar_url").in("id",[...ids].slice(0,300));
+  const people=(ps||[]).sort((x,y)=>x.username.localeCompare(y.username));
+  const draw=q=>{box.innerHTML=people.filter(p=>!q||(p.username+" "+(p.full_name||"")).toLowerCase().includes(q)).map(p=>`<div class="setting-row" style="gap:10px">${av(p)}<span class="st"><b>${esc(p.username)}</b><small>${esc(p.full_name||"")}</small></span><button type="button" class="cfbtn ${chosen.has(p.id)?"on":""}" data-cf="${p.id}">${chosen.has(p.id)?"Added ✓":"Add"}</button></div>`).join("")||'<p class="mut">No matches.</p>'};
+  draw("");s.querySelector("#cfq").oninput=e=>draw(e.target.value.trim().toLowerCase());
+  box.onclick=async e=>{const b=e.target.closest("[data-cf]");if(!b)return;const id=b.dataset.cf;b.disabled=true;
+    const r=chosen.has(id)?await sb.from("close_friends").delete().match({user_id:m,friend_id:id}):await sb.from("close_friends").insert({friend_id:id});
+    b.disabled=false;if(r.error)return say(r.error.message);
+    chosen.has(id)?chosen.delete(id):chosen.add(id);b.classList.toggle("on",chosen.has(id));b.textContent=chosen.has(id)?"Added ✓":"Add"};
+}
+
+/* --- Bangla / English menus --- */
+const BN={"Home":"হোম","Profile":"প্রোফাইল","Message":"মেসেজ","Channel":"চ্যানেল","Like":"লাইক","Comment":"মন্তব্য","Share":"শেয়ার","Follow":"ফলো","Following":"ফলোয়িং","Settings":"সেটিংস","Post":"পোস্ট","Cancel":"বাতিল","Save":"সেভ","Delete":"মুছুন","Moments":"মুহূর্ত","Your Story":"আপনার স্টোরি","Edit profile":"প্রোফাইল এডিট","Change password":"পাসওয়ার্ড পরিবর্তন","Friends":"বন্ধুরা","Groups":"গ্রুপ","Pages":"পেজ","Events":"ইভেন্ট","Close friends":"ঘনিষ্ঠ বন্ধু","Notification settings":"নোটিফিকেশন সেটিংস","Private Vault":"প্রাইভেট ভল্ট","Verified badge":"ভেরিফাইড ব্যাজ","Language":"ভাষা","Daily limit":"দৈনিক সীমা","Bed time":"ঘুমের সময়","Digital wellbeing":"ডিজিটাল সুস্থতা","AAMORA tools":"AAMORA টুলস","People you may know":"যাদের আপনি চিনতে পারেন","Suggested posts":"প্রস্তাবিত পোস্ট","Suggested for you":"আপনার জন্য","Social features":"সোশ্যাল ফিচার","Privacy & safety":"প্রাইভেসি ও নিরাপত্তা","Create event":"ইভেন্ট তৈরি","Going":"যাচ্ছি","Maybe":"হয়তো","Can't go":"যেতে পারব না"};
+const lang=()=>{try{return localStorage.getItem("aamora-lang")||"en"}catch(_){return"en"}};
+function applyLang(){
+  if(lang()!=="bn")return;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
+    const t=n.nodeValue.trim();if(!t||!BN[t])return NodeFilter.FILTER_REJECT;
+    const p=n.parentElement;if(!p||p.closest("script,style,textarea,.cap,.tbg,.who,.cm,[contenteditable]"))return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT}});
+  const hit=[];while(w.nextNode())hit.push(w.currentNode);
+  hit.forEach(n=>{const t=n.nodeValue.trim();n.nodeValue=n.nodeValue.replace(t,BN[t])});
+}
+
+/* --- design polish: skeletons, empty states, like pop, offline bar --- */
+const SK='<div class="sk-wrap" aria-hidden="true">'+'<div class="sk-card"><div class="sk-row"><i class="sk-av"></i><span><i class="sk-l w40"></i><i class="sk-l w25"></i></span></div><i class="sk-l w90"></i><i class="sk-img"></i></div>'.repeat(3)+'</div>';
+function polish(){
+  document.querySelectorAll("#view > p.mut:not([data-sk])").forEach(p=>{
+    const t=p.textContent.trim();p.dataset.sk="1";
+    if(/^Loading/i.test(t)){p.classList.add("sk-hide");p.insertAdjacentHTML("beforebegin",SK)}
+    else if(/^(No |Nothing |এখনো|কোনো)/.test(t)&&t.length<90)p.classList.add("empty-state");
+  });
+  document.querySelectorAll(".sheet p.mut:not([data-sk])").forEach(p=>{p.dataset.sk="1";if(/^(No |Nothing |Your vault|এখনো|কোনো)/.test(p.textContent.trim()))p.classList.add("empty-state")});
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-like]");if(!b)return;
+  b.classList.add("likepop");setTimeout(()=>b.classList.remove("likepop"),420);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}});
+function netBar(){let b=document.getElementById("offbar");
+  if(!navigator.onLine){if(!b){b=document.createElement("div");b.id="offbar";b.textContent="📴 You're offline — showing saved posts";document.body.appendChild(b)}}else if(b)b.remove()}
+addEventListener("online",netBar);addEventListener("offline",netBar);netBar();
+
+/* one debounced observer for everything above */
+let mtmr=0;
+const runAll=()=>{mtmr=0;try{badge();addTranslate();polish();applyLang()}catch(_){}};
+new MutationObserver(()=>{if(!mtmr)mtmr=setTimeout(runAll,150)}).observe(document.body,{childList:true,subtree:true});
+
+/* Settings: add the tools group */
+const prevSettings=settings;
+settings=function(){
+  prevSettings.apply(this,arguments);
+  const sh=document.querySelector(".sheet");if(!sh||sh.querySelector("#toolsgroup"))return;
+  const anchor=sh.querySelector("#wbgroup");if(!anchor)return;
+  const row=(id,i,t,d)=>`<button class="setting-row" id="${id}"><span class="si">${i}</span><span class="st"><b>${t}</b><small>${d}</small></span><span class="arr">›</span></button>`;
+  const g=document.createElement("div");g.className="setting-group";g.id="toolsgroup";
+  g.innerHTML="<h4>AAMORA tools</h4>"+row("tl-events","📅","Events","Create events and RSVP")+row("tl-vault","🔐","Private Vault","PIN-locked photos & videos")+row("tl-cf","💚","Close friends","Choose who sees close-friends posts")+row("tl-np","🔔","Notification settings","Choose which alerts you get")+row("tl-vf","✔","Verified badge",verified.has(uid())?"You are verified":"Request a blue tick")+`<div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>Menus and buttons</small></span><select id="tl-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>`;
+  anchor.parentElement.insertBefore(g,anchor);
+  g.querySelector("#tl-events").onclick=eventsSheet;g.querySelector("#tl-vault").onclick=vaultSheet;
+  g.querySelector("#tl-cf").onclick=closeFriendsSheet;g.querySelector("#tl-np").onclick=npSheet;g.querySelector("#tl-vf").onclick=verifySheet;
+  const sel=g.querySelector("#tl-lang");sel.value=lang();
+  sel.onchange=()=>{try{localStorage.setItem("aamora-lang",sel.value)}catch(_){}location.reload()};
+};
+
+const boot2=setInterval(()=>{if(uid()){clearInterval(boot2);loadVerified().then(badge);npSync();setInterval(()=>loadVerified().then(badge),300000);runAll()}},1000);
 
 /* start once the user is signed in */
 const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);

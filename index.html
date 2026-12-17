@@ -142,6 +142,7 @@ html.fest-on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #006a4e,0 0 0 6px #f42
 .rc button{color:#fff}
 .rctop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;z-index:3;background:linear-gradient(#0009,transparent)}
 .rctop button{font-size:24px;width:42px;height:42px}.rctop span{font-weight:700;font-size:15px}
+.rcfilters{position:absolute;left:12px;right:12px;bottom:calc(170px + env(safe-area-inset-bottom,0px));z-index:4;display:flex;gap:8px;overflow-x:auto;padding:7px 2px;scrollbar-width:none}.rcfilters::-webkit-scrollbar{display:none}.rcfilters button{flex:none;border:1px solid #ffffff70;border-radius:20px;padding:8px 13px;background:#10101088;color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(8px)}.rcfilters button.on{background:#fff;color:#111;border-color:#fff}
 .rctools{position:absolute;right:10px;top:calc(72px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:18px;z-index:3}
 .rctools button{display:flex;flex-direction:column;align-items:center;font-size:24px;text-shadow:0 1px 5px #000}.rctools small{font-size:11px;font-weight:600}
 .rcbot{position:absolute;left:0;right:0;bottom:0;padding:24px 18px calc(18px + env(safe-area-inset-bottom,0px));z-index:3;background:linear-gradient(transparent,#000b)}
@@ -2065,7 +2066,7 @@ function photoCamera(onDone){
 <input id="pcfile" type="file" accept="image/*" hidden>`;
  document.body.append(o);
  const g=s=>o.querySelector(s);let facing="environment",stream=null,file=null,url=null;
- const stopCam=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null};
+ const stopCam=()=>{try{filtered&&filtered.stop()}catch(_){}filtered=null;try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null};
  const close=()=>{stopCam();if(url)URL.revokeObjectURL(url);o.remove()};
  async function startCam(){stopCam();g("#pcmsg").style.display="none";try{
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1280}},audio:false});
@@ -2091,23 +2092,23 @@ function reelCamera(){
 <div class="rcmsg" id="rcmsg" style="display:none"></div>
 <div class="rctop"><button id="rcx" aria-label="Close">✕</button><span>New reel</span><span style="width:42px"></span></div>
 <div class="rctools"><button id="rcflip" aria-label="Flip camera">🔄<small>Flip</small></button><button id="rcflash" aria-label="Flash" style="display:none">⚡<small>Flash</small></button><button id="rctimer" aria-label="Timer">⏱<small id="rctl">Off</small></button></div>
-<div class="rccount" id="rccount"></div>
+<div class="rccount" id="rccount"></div><div class="rcfilters" id="rcfilters"></div>
 <div class="rcbot"><div class="rcmodes" id="rcmodes"><button data-lim="600">10m</button><button data-lim="60" class="on">60s</button><button data-lim="15">15s</button></div>
 <div class="rcrow"><button id="rcgal" aria-label="Choose a video">🖼️</button><button id="rcshut" class="shutter" aria-label="Record"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5"/><circle id="rcring" cx="42" cy="42" r="38" fill="none" stroke="#f42a41" stroke-width="5" stroke-linecap="round" stroke-dasharray="238.8" stroke-dashoffset="238.8" transform="rotate(-90 42 42)"/></svg><i></i></button><span class="rctime" id="rctime">0:00</span></div></div>
 <div class="rcprev" id="rcprev"><video id="rcpv" loop playsinline autoplay></video><div class="rcpb"><button id="rcretake">Retake</button><button id="rcnext" class="go2">Next</button></div></div>
 <input id="rcfile" type="file" accept="video/*" hidden>`;
  document.body.append(o);
  const g=s=>o.querySelector(s);
- let facing="user",stream=null,rec=null,chunks=[],limit=60,tmr=0,torch=false,recording=false,t0=0,tick=null,blob=null,file=null,url=null,mime="";
+ let facing="user",stream=null,filtered=null,selectedFilter="none",rec=null,chunks=[],limit=60,tmr=0,torch=false,recording=false,t0=0,tick=null,blob=null,file=null,url=null,mime="";
  const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
  const stopCam=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null};
  const close=()=>{clearInterval(tick);try{if(rec&&rec.state!=="inactive"){rec.onstop=null;rec.stop()}}catch(_){}stopCam();if(url)URL.revokeObjectURL(url);o.remove()};
  const msg=t=>{const m=g("#rcmsg");m.style.display=t?"block":"none";m.textContent=t||""};
  async function startCam(){stopCam();msg("");try{
-   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:720},height:{ideal:1280},aspectRatio:{ideal:9/16}},audio:true});
-   const v=g("#rcv");v.srcObject=stream;v.style.transform=facing==="user"?"scaleX(-1)":"";
-   const tr=stream.getVideoTracks()[0],caps=(tr.getCapabilities&&tr.getCapabilities())||{};torch=false;g("#rcflash").style.display=caps.torch?"":"none";
-  }catch(e){stream=null;msg("Camera or microphone is not available. Allow them in Android Settings > Apps > AAMORA Social > Permissions, or choose a video from your gallery with the button at the bottom left.")}}
+   stream=await window.aamoraOpenCamera(facing);
+   const v=g("#rcv");v.srcObject=stream;v.style.transform=facing==="user"?"scaleX(-1)":"";await v.play().catch(()=>{});
+   const tr=stream.getVideoTracks()[0],caps=(tr&&tr.getCapabilities&&tr.getCapabilities())||{};torch=false;g("#rcflash").style.display=caps.torch?"":"none";
+  }catch(e){stream=null;msg(e.message||"Camera চালু করা যায়নি। Gallery থেকে ভিডিও বেছে নাও।")}}
  const pickMime=()=>{for(const t of ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]){try{if(MediaRecorder.isTypeSupported(t))return t}catch(_){}}return ""};
  function showPreview(f){file=f;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);const pv=g("#rcpv");pv.src=url;g("#rcprev").style.display="block";pv.play().catch(()=>{})}
  function finish(){clearInterval(tick);recording=false;g("#rcshut").classList.remove("rec");g("#rcring").style.strokeDashoffset="238.8";
@@ -2116,13 +2117,14 @@ function reelCamera(){
   showPreview(new File([blob],"reel-"+Date.now()+"."+ext,{type:blob.type}))}
  function begin(){if(!stream)return;chunks=[];mime=pickMime();
   const bits=Math.min(2500000,Math.floor(MAX_VIDEO*8*0.8/limit));
-  try{rec=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:bits,audioBitsPerSecond:96000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){return toast("This phone cannot record video here. Choose a video from your gallery.")}}
-  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=finish;rec.start(1000);
+  try{filtered=window.aamoraCreateFilteredStream(g("#rcv"),stream,selectedFilter);rec=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:bits,audioBitsPerSecond:96000})}catch(e){try{if(!filtered)filtered=window.aamoraCreateFilteredStream(g("#rcv"),stream,selectedFilter);rec=new MediaRecorder(filtered.stream)}catch(e2){return toast("This phone cannot record video here. Choose a video from your gallery.")}}
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=()=>{finish();if(filtered){filtered.stop();filtered=null}};rec.start(1000);
   recording=true;t0=Date.now();g("#rcshut").classList.add("rec");g("#rcflip").style.visibility="hidden";g("#rcmodes").style.visibility="hidden";
   tick=setInterval(()=>{const s=(Date.now()-t0)/1000;g("#rctime").textContent=fmt(s)+" / "+fmt(limit);g("#rcring").style.strokeDashoffset=String(238.8*(1-Math.min(1,s/limit)));if(s>=limit)stop()},100)}
  function stop(){clearInterval(tick);try{if(rec&&rec.state!=="inactive")rec.stop()}catch(_){}g("#rcflip").style.visibility="";g("#rcmodes").style.visibility=""}
  g("#rcx").onclick=close;
  g("#rcflip").onclick=()=>{facing=facing==="user"?"environment":"user";startCam()};
+ const filterList=g("#rcfilters");if(filterList&&window.AAMORA_FILTERS){filterList.innerHTML=window.AAMORA_FILTERS.map(f=>`<button type="button" data-filter="${f.id}" class="${f.id==="none"?"on":""}">${f.name}</button>`).join("");filterList.onclick=e=>{const b=e.target.closest("[data-filter]");if(!b)return;selectedFilter=b.dataset.filter;filterList.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));const f=window.AAMORA_FILTERS.find(x=>x.id===selectedFilter)||window.AAMORA_FILTERS[0];g("#rcv").style.filter=f.css}}
  g("#rcflash").onclick=async()=>{try{const tr=stream.getVideoTracks()[0];torch=!torch;await tr.applyConstraints({advanced:[{torch}]});g("#rcflash").style.opacity=torch?1:.7}catch(_){toast("Flash is not available on this camera")}};
  g("#rctimer").onclick=()=>{tmr=tmr===0?3:tmr===3?10:0;g("#rctl").textContent=tmr?tmr+"s":"Off"};
  g("#rcmodes").onclick=e=>{const b=e.target.closest("[data-lim]");if(!b||recording)return;limit=+b.dataset.lim;g("#rcmodes").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));g("#rctime").textContent="0:00"};

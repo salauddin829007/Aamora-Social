@@ -28,10 +28,10 @@ window.aamoraOpenCamera=async function(facing){
  return stream;
 };
 window.aamoraCreateFilteredStream=function(video,source,initial){
- const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=720;canvas.height=1280;
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=480;canvas.height=854;
  let active=initial||"none",raf=0,closed=false;
  const draw=()=>{if(closed)return;if(video.videoWidth&&video.videoHeight){if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight}const f=AAMORA_FILTERS.find(x=>x.id===active)||AAMORA_FILTERS[0];ctx.filter=f.css==="none"?"none":f.css;ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.filter="none"}raf=requestAnimationFrame(draw)};
- const canvasStream=canvas.captureStream(24);source.getAudioTracks().forEach(t=>canvasStream.addTrack(t));raf=requestAnimationFrame(draw);
+ const canvasStream=canvas.captureStream(15);source.getAudioTracks().forEach(t=>canvasStream.addTrack(t));raf=requestAnimationFrame(draw);
  return {stream:canvasStream,setFilter:id=>{active=id},stop:()=>{closed=true;if(raf)cancelAnimationFrame(raf);canvasStream.getVideoTracks().forEach(t=>t.stop())}};
 };
 (function(){
@@ -41,7 +41,7 @@ const MAX_LIVE_VIEWERS=4;
 let hostSession=null,viewerSession=null;
 const liveTopic=id=>"aamora-live-"+id;
 const liveStyle=document.createElement("style");
-liveStyle.textContent=".live-wrap{padding:14px}.live-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:12px 0;background:var(--bg)}.live-card-top{display:flex;align-items:center;gap:10px;padding:12px}.live-tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 10px;background:#ffe8ed;color:#d71943;font-size:11px;font-weight:800}.live-dot{width:7px;height:7px;border-radius:50%;background:#ef234e;display:inline-block}.live-video{width:100%;max-height:65vh;aspect-ratio:16/9;object-fit:contain;background:#050505;border-radius:14px}.live-actions{display:flex;gap:8px;margin:10px 0}.live-actions>*{flex:1}.live-comments{border:1px solid var(--line);border-radius:14px;max-height:230px;overflow:auto;padding:8px;margin:10px 0}.live-comment{padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px;word-break:break-word}.live-comment:last-child{border:0}.live-comment b{margin-right:6px}.live-compose{display:flex;gap:8px}.live-compose input{flex:1;min-width:0;padding:11px;border-radius:20px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}.live-compose button{padding:0 16px;border-radius:20px;background:var(--brand);color:white;font-weight:700}.live-float{position:fixed;right:14px;bottom:85px;z-index:9999;background:#d71943;color:white;padding:10px 14px;border-radius:24px;box-shadow:0 6px 20px #0005;font-weight:800}.live-muted{font-size:12px;color:var(--mute);line-height:1.5}.live-filters{display:flex;gap:7px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.live-filters button{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--chip);color:var(--ink);font-size:12px}.live-filters button.on{background:var(--brand);color:#fff;border-color:transparent}.live-replay{width:100%;max-height:65vh;background:#000;border-radius:14px}";
+liveStyle.textContent=".live-wrap{padding:14px}.live-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:12px 0;background:var(--bg)}.live-card-top{display:flex;align-items:center;gap:10px;padding:12px}.live-tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 10px;background:#ffe8ed;color:#d71943;font-size:11px;font-weight:800}.live-dot{width:7px;height:7px;border-radius:50%;background:#ef234e;display:inline-block}.live-video{display:block;width:100%;height:auto;max-height:68vh;aspect-ratio:9/16;object-fit:contain;background:#050505;border-radius:14px}.live-actions{display:flex;gap:8px;margin:10px 0}.live-actions>*{flex:1}.live-comments{border:1px solid var(--line);border-radius:14px;max-height:230px;overflow:auto;padding:8px;margin:10px 0}.live-comment{padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px;word-break:break-word}.live-comment:last-child{border:0}.live-comment b{margin-right:6px}.live-compose{display:flex;gap:8px}.live-compose input{flex:1;min-width:0;padding:11px;border-radius:20px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}.live-compose button{padding:0 16px;border-radius:20px;background:var(--brand);color:white;font-weight:700}.live-float{position:fixed;right:14px;bottom:85px;z-index:9999;background:#d71943;color:white;padding:10px 14px;border-radius:24px;box-shadow:0 6px 20px #0005;font-weight:800}.live-muted{font-size:12px;color:var(--mute);line-height:1.5}.live-filters{display:flex;gap:7px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.live-filters button{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--chip);color:var(--ink);font-size:12px}.live-filters button.on{background:var(--brand);color:#fff;border-color:transparent}.live-replay{width:100%;max-height:65vh;background:#000;border-radius:14px}";
 document.head.appendChild(liveStyle);
 function liveSay(m){if(typeof toast==="function")toast(m);else alert(m)}
 function liveErr(e){return e&&e.message?e.message:String(e||"Unknown error")}
@@ -52,20 +52,21 @@ function liveProfileName(p){return (p&& (p.full_name||p.username))||"AAMORA user
 function liveCommentHtml(c){return '<div class="live-comment"><b>'+esc(liveProfileName(c.profiles||c.profile||{}))+'</b>'+esc(c.body)+'</div>'}
 async function livePage(){
  const v=$("#view");if(!v||!me)return;
- v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters">'+AAMORA_FILTERS.map(f=>'<button type="button" data-live-filter="'+f.id+'">'+f.name+'</button>').join("")+'</div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><button class="go" id="live-end" style="display:none;background:#d71943;color:#fff">End Live</button><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p><p id="live-duration" class="live-muted" style="display:none;font-size:15px;font-weight:800;color:#e11d48">LIVE · 00:00</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
+ v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters">'+AAMORA_FILTERS.map(f=>'<button type="button" data-live-filter="'+f.id+'">'+f.name+'</button>').join("")+'</div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go alt" id="live-switch" disabled>Switch camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><button class="go" id="live-end" style="display:none;background:#d71943;color:#fff">End Live</button><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p><p id="live-duration" class="live-muted" style="display:none;font-size:15px;font-weight:800;color:#e11d48">LIVE · 00:00</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
  backSettings();
- let preview=null,filtered=null,selectedFilter="none";
+ let preview=null,filtered=null,selectedFilter="none",cameraFacing="user";
   const endBtn=$l("#live-end");if(endBtn)endBtn.onclick=()=>{endBtn.disabled=true;endAamoraLive(true)};
- const cam=$l("#live-camera"),go=$l("#live-start"),stop=$l("#live-stop-preview"),video=$l("#live-local-preview"),status=$l("#live-status");
+ const cam=$l("#live-camera"),go=$l("#live-start"),stop=$l("#live-stop-preview"),video=$l("#live-local-preview"),status=$l("#live-status"),switchCam=$l("#live-switch");
  const filterBox=$l("#live-filters");if(filterBox)filterBox.querySelectorAll("[data-live-filter]").forEach(b=>b.onclick=()=>{selectedFilter=b.dataset.liveFilter;filterBox.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(filtered)filtered.setFilter(selectedFilter);video.style.filter=(AAMORA_FILTERS.find(x=>x.id===selectedFilter)||AAMORA_FILTERS[0]).css});
- const stopPreview=()=>{if(filtered)filtered.stop();filtered=null;if(preview)preview.getTracks().forEach(t=>t.stop());preview=null;video.srcObject=null;video.style.filter="none";cam.disabled=false;go.disabled=true;stop.style.display="none";status.textContent="Camera is off."};
+ const stopPreview=()=>{if(filtered)filtered.stop();filtered=null;if(preview)preview.getTracks().forEach(t=>t.stop());preview=null;video.srcObject=null;video.style.filter="none";video.style.transform="none";cam.disabled=false;go.disabled=true;if(switchCam)switchCam.disabled=true;stop.style.display="none";status.textContent="Camera is off."};
  cam.onclick=async()=>{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSay("Camera is not supported here. Open AAMORA using HTTPS.");
   cam.disabled=true;
-  try{preview=await window.aamoraOpenCamera("user");video.srcObject=preview;video.style.transform="none";await video.play().catch(()=>{});go.disabled=false;stop.style.display="block";status.textContent="Camera and microphone are ready. Press Go Live to start broadcasting."}
+  try{cameraFacing="user";preview=await window.aamoraOpenCamera(cameraFacing);video.srcObject=preview;video.style.transform="scaleX(-1)";await video.play().catch(()=>{});go.disabled=false;if(switchCam)switchCam.disabled=false;stop.style.display="block";status.textContent="Camera and microphone are ready. Press Go Live to start broadcasting."}
   catch(e){cam.disabled=false;liveSay("Camera/microphone permission failed: "+liveErr(e))}
  };
  stop.onclick=stopPreview;
+ if(switchCam)switchCam.onclick=async()=>{if(!preview||hostSession)return;switchCam.disabled=true;go.disabled=true;try{const old=preview;const nextFacing=cameraFacing==="user"?"environment":"user";const next=await window.aamoraOpenCamera(nextFacing);old.getTracks().forEach(t=>t.stop());preview=next;cameraFacing=nextFacing;video.srcObject=next;video.style.transform=cameraFacing==="user"?"scaleX(-1)":"none";await video.play().catch(()=>{});go.disabled=false;status.textContent=(cameraFacing==="user"?"Front":"Back")+" camera ready. Press Go Live to start broadcasting."}catch(e){go.disabled=false;liveSay("Could not switch camera: "+liveErr(e))}finally{switchCam.disabled=false}};
  go.onclick=async()=>{
   if(!preview)return;
   go.disabled=true;cam.disabled=true;status.textContent="Connecting to AAMORA Live…";
@@ -87,7 +88,7 @@ async function livePage(){
    hostSession=state;state.startedAt=Date.now();const durationEl=$l("#live-duration");if(durationEl){durationEl.style.display="block";const tick=()=>{const sec=Math.floor((Date.now()-state.startedAt)/1000);durationEl.textContent="🔴 LIVE · "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")};tick();state.durationTimer=setInterval(tick,1000)}
    if(state.saveReplay&&window.MediaRecorder){
     try{let mime="";for(const m of ["video/webm;codecs=vp8,opus","video/webm"]){if(MediaRecorder.isTypeSupported(m)){mime=m;break}}
-     state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:500000,audioBitsPerSecond:64000});
+     state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:280000,audioBitsPerSecond:48000});
      state.recorder.ondataavailable=e=>{if(e.data&&e.data.size)state.chunks.push(e.data)};
      state.recordDone=new Promise(resolve=>{state.recorder.onstop=resolve});
      state.recorder.start(1000);
@@ -96,7 +97,7 @@ async function livePage(){
    }else state.saveReplay=false;
    state.heartbeat=setInterval(()=>{sb.from("live_streams").update({heartbeat_at:new Date().toISOString()}).eq("id",state.id).eq("host_id",me.id).then(()=>{})},30000);
    video.muted=true;status.textContent="You are LIVE. Viewers can join and comment below.";
-   cam.style.display="none";go.style.display="none";stop.style.display="none";if(endBtn)endBtn.style.display="block";
+   cam.style.display="none";go.style.display="none";stop.style.display="none";if(switchCam)switchCam.style.display="none";if(endBtn)endBtn.style.display="block";
    const float=document.createElement("button");float.className="live-float";float.id="live-float-control";float.textContent="🔴 LIVE · End";float.onclick=()=>endAamoraLive(true);document.body.appendChild(float);
    liveSay("AAMORA Live started!");
   }catch(e){console.error(e);if(id)await sb.from("live_streams").delete().eq("id",id).eq("host_id",me.id);stopPreview();status.textContent="Could not start live: "+liveErr(e);liveSay("Could not start live: "+liveErr(e))}
@@ -136,6 +137,8 @@ async function liveHostSignal(st,p){
 }
 async function endAamoraLive(save){
  const st=hostSession;if(!st||st.ending)return;st.ending=true;
+ const endButton=$l("#live-end");if(endButton){endButton.disabled=true;endButton.textContent="Ending live…"}
+ const statusEl=$l("#live-status");if(statusEl)statusEl.textContent="Stopping camera and saving your live…";
  clearInterval(st.heartbeat);clearInterval(st.durationTimer);clearTimeout(st.limitTimer);
  const float=$l("#live-float-control");if(float)float.remove();
  try{
@@ -157,12 +160,22 @@ async function endAamoraLive(save){
   }
   try{if(st.filtered)st.filtered.stop()}catch(_){}
   try{if(st.sourceStream)st.sourceStream.getTracks().forEach(t=>t.stop())}catch(_){}
+  try{const pv=$l("#live-local-preview");if(pv){pv.pause();pv.srcObject=null}}catch(_){}
   let updErr=null;
   try{const upd=await sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),replay_url:replayUrl,replay_type:replayType}).eq("id",st.id).eq("host_id",me.id);updErr=upd.error||null}
   catch(e){updErr=e}
   hostSession=null;
   if(updErr)liveSay("Live stopped, but server status update failed: "+liveErr(updErr));
   else liveSay(replayUrl?"Live ended. Replay saved.":"Live ended.");
+  if(replayUrl){
+   const ask=confirm("Your live replay is saved. Do you want to publish it as a video post now?");
+   if(ask){try{
+    const post=await sb.from("posts").insert({user_id:me.id,caption:"Live replay: "+(($l("#live-title")&&$l("#live-title").value.trim())||"AAMORA Live"),media_url:replayUrl,media_type:"video",visibility:"public"}).select("id").single();
+    if(post.error)throw post.error;
+    try{const [f,fr]=await Promise.all([sb.from("follows").select("follower").eq("following",me.id),sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or("sender_id.eq."+me.id+",receiver_id.eq."+me.id)]);const ids=new Set((f.data||[]).map(x=>x.follower));(fr.data||[]).forEach(x=>ids.add(x.sender_id===me.id?x.receiver_id:x.sender_id));ids.delete(me.id);if(ids.size)await sb.from("notifications").insert([...ids].map(user_id=>({user_id,actor_id:me.id,type:"live_replay",ref_id:post.data.id,body:"shared a live replay",read:false})));}catch(nerr){console.warn("Replay post notifications:",nerr)}
+    liveSay("Your live replay is now published as a video post.");
+   }catch(pe){liveSay("Replay saved, but could not publish the post: "+liveErr(pe))}}
+  }
  }catch(e){console.error("End live cleanup:",e);hostSession=null;try{if(st.filtered)st.filtered.stop()}catch(_){}try{if(st.sourceStream)st.sourceStream.getTracks().forEach(t=>t.stop())}catch(_){}liveSay("Live camera stopped. Some cleanup could not finish: "+liveErr(e))}
  try{await livePage()}catch(e){console.error("Live screen refresh:",e)}
 }

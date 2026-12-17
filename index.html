@@ -2366,12 +2366,35 @@ try{
  const row=(p,sub,isNew)=>`<div class="row" data-chat="${p.id}"><span data-u="${p.id}">${av(p)}</span><div><b>${esc(p.full_name||p.username)}</b><i class="pd" data-pres="${p.id}"></i><br><small style="color:var(--mute)${isNew?";font-weight:700;color:var(--ink)":""}">${sub}</small></div>${isNew?'<span style="margin-left:auto;background:var(--brand);color:#fff;border-radius:12px;font-size:11px;font-weight:700;padding:3px 9px">New</span>':""}</div>`;
  const lbl=m=>m.message_type==="image"?"📷 Photo":m.message_type==="voice"?"🎤 Voice message":m.message_type==="video"?"🎥 Video":m.message_type==="file"?"📎 "+esc(String(m.body||"File").slice(0,50)):esc(String(m.body||"📎 Attachment").slice(0,60));
  const recent=order.filter(id=>pm[id]).map(id=>row(pm[id],(last[id].sender===me.id?"You: ":"")+lbl(last[id]),last[id].sender!==me.id&&!last[id].seen_at));
+ const {data:myGroups}=await sb.from('group_chat_members').select('group_chat_id').eq('user_id',me.id);let groupRows=[];if(myGroups&&myGroups.length){const {data:gs}=await sb.from('group_chats').select('id,name').in('id',myGroups.map(x=>x.group_chat_id));groupRows=(gs||[]).map(g=>'<div class=row data-group-open='+g.id+'><b>'+esc(g.name)+'</b></div>')}
  const others=(ps||[]).filter(p=>!(p.id in last)).map(p=>row(p,"@"+esc(p.username)));
  let html="";
  if(recent.length)html+='<h3 style="padding:14px 16px 4px">Chats</h3>'+recent.join("");
  if(others.length)html+='<h3 style="padding:14px 16px 4px">People</h3>'+others.join("");
+ html+='<h3>Groups <button data-group-create>+ New group</button></h3>'+(groupRows.join('')||'<p>No groups yet.</p>');
  v.innerHTML=`<section class="connect-head connect-head-compact"><span class="connect-kicker">AAMORA · CONNECT</span><h2>Messages</h2></section><div class="connect-tools"><span>✦</span><b>Messages & people</b><small>Private space, real connections</small></div>`+(html||'<p class="mut">No other members yet. Invite a friend!</p>')+invite;paintPresence();
 }catch(e){v.innerHTML='<p class="mut">Could not load chats: '+esc((e&&e.message)||"error")+' <button class="go alt" id="chatretry" style="width:auto;padding:8px;margin-left:8px">Retry</button></p>'+invite;const r=$("#chatretry");if(r)r.onclick=()=>chat()}}
+async function createAamoraGroup(){
+ const name=prompt("Group name");if(!name||!name.trim())return;
+ const raw=prompt("Add usernames separated by commas (optional)","");if(raw===null)return;
+ const {data:g,error}=await sb.from("group_chats").insert({name:name.trim().slice(0,70),created_by:me.id}).select().single();if(error)return toast(error.message);
+ const ids=[me.id],wanted=raw.split(",").map(x=>x.trim().replace(/^@/,"").toLowerCase()).filter(Boolean);
+ if(wanted.length){const {data:ps,error:pe}=await sb.from("profiles").select("id,username").in("username",wanted);if(pe)return toast(pe.message);for(const p of ps||[])if(!ids.includes(p.id))ids.push(p.id)}
+ const {error:ie}=await sb.from("group_chat_members").insert(ids.map(user_id=>({group_chat_id:g.id,user_id,role:user_id===me.id?"admin":"member"})));if(ie)return toast(ie.message);toast("Group created");chat();
+}
+async function openAamoraGroup(id){
+ chatWith=null;const v=$("#view");v.innerHTML="<p>Loading group…</p>";
+ const {data:g,error}=await sb.from("group_chats").select("id,name").eq("id",id).single();if(error)return toast(error.message);
+ const {data:msgs,error:er}=await sb.from("group_messages").select("*").eq("group_chat_id",id).order("created_at",{ascending:true}).limit(150);if(er)return toast(er.message);
+ v.innerHTML="<div class='chat'><div class='row'><button id='groupback'>‹</button><b id='groupname'></b></div><div class='msgs' id='groupmsgs'></div><div class='cbar'><input id='groupinput' maxlength='1000' placeholder='Message group…'><button id='groupsend'>Send</button></div></div>";
+ $("#groupname").textContent=g.name;const box=$("#groupmsgs");
+ for(const m of msgs||[]){const d=document.createElement("div");d.className="b"+(m.sender===me.id?" me":"");d.textContent=m.body||"Attachment";box.append(d)}box.scrollTop=box.scrollHeight;
+ const send=async()=>{const body=$("#groupinput").value.trim();if(!body)return;$("#groupinput").value="";const {data:m,error}=await sb.from("group_messages").insert({group_chat_id:id,sender:me.id,body:body,message_type:"text"}).select().single();if(error)return toast(error.message);const d=document.createElement("div");d.className="b me";d.textContent=m.body;box.append(d);box.scrollTop=box.scrollHeight};
+ $("#groupsend").onclick=send;$("#groupinput").onkeydown=e=>{if(e.key==="Enter")send()};$("#groupback").onclick=chat;
+ sb.channel("group-chat-"+id+"-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"group_messages",filter:"group_chat_id=eq."+id},x=>{if(x.new.sender===me.id)return;const d=document.createElement("div");d.className="b";d.textContent=x.new.body||"Attachment";box.append(d);box.scrollTop=box.scrollHeight}).subscribe();
+}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-group-create]");if(c){e.preventDefault();createAamoraGroup();return}const g=e.target.closest("[data-group-open]");if(g){e.preventDefault();openAamoraGroup(Number(g.dataset.groupOpen))}});
+
 async function openChat(uid){try{await openChatInner(uid)}catch(e){$("#view").innerHTML='<p class="mut">Could not open chat: '+esc(e&&e.message||"error")+'</p><div style="text-align:center"><button class="go alt" id="chretry" style="width:auto;padding:8px 16px">Retry</button></div>';const rb=$("#chretry");if(rb)rb.onclick=()=>openChat(uid)}}
 async function openChatInner(uid){$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==="chat"));$("#nav").classList.remove("dark");setTop("chat");localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread();chatWith=uid;const {data:o}=await sb.from("profiles").select("username,avatar_url").eq("id",uid).single();
 const {data,error:merr}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order("created_at",{ascending:false}).limit(100);

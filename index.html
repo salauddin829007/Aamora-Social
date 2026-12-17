@@ -1247,13 +1247,13 @@ html body #view .rt .rcb{display:inline-flex!important;flex-direction:row!import
 html body #view .rt .rcb *{display:inline!important;white-space:nowrap!important;line-height:1!important;margin:0!important}
 
 /* ---- 3. Channel: each reel fills one full card, video fills the card ---- */
-html body #view:has(.reels) .reels{width:min(100%,520px)!important;max-width:520px!important}
-html body #view:has(.reels) .rt{width:min(100%,520px)!important;max-width:520px!important}
-html body #view:has(.reels) .reel{position:relative!important;flex:0 0 100%!important;height:100%!important;min-height:100%!important;max-height:none!important;overflow:hidden!important}
-html body #view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:contain!important;object-position:center!important;background:#02040a!important}
+html body #app#app #view#view:has(.reels) .reels{width:min(100%,520px)!important;max-width:520px!important}
+html body #app#app #view#view:has(.reels) .rt{width:min(100%,520px)!important;max-width:520px!important}
+html body #app#app #view#view:has(.reels) .reel{position:relative!important;flex:0 0 100%!important;height:100%!important;min-height:100%!important;max-height:none!important;overflow:hidden!important}
+html body #app#app #view#view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:contain!important;object-position:center!important;background:#02040a!important}
 @media(min-width:900px){
- html body #view:has(.reels) .reels,
- html body #view:has(.reels) .rt{width:clamp(400px,calc((100dvh - 70px) * .5625),520px)!important;max-width:none!important}
+ html body #app#app #view#view:has(.reels) .reels,
+ html body #app#app #view#view:has(.reels) .rt{width:clamp(400px,calc((100dvh - 70px) * .5625),520px)!important;max-width:none!important}
 }
 /* ---- toast / in-app notification: always on top, always clickable ---- */
 html body .toast{position:fixed!important;z-index:2147483000!important;left:50%!important;transform:translateX(-50%)!important;bottom:calc(var(--tb,90px) + env(safe-area-inset-bottom,0px))!important;max-width:min(92vw,520px)!important}
@@ -1284,8 +1284,8 @@ html body .toast[data-click]{pointer-events:auto!important;cursor:pointer!import
 .fs-actions{display:grid;gap:8px;margin-top:14px}
 /* Desktop fix: centre video channel header + card, stop Create label clipping */
 @media(min-width:900px){
-  html body #view:has(.reels) .rt{left:auto!important;right:auto!important;margin-inline:auto!important}
-  html body #view:has(.reels) .reels{margin-inline:auto!important}
+  html body #app#app #view#view:has(.reels) .rt{left:auto!important;right:auto!important;margin-inline:auto!important}
+  html body #app#app #view#view:has(.reels) .reels{margin-inline:auto!important}
   html body #view .rt:has(.reel-brand) .rcb{width:auto!important;min-width:112px;padding:0 12px!important;white-space:nowrap}
   html body #nav .add{width:auto!important;padding:0 16px!important;margin:0!important;justify-content:flex-start!important}
 }
@@ -3367,5 +3367,17 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 })();
 </script>
 <script src="live.js?v=video-call-1"></script>
+<style>
+/* PC: reels header sits above a phone-shaped video card and never overlaps it */
+@media(min-width:900px){
+ html body #app#app:has(.reels)>.top{display:none!important}
+ html body #app#app:has(.reels)>#view#view{grid-row:1/-1!important;margin-top:0!important}
+ html body #app#app #view#view:has(.reels){display:flex!important;flex-direction:column;align-items:center;height:100vh!important;height:100dvh!important;min-height:0!important;padding:8px 0!important;box-sizing:border-box;overflow:hidden!important}
+ html body #app#app #view#view:has(.reels)>.rt{position:relative!important;inset:auto!important;flex:0 0 auto;width:clamp(400px,calc((100dvh - 110px) * .5625),520px)!important;margin:0 auto 8px!important;border-radius:16px;background:#0b1020!important;box-sizing:border-box;height:auto!important}
+ html body #app#app #view#view:has(.reels) .reels{flex:1 1 0;min-height:0!important;height:auto!important;width:clamp(400px,calc((100dvh - 110px) * .5625),520px)!important;margin:0 auto!important;padding:0!important;display:block!important;background:#02040a!important}
+ html body #app#app #view#view:has(.reels) .reel{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important}
+ html body #app#app #view#view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;background:#02040a!important}
+}
+</style>
 </body>
 </html>

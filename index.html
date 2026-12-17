@@ -2543,7 +2543,7 @@ addEventListener("pagehide",()=>{if(call)endCall(true)});
 /* ---------- notifications page, names, push (Android app) ---------- */
 const nameCache={};
 async function nameOf(id){if(!id)return "Someone";if(nameCache[id])return nameCache[id];try{const {data}=await sb.from("profiles").select("username,full_name").eq("id",id).single();const n=(data&&(data.full_name||data.username))||"Someone";nameCache[id]=n;return n}catch(_){return "Someone"}}
-const NT={follow:"started following you",friend_request:"sent you a friend request",friend_accept:"accepted your friend request",like:"reacted to your post",comment:"commented on your post",mention:"mentioned you",reel:"shared a new Reel",verified_request:"submitted a verification request",verification_approved:"Your account is verified",verification_rejected:"Your verification request was not approved",order:"· order update",order_status:"· আপনার order update"};
+const NT={follow:"started following you",friend_request:"sent you a friend request",friend_accept:"accepted your friend request",like:"reacted to your post",comment:"commented on your post",mention:"mentioned you",reel:"shared a new Reel",verified_request:"submitted a verification request",verification_approved:"Your account is verified",verification_rejected:"Your verification request was not approved",group_message:"sent a message in your group",order:"· order update",order_status:"· আপনার order update"};
 const notifText=(t,n)=>n+" "+(NT[t]||"sent you a notification");
 async function openPost(id,openCm,back){const v=$("#view");v.innerHTML='<p class="mut">Loading…</p>';const {data,error}=await sb.from("posts").select(Q).eq("id",id).maybeSingle();if(error||!data){v.innerHTML='<div style="padding:10px 14px"><button class="go alt" id="pback" style="width:auto;padding:8px 14px">‹ Back</button></div><p class="mut">'+esc(error?error.message:"This post is not available anymore.")+'</p>';$("#pback").onclick=()=>(back||notifPage)();return}
 v.innerHTML='<div style="padding:10px 14px"><button class="go alt" id="pback" style="width:auto;padding:8px 14px">‹ Back</button></div>'+card(data,false);$("#pback").onclick=()=>(back||notifPage)();
@@ -2573,7 +2573,7 @@ async function notifPage(){
    const a=e.target.closest("[data-nacc]");
    if(a){a.disabled=true;const z=await sb.from("friendships").update({status:"accepted"}).eq("id",a.dataset.nacc);if(z.error){a.disabled=false;return toast(z.error.message)}pushNotify("friend_accept",a.dataset.nfrom);toast("Friend request accepted");return notifPage()}
    const r=e.target.closest("[data-nrow]");if(!r)return;
-   if(r.dataset.nrow==="order")shopOrders("seller_id");else if(r.dataset.nrow==="order_status")shopOrders("buyer_id");else if(r.dataset.nrow==="friend_request")friendsPage();else if(["like","comment","mention","reel"].includes(r.dataset.nrow)&&r.dataset.nref)openPost(+r.dataset.nref,r.dataset.nrow==="comment");else if(["verified_request","verification_approved","verification_rejected"].includes(r.dataset.nrow))profile(r.dataset.nu||me.id);else if(r.dataset.nu)profile(r.dataset.nu)};
+   if(r.dataset.nrow==="group_message"&&r.dataset.nref)openAamoraGroup(Number(r.dataset.nref));else if(r.dataset.nrow==="order")shopOrders("seller_id");else if(r.dataset.nrow==="order_status")shopOrders("buyer_id");else if(r.dataset.nrow==="friend_request")friendsPage();else if(["like","comment","mention","reel"].includes(r.dataset.nrow)&&r.dataset.nref)openPost(+r.dataset.nref,r.dataset.nrow==="comment");else if(["verified_request","verification_approved","verification_rejected"].includes(r.dataset.nrow))profile(r.dataset.nu||me.id);else if(r.dataset.nu)profile(r.dataset.nu)};
   if(nUnread||(data||[]).some(x=>!x.read)){sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false).then(()=>{},()=>{});nUnread=0;paintUnread()}
  }catch(e){v.innerHTML='<p class="mut">Could not load notifications: '+esc((e&&e.message)||"error")+'</p>'}
 }
@@ -2604,7 +2604,7 @@ async function unregisterPush(){try{if(pushToken)await sb.rpc("unregister_push_t
 function pushTap(d){
  if(!me||!document.getElementById("view")){window.__tap=d;return}
  try{const t=d.type,f=d.from_id||d.from;
-  if(t==="message"&&f)openChat(f);
+  if(t==="message"&&f)openChat(f);else if(t==="group_message"&&d.group_chat_id)openAamoraGroup(Number(d.group_chat_id));
   else if(t==="call")pendingInvite();
   else if(t==="friend_request")friendsPage();
   else if(t==="order")shopOrders("seller_id");

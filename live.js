@@ -52,7 +52,7 @@ function liveProfileName(p){return (p&& (p.full_name||p.username))||"AAMORA user
 function liveCommentHtml(c){return '<div class="live-comment"><b>'+esc(liveProfileName(c.profiles||c.profile||{}))+'</b>'+esc(c.body)+'</div>'}
 async function livePage(){
  const v=$("#view");if(!v||!me)return;
- v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters">${AAMORA_FILTERS.map(f=>`<button type="button" data-live-filter="${f.id}">${f.name}</button>`).join("")}</div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
+ v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div class="live-card"><div class="live-card-top"><div style="font-size:30px">🔴</div><div style="flex:1"><b>Start a live video</b><div class="live-muted">Go live from your camera and talk with viewers in real time.</div></div></div><div style="padding:0 12px 12px"><input id="live-title" maxlength="120" placeholder="What is your live about?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin-bottom:9px"><video id="live-local-preview" class="live-video" autoplay muted playsinline></video><div class="live-filters" id="live-filters">${AAMORA_FILTERS.map(f=>`<button type="button" data-live-filter="${f.id}">${f.name}</button>`).join("")}</div><label class="live-muted" style="display:flex;align-items:center;gap:8px;padding:10px 0"><input id="live-save-replay" type="checkbox" checked> Save this live as a replay when it ends (up to 10 minutes)</label><div class="live-actions"><button class="go alt" id="live-camera">Open camera</button><button class="go" id="live-start" disabled>🔴 Go Live</button></div><button class="go alt" id="live-stop-preview" style="display:none">Stop camera preview</button><p id="live-status" class="live-muted">Camera is off. Allow camera and microphone access to start.</p><p id="live-duration" class="live-muted" style="display:none;font-size:15px;font-weight:800;color:#e11d48">LIVE · 00:00</p></div></div><h3 style="margin:18px 0 8px">Live now & replays</h3><div id="live-list"><p class="mut">Loading live videos…</p></div></div>';
  backSettings();
  let preview=null,filtered=null,selectedFilter="none";
  const cam=$l("#live-camera"),go=$l("#live-start"),stop=$l("#live-stop-preview"),video=$l("#live-local-preview"),status=$l("#live-status");
@@ -75,7 +75,7 @@ async function livePage(){
    if(ins.error)throw ins.error;
    id=ins.data.id;const hostKey="host-"+id+"-"+me.id;
    const ch=sb.channel(liveTopic(id),{config:{broadcast:{self:false},presence:{key:hostKey}}});
-   filtered=window.aamoraCreateFilteredStream(video,preview,selectedFilter);const state={id:id,hostKey:hostKey,stream:filtered.stream,sourceStream:preview,filtered:filtered,channel:ch,pcs:new Map(),recorder:null,chunks:[],saveReplay:$l("#live-save-replay").checked,ending:false,heartbeat:null,limitTimer:null};
+   filtered=window.aamoraCreateFilteredStream(video,preview,selectedFilter);const state={id:id,hostKey:hostKey,stream:filtered.stream,sourceStream:preview,filtered:filtered,channel:ch,pcs:new Map(),recorder:null,chunks:[],saveReplay:$l("#live-save-replay").checked,ending:false,heartbeat:null,limitTimer:null,durationTimer:null,startedAt:null};
    ch.on("broadcast",{event:"signal"},async({payload})=>{try{await liveHostSignal(state,payload)}catch(e){console.warn("Live signal:",e)}});
    ch.on("presence",{event:"sync"},()=>liveHostCount(state));
    ch.on("presence",{event:"leave"},({leftPresences})=>{Object.values(leftPresences||{}).flat().forEach(p=>{if(p.role==="viewer"&&p.client_key&&state.pcs.has(p.client_key)){state.pcs.get(p.client_key).close();state.pcs.delete(p.client_key)}});liveHostCount(state)});
@@ -83,7 +83,7 @@ async function livePage(){
    await ch.track({role:"host",user_id:me.id,username:(prof&&prof.username)||"host",client_key:hostKey});
    const upd=await sb.from("live_streams").update({status:"live",started_at:new Date().toISOString(),ended_at:null}).eq("id",id).eq("host_id",me.id);
    if(upd.error)throw upd.error;
-   hostSession=state;
+   hostSession=state;state.startedAt=Date.now();const durationEl=$l("#live-duration");if(durationEl){durationEl.style.display="block";const tick=()=>{const sec=Math.floor((Date.now()-state.startedAt)/1000);durationEl.textContent="🔴 LIVE · "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")};tick();state.durationTimer=setInterval(tick,1000)}
    if(state.saveReplay&&window.MediaRecorder){
     try{let mime="";for(const m of ["video/webm;codecs=vp8,opus","video/webm"]){if(MediaRecorder.isTypeSupported(m)){mime=m;break}}
      state.recorder=new MediaRecorder(filtered.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:500000,audioBitsPerSecond:64000});
@@ -135,30 +135,35 @@ async function liveHostSignal(st,p){
 }
 async function endAamoraLive(save){
  const st=hostSession;if(!st||st.ending)return;st.ending=true;
- clearInterval(st.heartbeat);clearTimeout(st.limitTimer);
+ clearInterval(st.heartbeat);clearInterval(st.durationTimer);clearTimeout(st.limitTimer);
  const float=$l("#live-float-control");if(float)float.remove();
- for(const pc of st.pcs.values())try{pc.close()}catch(_){}st.pcs.clear();
- try{await st.channel.untrack()}catch(_){}liveCloseChannel(st.channel);
- let replayUrl=null,replayType=null;
- if(st.recorder&&st.recorder.state!=="inactive"){
-  try{st.recorder.stop();await Promise.race([st.recordDone,new Promise(r=>setTimeout(r,5000))])}catch(_){}
- }
- if(save&&st.saveReplay&&st.chunks.length){
-  try{
-   const blob=new Blob(st.chunks,{type:(st.recorder&&st.recorder.mimeType)||"video/webm"});
-   if(blob.size>95*1024*1024)throw new Error("Replay is larger than the 100 MB media limit.");
-   const ext=/mp4/i.test(blob.type)?"mp4":"webm",path=me.id+"/live-replay-"+st.id+"-"+Date.now()+"."+ext;
-   const up=await sb.storage.from("media").upload(path,blob,{contentType:blob.type||"video/webm",upsert:false});
-   if(up.error)throw up.error;
-   replayUrl=sb.storage.from("media").getPublicUrl(path).data.publicUrl;replayType=blob.type;
-  }catch(e){liveSay("Live ended, but replay could not be saved: "+liveErr(e))}
- }
- if(st.filtered)st.filtered.stop();st.sourceStream.getTracks().forEach(t=>t.stop());
- const upd=await sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),replay_url:replayUrl,replay_type:replayType}).eq("id",st.id).eq("host_id",me.id);
- hostSession=null;
- if(upd.error)liveSay("Live ended, but status update failed: "+upd.error.message);
- else liveSay(replayUrl?"Live ended. Replay saved.":"Live ended.");
- await livePage();
+ try{
+  for(const pc of st.pcs.values())try{pc.close()}catch(_){}st.pcs.clear();
+  try{await st.channel.untrack()}catch(_){}liveCloseChannel(st.channel);
+  let replayUrl=null,replayType=null;
+  if(st.recorder&&st.recorder.state!=="inactive"){
+   try{st.recorder.stop();await Promise.race([st.recordDone,new Promise(r=>setTimeout(r,5000))])}catch(e){console.warn("Replay finalization:",e)}
+  }
+  if(save&&st.saveReplay&&st.chunks&&st.chunks.length){
+   try{
+    const blob=new Blob(st.chunks,{type:(st.recorder&&st.recorder.mimeType)||"video/webm"});
+    if(blob.size>95*1024*1024)throw new Error("Replay is larger than the 100 MB media limit.");
+    const ext=/mp4/i.test(blob.type)?"mp4":"webm",path=me.id+"/live-replay-"+st.id+"-"+Date.now()+"."+ext;
+    const up=await sb.storage.from("media").upload(path,blob,{contentType:blob.type||"video/webm",upsert:false});
+    if(up.error)throw up.error;
+    replayUrl=sb.storage.from("media").getPublicUrl(path).data.publicUrl;replayType=blob.type;
+   }catch(e){liveSay("Live ended, but replay could not be saved: "+liveErr(e))}
+  }
+  try{if(st.filtered)st.filtered.stop()}catch(_){}
+  try{if(st.sourceStream)st.sourceStream.getTracks().forEach(t=>t.stop())}catch(_){}
+  let updErr=null;
+  try{const upd=await sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),replay_url:replayUrl,replay_type:replayType}).eq("id",st.id).eq("host_id",me.id);updErr=upd.error||null}
+  catch(e){updErr=e}
+  hostSession=null;
+  if(updErr)liveSay("Live stopped, but server status update failed: "+liveErr(updErr));
+  else liveSay(replayUrl?"Live ended. Replay saved.":"Live ended.");
+ }catch(e){console.error("End live cleanup:",e);hostSession=null;try{if(st.filtered)st.filtered.stop()}catch(_){}try{if(st.sourceStream)st.sourceStream.getTracks().forEach(t=>t.stop())}catch(_){}liveSay("Live camera stopped. Some cleanup could not finish: "+liveErr(e))}
+ try{await livePage()}catch(e){console.error("Live screen refresh:",e)}
 }
 async function liveWatch(id){
  const v=$("#view");if(!v)return;
@@ -215,7 +220,7 @@ function liveLeaveViewer(){
  liveCloseChannel(st.channel);liveCloseChannel(st.commentChannel);viewerSession=null;
 }
 window.addEventListener("pagehide",()=>{
- if(hostSession){try{clearInterval(hostSession.heartbeat);clearTimeout(hostSession.limitTimer);hostSession.filtered&&hostSession.filtered.stop();hostSession.sourceStream.getTracks().forEach(t=>t.stop());hostSession.channel.untrack();sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),heartbeat_at:new Date().toISOString()}).eq("id",hostSession.id).eq("host_id",me.id)}catch(_){}}
+ if(hostSession){try{clearInterval(hostSession.heartbeat);clearInterval(hostSession.durationTimer);clearTimeout(hostSession.limitTimer);hostSession.filtered&&hostSession.filtered.stop();hostSession.sourceStream.getTracks().forEach(t=>t.stop());hostSession.channel.untrack();sb.from("live_streams").update({status:"ended",ended_at:new Date().toISOString(),heartbeat_at:new Date().toISOString()}).eq("id",hostSession.id).eq("host_id",me.id)}catch(_){}}
  if(viewerSession)liveLeaveViewer();
 });
 window.livePage=livePage;

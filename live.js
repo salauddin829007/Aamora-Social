@@ -166,7 +166,6 @@ async function livePage(){
    state.heartbeat=setInterval(()=>{sb.from("live_streams").update({heartbeat_at:new Date().toISOString()}).eq("id",state.id).eq("host_id",me.id).then(()=>{})},30000);
    video.muted=true;status.textContent="You are LIVE. Viewers can join and comment below.";
    cam.style.display="none";go.style.display="none";stop.style.display="none";if(switchCam)switchCam.style.display="none";if(endBtn)endBtn.style.display="block";
-   const float=document.createElement("button");float.className="live-float";float.id="live-float-control";float.textContent="🔴 LIVE · End";float.onclick=()=>endAamoraLive(true);document.body.appendChild(float);
    liveSay("AAMORA Live started!");
   }catch(e){console.error(e);if(id)await sb.from("live_streams").delete().eq("id",id).eq("host_id",me.id);stopPreview();status.textContent="Could not start live: "+liveErr(e);liveSay("Could not start live: "+liveErr(e))}
  };

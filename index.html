@@ -1563,7 +1563,7 @@ function adCard(a){
  return`<article class="post ad" data-ad="${a.id}"${a.post_id?` data-adpost="${a.post_id}"`:""}><div class="ph"><button class="post-menu" data-adhide="${a.id}" aria-label="Ad options">⋮</button>${av({username:a.advertiser,avatar_url:a.avatar_url})}<div class="who"><b>${esc(a.advertiser)}${a.verified?ADTICK:""}</b><small>Sponsored · 🌐</small></div></div>${a.headline?`<p class="cap">${esc(a.headline)}</p>`:""}${body}${eng}</article>`}
 async function adStats(list){const ids=[...new Set(list.filter(a=>a.post_id).map(a=>a.post_id))];if(!ids.length)return;try{const [r,m]=await Promise.all([sb.from("posts").select("id,likes(count),comments(count)").in("id",ids),mineLikes(ids)]);const by={};(r.data||[]).forEach(x=>by[x.id]=x);list.forEach(a=>{const x=by[a.post_id];a.hasStats=!!x;if(x){a.likeN=(x.likes&&x.likes[0]&&x.likes[0].count)||0;a.cmN=(x.comments&&x.comments[0]&&x.comments[0].count)||0;a.liked=m.has(a.post_id)}})}catch(_){}}
 function injectAds(v){adsLoad().then(async all=>{const hid=adHidden(),list=all.filter(a=>!hid.includes(String(a.id)));if(!list.length||!v||!v.isConnected)return;await adStats(list);if(!v.isConnected)return;[...v.querySelectorAll("article.post[data-post]:not(.ad)")].forEach((el,i)=>{const n=i+1;if(n%AD_EVERY)return;const nx=el.nextElementSibling;if(nx&&nx.classList.contains("ad"))return;el.insertAdjacentHTML("afterend",adCard(list[(n/AD_EVERY-1)%list.length]))})}).catch(()=>{})}
-function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
+function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}" data-ts="${p.created_at||""}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${media(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes[0].count}</span></span><span>${p.comments[0].count} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
@@ -2676,6 +2676,11 @@ if(data.session&&location.hash.includes("type=recovery")){root.innerHTML='<div c
 .post.ad .adprod .adcta{margin-top:auto}
 .post.ad .adbar{padding:10px 12px 4px}
 .post.ad .adcta .ic{width:18px;height:18px}
+/* Header icons: bigger and easier to tap */
+html body:not(#x) .top .tools{gap:8px!important}
+html body:not(#x) .top .ib{width:42px!important;height:42px!important}
+html body:not(#x) .top .ib .ic{width:22px!important;height:22px!important}
+@media(max-width:360px){html body:not(#x) .top .tools{gap:5px!important}html body:not(#x) .top .ib{width:38px!important;height:38px!important}html body:not(#x) .top .ib .ic{width:20px!important;height:20px!important}}
 </style>
 <script>
 /* ---------- AAMORA Shop (phase 1): pages, products, orders. No payments in the app. ---------- */
@@ -2686,12 +2691,24 @@ const shopVal=(s,id)=>s.querySelector("#"+id).value.trim();
 function shopCard(p){const mine=p.owner_id===me.id;return `<div class="shop-card"><img src="${esc(p.image_url)}" alt="" loading="lazy"><div><small>🛍 ${esc(p.shop_pages?.name)}</small><h3>${esc(p.name)}</h3><div class="price">৳${p.price.toLocaleString("en-IN")}</div><p>${esc(p.details)}</p>${!p.in_stock?"<b>Stock নেই</b>":mine?"":`<button class="go" data-shop-order="${p.id}">Order করুন</button>`}${mine?`<button class="go alt" data-shop-stock="${p.id}" data-v="${p.in_stock?0:1}">${p.in_stock?"Stock শেষ":"Stock আছে"}</button><button class="go alt" data-shop-del="${p.id}">Delete</button>`:`<button class="go alt" data-shop-msg="${esc(p.owner_id)}">Message</button>`}</div></div>`}
 const shopProducts=()=>sb.from("shop_products").select("*,shop_pages(name,delivery_charge,payment_note,area,phone)").order("created_at",{ascending:false});
 let shopList=[];
+let shopFeedList=[];
+/* Shop products sit in the feed in time order with posts: a newer post pushes a product down, a newer product comes to the top. Every product is also in the Shop icon. */
+function placeShop(v){v=v||$("#view");if(!v||!v.isConnected||!shopFeedList.length||!document.querySelector('#nav [data-t="home"].on'))return;
+ v.querySelectorAll(".shop-card.inf,#shop-feed").forEach(x=>x.remove());
+ const posts=[...v.querySelectorAll("article.post[data-post]:not(.ad)")],ts=el=>Date.parse(el.dataset.ts)||0,
+  free=posts.filter(el=>!el.querySelector('[data-pinned="1"]')),more=!!v.querySelector("[data-more]");
+ let tail=posts.length?posts[posts.length-1]:null;
+ [...shopFeedList].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).forEach(p=>{
+  const t=Date.parse(p.created_at)||0,d=document.createElement("div");d.innerHTML=shopCard(p);const el=d.firstElementChild;el.classList.add("inf");
+  const target=free.find(x=>ts(x)<t);
+  if(target)target.before(el);
+  else if(!posts.length){const m=v.querySelector(".mut");m?m.before(el):v.appendChild(el)}
+  else if(!more&&tail){tail.after(el);tail=el}})}
 async function shopFeed(){const v=$("#view");if(!me||!v||!document.querySelector('#nav [data-t="home"].on'))return;
- const {data}=await shopProducts().eq("in_stock",true).limit(5);
+ const {data}=await shopProducts().eq("in_stock",true).limit(30);
  if(!document.querySelector('#nav [data-t="home"].on'))return;
- v.querySelector("#shop-feed")?.remove();shopList=data||[];
- const box=document.createElement("div");box.id="shop-feed";box.innerHTML=shopList.map(shopCard).join("");
- const at=v.querySelector(".stories-shell");at?at.after(box):v.prepend(box)}
+ shopFeedList=data||[];shopList=shopFeedList;placeShop(v)}
+{const baseInject=injectAds;injectAds=function(v){baseInject(v);try{placeShop(v)}catch(_){}}}
 async function shopHome(){const [pg,pr]=await Promise.all([sb.from("shop_pages").select("*").eq("owner_id",me.id).maybeSingle(),shopProducts().limit(50)]);
  if(pg.error||pr.error)return shopErr(pg.error||pr.error);shopList=pr.data;
  shopSheet(`<h3>🛍 AAMORA Shop</h3>${shopList.map(shopCard).join("")||"<p>এখনো কোনো product নেই।</p>"}`)}

@@ -2,7 +2,7 @@
   "appId": "com.aamora.social",
   "appName": "AAMORA Social",
   "webDir": "www",
-  "backgroundColor": "#3b1bb8",
+  "backgroundColor": "#ffffff",
   "android": {
     "allowMixedContent": false
   },

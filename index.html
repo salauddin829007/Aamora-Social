@@ -3961,19 +3961,21 @@ const S={kind:"",dist:"",area:"",bg:"",mine:false,page:0,req:0,shown:0};
 async function mohallaView(opts){
  const v=q("#view");if(!v)return;
  notBack();clearNav();
- Object.assign(S,{kind:"",dist:getDist(),area:"",bg:"",mine:false,page:0,shown:0},opts||{});
+ const worldSaved=(()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){return {}}})();
+ Object.assign(S,{kind:"",country:worldSaved.country||"",dist:"",area:"",bg:"",mine:false,page:0,shown:0},opts||{});
  v.innerHTML=`<div class="moh">
   <div class="moh-head"><button type="button" aria-label="Back" id="mohBack">←</button><h2>📍 মহল্লা</h2><button type="button" class="moh-new" id="mohNew">+ কার্ড</button></div>
   <div class="moh-chips" id="mohKinds"></div>
   <div class="moh-chips bg" id="mohBg" hidden></div>
-  <div class="moh-filters"><select id="mohDist" aria-label="জেলা">${distOpts(S.dist,"সব জেলা")}</select><input id="mohArea" type="search" placeholder="এলাকা (যেমন: মিরপুর)" value="${E(S.area)}"></div>
+  <div class="moh-filters"><input id="mohCountry" type="search" aria-label="দেশ" placeholder="Country / দেশ" value="${E(S.country||"")}"><input id="mohDist" type="search" aria-label="শহর" placeholder="City / জেলা" value="${E(S.dist||"")}"><input id="mohArea" type="search" placeholder="Area / এলাকা" value="${E(S.area)}"></div>
   <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
   <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।</p></div>`;
  paintChips();
  q("#mohBack").onclick=()=>go("home");
  q("#mohNew").onclick=()=>mohallaCreate(S.kind&&KINDS[S.kind]?S.kind:"");
- q("#mohDist").onchange=e=>{S.dist=e.target.value;if(S.dist)setDist(S.dist);load(true)};
- let t=null;q("#mohArea").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.area=e.target.value;load(true)},350)};
+ let t=null;q("#mohCountry").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.country=e.target.value.trim();load(true)},450)};
+ q("#mohDist").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.dist=e.target.value.trim();load(true)},350)};
+ q("#mohArea").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.area=e.target.value;load(true)},350)};
  q("#mohKinds").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
   if(k==="__mine"){S.mine=!S.mine}else{S.mine=false;S.kind=S.kind===k?"":k;if(S.kind!=="blood")S.bg=""}
   paintChips();load(true)};
@@ -3998,7 +4000,8 @@ async function load(reset){
  else{
   qq=qq.eq("status","open").gt("expires_at",new Date().toISOString());
   if(S.kind)qq=qq.eq("kind",S.kind);
-  if(S.dist)qq=qq.eq("district",S.dist);
+  if(S.country)qq=qq.ilike("country","%"+S.country.replace(/[%_\\,()*]/g," ")+"%");
+  if(S.dist)qq=qq.ilike("district","%"+S.dist.replace(/[%_\\,()*]/g," ")+"%");
   if(S.bg&&S.kind==="blood")qq=qq.eq("blood_group",S.bg);
   const a=S.area.trim().replace(/[%_\\,()*]/g," ").trim();
   if(a)qq=qq.ilike("area","%"+a+"%");
@@ -4020,7 +4023,7 @@ function card(p){
  const expired=new Date(p.expires_at)<new Date();
  const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টে সাময়িকভাবে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
  const unit=p.kind==="rent"||p.kind==="tuition"?"/মাস":"";
- const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E((DIST.find(d=>d[0]===p.district)||[0,p.district])[1])}</span>`,
+ const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E(p.district)}${p.region?", "+E(p.region):""}${p.country?", "+E(p.country):""}</span>`,
   p.place?`<span>${p.kind==="blood"?"🏥":"📌"} ${E(p.place)}</span>`:"",
   p.amount!=null?`<span>💰 <b>${taka(p.amount)}</b>${unit}</span>`:""].join("");
  const open=p.status==="open"&&!expired;
@@ -4070,8 +4073,10 @@ function mohallaCreate(kind0){
   <div id="mfSubW"><label id="mfSubL"></label><div class="moh-chips" id="mfSub"></div></div>
   <div id="mfBgW"><label>রক্তের গ্রুপ</label><div class="moh-chips bg" id="mfBg"></div></div>
   <div id="mfTitleW"><label id="mfTitleL"></label><input id="mfTitle" maxlength="100"></div>
-  <label>জেলা</label><select id="mfDist">${distOpts(getDist()||"Dhaka")}</select>
-  <label>এলাকা</label><input id="mfArea" maxlength="80" placeholder="যেমন: মিরপুর ১০">
+  <label>Country / দেশ</label><input id="mfCountry" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").country||"Bangladesh"}catch(_){return "Bangladesh"}})())}" placeholder="Country">
+  <label>State / Division / Region</label><input id="mfRegion" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").division||""}catch(_){return ""}})())}" placeholder="State / Division / Region">
+  <label>City / District</label><input id="mfDist" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").district||""}catch(_){return ""}})())}" placeholder="City / District">
+  <label>Area / Locality</label><input id="mfArea" maxlength="80" placeholder="Area / Locality">
   <div id="mfPlaceW"><label id="mfPlaceL"></label><input id="mfPlace" maxlength="100"></div>
   <div id="mfAmtW"><label id="mfAmtL"></label><input id="mfAmt" inputmode="numeric" maxlength="9" placeholder="যেমন: ১২০০০"></div>
   <label>বিস্তারিত (ঐচ্ছিক)</label><textarea id="mfDet" maxlength="600"></textarea>
@@ -4101,23 +4106,26 @@ function mohallaCreate(kind0){
  q("#mfSub").onclick=e=>{const b=e.target.closest("button");if(b){f.subtype=b.dataset.s;paint()}};
  q("#mfBg").onclick=e=>{const b=e.target.closest("button");if(b){f.bg=b.dataset.g;paint()}};
  q("#mfGo").onclick=async()=>{
-  const district=q("#mfDist").value,area=q("#mfArea").value.trim(),det=q("#mfDet").value.trim();
+  const country=q("#mfCountry").value.trim(),region=q("#mfRegion").value.trim(),district=q("#mfDist").value.trim(),area=q("#mfArea").value.trim(),det=q("#mfDet").value.trim();
   const phone=EN(q("#mfPhone").value.trim()),place=q("#mfPlace").value.trim();
   const amtRaw=EN(q("#mfAmt").value).replace(/[,\s]/g,"");
   let title=q("#mfTitle").value.trim();
   if(f.kind==="blood"){if(!f.bg)return toast("রক্তের গ্রুপ বেছে নিন");title=f.bg+" রক্ত লাগবে"}
   else if(title.length<3)return toast("কী সেটা অন্তত ৩ অক্ষরে লিখুন");
+  if(!country)return toast("দেশের নাম লিখুন");
+  if(district.length<2)return toast("শহর বা জেলার নাম লিখুন");
   if(area.length<2)return toast("এলাকার নাম লিখুন");
   if(phone&&!/^[0-9+ -]{6,20}$/.test(phone))return toast("ফোন নম্বর ঠিক নয়");
   if(amtRaw&&!/^\d{1,8}$/.test(amtRaw))return toast("টাকার পরিমাণ ঠিক নয়");
-  const row={kind:f.kind,subtype:SUB[f.kind]?f.subtype:null,district,area,title,details:det,
+  const row={kind:f.kind,subtype:SUB[f.kind]?f.subtype:null,country,region:region||null,district,area,title,details:det,
    place:place||null,amount:(f.kind==="rent"||f.kind==="tuition")&&amtRaw?+amtRaw:null,
    blood_group:f.kind==="blood"?f.bg:null,phone:phone||null};
   const b=q("#mfGo");b.disabled=true;b.textContent="পাঠানো হচ্ছে…";
   const {error}=await sb.from("mohalla_posts").insert(row);
   if(error){b.disabled=false;b.textContent="কার্ড দিন";return toast(missing(error)?MISSING_MSG:error.message)}
-  setDist(district);toast("কার্ড দেওয়া হয়েছে ✅");
-  mohallaView({kind:f.kind,dist:district});
+  try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division:region,district,source:"manual"}))}catch(_){}
+  toast("কার্ড দেওয়া হয়েছে ✅");
+  mohallaView({kind:f.kind,country,dist:district});
  };
 }
 window.mohallaView=mohallaView;window.mohallaCreate=mohallaCreate;

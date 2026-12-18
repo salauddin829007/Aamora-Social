@@ -1455,6 +1455,22 @@ try{const img=await loadImg(f),w=img.naturalWidth,h=img.naturalHeight,m=Math.min
  return{file:new File([blob],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}),resized:true}}catch(e){return{file:f}}}
 
 /* ---------- location, photo crop and filters ---------- */
+async function initWorldLocationPermission(){
+ const key="aamora-location-asked-v1-"+(me&&me.id||"guest");
+ try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1")}catch(_){}
+ try{
+  const label=await getPlace();
+  const parts=String(label).split(",").map(x=>x.trim()).filter(Boolean);
+  const country=parts.pop()||"";
+  const division=parts.pop()||"";
+  const district=parts.join(", ");
+  const place={country,division,district,detected:label,source:"gps"};
+  try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){}
+  toast("Your location is ready. You can change it anytime in AAMORA World.");
+ }catch(e){
+  if(e&&/permission.*denied/i.test(e.message||""))toast("Location permission not enabled. You can choose your place manually in AAMORA World.");
+ }
+}
 function getPlace(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("Location is not available on this device"));
 navigator.geolocation.getCurrentPosition(async p=>{const la=p.coords.latitude,lo=p.coords.longitude;
 try{const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=en`),j=await r.json();
@@ -1531,7 +1547,7 @@ try{
  $("#nav").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;if(b.dataset.t==="create"){e.preventDefault();go("create");return}go(b.dataset.t)};
 navOrbInit();
  $("#top").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;({search:searchSheet,shop:()=>shopHome(),bell:()=>notifPage(),gear:settings})[b.dataset.a]()};
- $("#view").onclick=viewClick;const savedTab=localStorage.getItem("aamora-last-tab-"+me.id);go(["home","reels","chat","me"].includes(savedTab)?savedTab:"home");listen();countUnread();initPush(false);runTap();clearTray();
+ $("#view").onclick=viewClick;const savedTab=localStorage.getItem("aamora-last-tab-"+me.id);go(["home","reels","chat","me"].includes(savedTab)?savedTab:"home");initWorldLocationPermission();listen();countUnread();initPush(false);runTap();clearTray();
  if(warm)refreshProf();
 }catch(e){
  console.error("AAMORA account startup failed",e);
@@ -1615,7 +1631,7 @@ function worldHub(){
  const divisions=["Barishal","Chattogram","Dhaka","Khulna","Mymensingh","Rajshahi","Rangpur","Sylhet"];
  v.innerHTML=`<section class="world-hero"><span class="world-kicker">AAMORA · WORLD</span><div class="world-globe" aria-hidden="true"><i></i><i></i><b>◎</b></div><h2>One world.<br>Your communities.</h2><p>Discover people, stories and conversations across borders and closer to home.</p><div class="world-pills"><span>✦ Global voices</span><span>⌖ Local circles</span><span>◎ Shared culture</span></div></section>
  <section class="world-place"><div class="world-section-title"><div><small>YOUR PLACE</small><h3>Choose your community</h3></div><span>⌖</span></div><label class="world-label" for="world-country">Country</label><input id="world-country" list="world-countries" placeholder="Search any country" value="${esc(saved.country||"")}"><datalist id="world-countries"><option value="Bangladesh"><option value="India"><option value="United States"><option value="United Kingdom"><option value="Saudi Arabia"><option value="United Arab Emirates"><option value="Malaysia"><option value="Canada"><option value="Australia"><option value="Pakistan"></datalist>
- <div class="world-fields"><div><label class="world-label" for="world-division">Division / State / Region</label><select id="world-division"><option value="">Select a region</option>${divisions.map(x=>`<option value="${x}" ${saved.division===x?"selected":""}>${x}</option>`).join("")}</select></div><div><label class="world-label" for="world-district">District / City</label><input id="world-district" placeholder="Enter district or city" value="${esc(saved.district||"")}"></div></div><button class="go world-save" id="world-save">Save my place</button><p class="world-note" id="world-note">Your place is saved on this device. Community filtering will be connected when location fields are available in the database.</p></section>
+ <div class="world-fields"><div><label class="world-label" for="world-division">Division / State / Region</label><input id="world-division" placeholder="Enter division, state or region" value="${esc(saved.division||"")}"></div><div><label class="world-label" for="world-district">District / City</label><input id="world-district" placeholder="Enter district or city" value="${esc(saved.district||"")}"></div></div><button class="go world-save" id="world-save">Save my place</button><p class="world-note" id="world-note">Your place is saved on this device. Community filtering will be connected when location fields are available in the database.</p></section>
  <section class="world-discover"><div><small>START EXPLORING</small><h3>Find your people, everywhere.</h3><p>Open AAMORA Discovery to search profiles, posts and hashtags.</p></div><button class="go" id="world-discover-btn">Explore AAMORA <span>→</span></button></section>
  <div class="world-grid"><article><span>🌐</span><b>Global Community</b><small>Voices from around the world</small></article><article><span>⌖</span><b>Local Circles</b><small>Connect around your area</small></article><article><span>✦</span><b>Culture & Stories</b><small>Share what makes your place unique</small></article></div>`;
  $("#world-save").onclick=()=>{const place={country:$("#world-country").value.trim(),division:$("#world-division").value,district:$("#world-district").value.trim()};try{localStorage.setItem("aamora-world-place",JSON.stringify(place));$("#world-note").textContent="Your place has been saved on this device."}catch(_){$("#world-note").textContent="Could not save this place on your device."}};

@@ -84,12 +84,17 @@ create policy mohalla_communities_owner_update on public.mohalla_communities for
 drop policy if exists mohalla_communities_owner_delete on public.mohalla_communities;
 create policy mohalla_communities_owner_delete on public.mohalla_communities for delete to authenticated using(owner_id=(select auth.uid()));
 
+create or replace function private.mohalla_is_community_owner(p_community_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $$ select exists(select 1 from public.mohalla_communities c where c.id=p_community_id and c.owner_id=(select auth.uid())) $$;
+revoke all on function private.mohalla_is_community_owner(uuid) from public,anon;
+grant execute on function private.mohalla_is_community_owner(uuid) to authenticated;
 drop policy if exists mohalla_community_members_read on public.mohalla_community_members;
-create policy mohalla_community_members_read on public.mohalla_community_members for select to authenticated using(user_id=(select auth.uid()) or exists(select 1 from public.mohalla_communities c where c.id=community_id and c.owner_id=(select auth.uid())));
+create policy mohalla_community_members_read on public.mohalla_community_members for select to authenticated using(user_id=(select auth.uid()) or (select private.mohalla_is_community_owner(community_id)));
 drop policy if exists mohalla_community_members_join on public.mohalla_community_members;
 create policy mohalla_community_members_join on public.mohalla_community_members for insert to authenticated with check(user_id=(select auth.uid()) and role='member');
 drop policy if exists mohalla_community_members_owner_update on public.mohalla_community_members;
-create policy mohalla_community_members_owner_update on public.mohalla_community_members for update to authenticated using(exists(select 1 from public.mohalla_communities c where c.id=community_id and c.owner_id=(select auth.uid()))) with check(exists(select 1 from public.mohalla_communities c where c.id=community_id and c.owner_id=(select auth.uid())));
+create policy mohalla_community_members_owner_update on public.mohalla_community_members for update to authenticated using((select private.mohalla_is_community_owner(community_id))) with check((select private.mohalla_is_community_owner(community_id)));
 drop policy if exists mohalla_community_members_leave on public.mohalla_community_members;
 create policy mohalla_community_members_leave on public.mohalla_community_members for delete to authenticated using(user_id=(select auth.uid()) and role<>'owner');
 commit;

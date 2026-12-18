@@ -3398,6 +3398,14 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
  html body #app#app #view#view:has(.reels) .reel{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important}
  html body #app#app #view#view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;background:#02040a!important}
 }
+/* ---- Data-honest video ---- */
+.vszrow{padding:6px 14px;font-size:12px;font-weight:600;color:var(--mute)}.vszrow:empty{height:0;padding:0;overflow:hidden}
+.dsvv{display:block;width:100%;padding:56px 10px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:700;text-align:center;cursor:pointer}
+.dsvv span{display:block;margin-top:6px;font-size:12px;font-weight:600;color:var(--mute)}.dsvv span:empty{display:none}
+.reel[data-gated] video{pointer-events:none}.reel[data-gated].vload::before{display:none}
+.vgate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 24px;border:0;border-radius:22px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.vgate i{width:0;height:0;border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:6px}
+.vgate small{font-size:12px;font-weight:600;opacity:.9}.vgate small:empty{display:none}
 </style>
 <script>
 /* ---------- Report + Block (reason picker, comment report, post-menu block, blocked list) ---------- */
@@ -3559,14 +3567,6 @@ function utsobCard(){
  let cur=pickDefault(),img=null;
  const nm0=(typeof prof!=="undefined"&&prof&&(prof.full_name||prof.username))||"";
  v.innerHTML=`<div class="f create-studio create-editor"><style>#ucocc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}#ucocc button{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:700;font-size:13px}#ucocc button.on{background:var(--brand);color:#fff;border-color:transparent}
-/* ---- Data-honest video ---- */
-.vszrow{padding:6px 14px;font-size:12px;font-weight:600;color:var(--mute)}.vszrow:empty{height:0;padding:0;overflow:hidden}
-.dsvv{display:block;width:100%;padding:56px 10px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:700;text-align:center;cursor:pointer}
-.dsvv span{display:block;margin-top:6px;font-size:12px;font-weight:600;color:var(--mute)}.dsvv span:empty{display:none}
-.reel[data-gated] video{pointer-events:none}.reel[data-gated].vload::before{display:none}
-.vgate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 24px;border:0;border-radius:22px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
-.vgate i{width:0;height:0;border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:6px}
-.vgate small{font-size:12px;font-weight:600;opacity:.9}.vgate small:empty{display:none}
 </style><div class="studio-editor-head"><span>AAMORA · উৎসব কার্ড</span><button type="button" class="go alt" id="ucback" style="width:auto;padding:8px 14px;margin-bottom:10px">‹ Back</button><h3 style="margin-bottom:10px">উৎসবের কার্ড বানান</h3><div id="ucocc">${OCC.map(o=>`<button type="button" data-oc="${o.id}">${o.tab}</button>`).join("")}</div><canvas id="uccv" width="1080" height="1350" style="width:100%;height:auto;border-radius:18px;display:block;margin:6px 0 12px"></canvas><input id="ucname" maxlength="40" placeholder="আপনার নাম" value="${esc(nm0)}"><label class="pick">📷 নিজের ছবি দিন (ঐচ্ছিক)<input id="ucphoto" type="file" accept="image/*" hidden></label><button class="go" id="ucpost">Post করুন</button><button class="go alt" id="ucshare" style="margin-top:8px">⤴ Share / Save</button></div></div>`;
  const cv=$q("#uccv"),nameEl=$q("#ucname");
  const paint=()=>{drawCard(cv,cur,img,nameEl.value);document.querySelectorAll("[data-oc]").forEach(b=>b.classList.toggle("on",b.dataset.oc===cur.id))};
@@ -3773,6 +3773,284 @@ document.addEventListener("click",e=>{
   vd.removeAttribute("data-gate");card.removeAttribute("data-gated");g.remove();vd.preload="auto";
   if(window.__reelStart)window.__reelStart(vd);else vd.play().catch(()=>{})}
 },true);
+})();
+</script>
+<script>
+/* ---------- Mohalla card: blood / lost-found / rent / tuition by area (added module) ---------- */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s);
+const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const BND="০১২৩৪৫৬৭৮৯";
+const BN=n=>String(n).replace(/\d/g,d=>BND[d]);
+const EN=s=>String(s).replace(/[০-৯]/g,d=>BND.indexOf(d));
+const KINDS={
+ blood:{e:"🩸",n:"রক্ত",c:"#ef4444"},
+ lost_found:{e:"🔎",n:"হারানো-পাওয়া",c:"#f59e0b"},
+ rent:{e:"🏠",n:"বাড়ি ভাড়া",c:"#0ea5e9"},
+ tuition:{e:"📚",n:"টিউশন",c:"#10b981"}};
+const SUB={
+ lost_found:[["lost","হারিয়েছে"],["found","পাওয়া গেছে"]],
+ rent:[["offer","ভাড়া দেওয়া হবে"],["need","ভাড়া চাই"]],
+ tuition:[["need","টিউটর চাই"],["offer","পড়াতে চাই"]]};
+const SUBN={lost:"হারিয়েছে",found:"পাওয়া গেছে",need:"চাই",offer:"দেওয়া হবে"};
+const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"}};
+const BG=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
+const DIST=("Dhaka ঢাকা|Gazipur গাজীপুর|Narayanganj নারায়ণগঞ্জ|Narsingdi নরসিংদী|Munshiganj মুন্সীগঞ্জ|Manikganj মানিকগঞ্জ|Tangail টাঙ্গাইল|Kishoreganj কিশোরগঞ্জ|Faridpur ফরিদপুর|Madaripur মাদারীপুর|Shariatpur শরীয়তপুর|Rajbari রাজবাড়ী|Gopalganj গোপালগঞ্জ|"+
+ "Chattogram চট্টগ্রাম|Cox's_Bazar কক্সবাজার|Cumilla কুমিল্লা|Brahmanbaria ব্রাহ্মণবাড়িয়া|Chandpur চাঁদপুর|Lakshmipur লক্ষ্মীপুর|Noakhali নোয়াখালী|Feni ফেনী|Khagrachhari খাগড়াছড়ি|Rangamati রাঙামাটি|Bandarban বান্দরবান|"+
+ "Sylhet সিলেট|Moulvibazar মৌলভীবাজার|Habiganj হবিগঞ্জ|Sunamganj সুনামগঞ্জ|"+
+ "Rajshahi রাজশাহী|Natore নাটোর|Naogaon নওগাঁ|Chapainawabganj চাঁপাইনবাবগঞ্জ|Pabna পাবনা|Sirajganj সিরাজগঞ্জ|Bogura বগুড়া|Joypurhat জয়পুরহাট|"+
+ "Khulna খুলনা|Bagerhat বাগেরহাট|Satkhira সাতক্ষীরা|Jashore যশোর|Jhenaidah ঝিনাইদহ|Magura মাগুরা|Narail নড়াইল|Kushtia কুষ্টিয়া|Chuadanga চুয়াডাঙ্গা|Meherpur মেহেরপুর|"+
+ "Barishal বরিশাল|Bhola ভোলা|Patuakhali পটুয়াখালী|Pirojpur পিরোজপুর|Jhalokati ঝালকাঠি|Barguna বরগুনা|"+
+ "Rangpur রংপুর|Dinajpur দিনাজপুর|Thakurgaon ঠাকুরগাঁও|Panchagarh পঞ্চগড়|Nilphamari নীলফামারী|Lalmonirhat লালমনিরহাট|Kurigram কুড়িগ্রাম|Gaibandha গাইবান্ধা|"+
+ "Mymensingh ময়মনসিংহ|Jamalpur জামালপুর|Netrokona নেত্রকোনা|Sherpur শেরপুর").split("|").map(x=>{const i=x.indexOf(" ");return[x.slice(0,i).replace(/_/g," "),x.slice(i+1)]});
+const PAGE=20;
+const DKEY="aamora-moh-dist";
+const getDist=()=>{try{return localStorage.getItem(DKEY)||""}catch(_){return""}};
+const setDist=v=>{try{localStorage.setItem(DKEY,v)}catch(_){}};
+const distOpts=(sel,first)=>(first?`<option value="">${E(first)}</option>`:"")+DIST.map(d=>`<option value="${E(d[0])}"${d[0]===sel?" selected":""}>${E(d[1])} · ${E(d[0])}</option>`).join("");
+const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?"এইমাত্র":s<3600?BN(Math.floor(s/60))+" মিনিট আগে":s<86400?BN(Math.floor(s/3600))+" ঘণ্টা আগে":BN(Math.floor(s/86400))+" দিন আগে"};
+const taka=n=>"৳"+BN(Number(n).toLocaleString("en-IN"));
+const missing=err=>!!err&&(err.code==="42P01"||err.code==="PGRST205"||/does not exist|schema cache|Could not find the table/i.test(err.message||""));
+const MISSING_MSG="মহল্লা এখনো চালু হয়নি — Supabase-এ 20261222_mohalla.sql চালাতে হবে";
+const notBack=()=>{window.__inner=true};
+function clearNav(){document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.remove("on"))}
+
+const CSS=`
+.moh{padding:0 12px 96px}
+.moh-head{display:flex;align-items:center;gap:10px;padding:10px 0 6px}
+.moh-head h2{flex:1;margin:0;font-size:19px;color:var(--ink)}
+.moh-head button{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:700;font-size:13px}
+.moh-head .moh-new{background:linear-gradient(110deg,#18cfc6,#8266f1);color:#fff;border-color:transparent}
+.moh-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.moh-chips::-webkit-scrollbar{display:none}
+.moh-chips button{flex:none;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:700;font-size:13px}
+.moh-chips button.on{background:linear-gradient(110deg,#18cfc6,#8266f1);color:#fff;border-color:transparent}
+.moh-chips.bg button{padding:6px 11px;font-size:12px}
+.moh-chips[hidden],.moh-filters[hidden]{display:none}
+.moh-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}
+.moh-filters select,.moh-filters input{width:100%;padding:11px 12px;font-size:14px;margin:0}
+.moh-card{border:1px solid var(--line);border-left:5px solid var(--c,var(--brand));border-radius:18px;padding:13px 14px;margin:10px 0;background:var(--panel,var(--bg))}
+.moh-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.moh-k{font-weight:800;color:var(--c);font-size:12px}
+.moh-top time{margin-left:auto}
+.moh-tag{padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:700;font-size:11px}
+.moh-main{display:flex;gap:12px;align-items:center;margin:8px 0 2px}
+.moh-bgb{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ef4444,#be123c);color:#fff;font-weight:800;font-size:18px}
+.moh-card h3{margin:0;font-size:16px;line-height:1.35;color:var(--ink)}
+.moh-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0 0;font-size:13px;color:var(--mute)}
+.moh-meta b{color:var(--ink)}
+.moh-card p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.moh-by{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute)}
+.moh-by .av{width:22px;height:22px}
+.moh-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.moh-act button,.moh-act a{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:700;font-size:13px;text-decoration:none}
+.moh-act .main{background:linear-gradient(110deg,#18cfc6,#8266f1);color:#fff;border-color:transparent}
+.moh-act .quiet{background:transparent;color:var(--mute);font-weight:600}
+.moh-note{margin:14px 2px 0;font-size:12px;line-height:1.5;color:var(--mute)}
+.moh-f label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin:12px 0 4px}
+.moh-f input,.moh-f select,.moh-f textarea{width:100%;padding:12px 14px;margin:0;font-size:15px}
+.moh-f textarea{min-height:84px;resize:vertical}
+.moh-f .moh-chips{padding:2px 0}
+.moh-f .go{margin-top:16px}
+#moh-strip{margin:0 12px 12px;padding:11px 12px 12px;border-radius:20px;border:1px solid var(--line);background:var(--panel,var(--card,var(--bg)))}
+#moh-strip h4{display:flex;align-items:center;margin:0 0 9px;font-size:13px;color:var(--ink)}
+#moh-strip h4 span{flex:1}#moh-strip h4 button{background:none;border:0;color:var(--ink);font-weight:700;font-size:12px;text-decoration:underline}
+#moh-strip .moh-chips{padding:0}
+`;
+if(!document.getElementById("moh-css")){const st=document.createElement("style");st.id="moh-css";st.textContent=CSS;document.head.appendChild(st)}
+
+/* ===================== browse ===================== */
+const S={kind:"",dist:"",area:"",bg:"",mine:false,page:0,req:0,shown:0};
+
+async function mohallaView(opts){
+ const v=q("#view");if(!v)return;
+ notBack();clearNav();
+ Object.assign(S,{kind:"",dist:getDist(),area:"",bg:"",mine:false,page:0,shown:0},opts||{});
+ v.innerHTML=`<div class="moh">
+  <div class="moh-head"><button type="button" aria-label="Back" id="mohBack">←</button><h2>📍 মহল্লা</h2><button type="button" class="moh-new" id="mohNew">+ কার্ড</button></div>
+  <div class="moh-chips" id="mohKinds"></div>
+  <div class="moh-chips bg" id="mohBg" hidden></div>
+  <div class="moh-filters"><select id="mohDist" aria-label="জেলা">${distOpts(S.dist,"সব জেলা")}</select><input id="mohArea" type="search" placeholder="এলাকা (যেমন: মিরপুর)" value="${E(S.area)}"></div>
+  <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
+  <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠানোর আগে নিজে দেখে নিন। সন্দেহজনক কার্ড ⚑ দিয়ে রিপোর্ট করুন।</p></div>`;
+ paintChips();
+ q("#mohBack").onclick=()=>go("home");
+ q("#mohNew").onclick=()=>mohallaCreate(S.kind&&KINDS[S.kind]?S.kind:"");
+ q("#mohDist").onchange=e=>{S.dist=e.target.value;if(S.dist)setDist(S.dist);load(true)};
+ let t=null;q("#mohArea").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.area=e.target.value;load(true)},350)};
+ q("#mohKinds").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
+  if(k==="__mine"){S.mine=!S.mine}else{S.mine=false;S.kind=S.kind===k?"":k;if(S.kind!=="blood")S.bg=""}
+  paintChips();load(true)};
+ q("#mohBg").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.bg=S.bg===b.dataset.g?"":b.dataset.g;paintChips();load(true)};
+ q("#mohList").onclick=onAct;
+ q("#mohMore").onclick=e=>{if(e.target.closest("button")){S.page++;load(false)}};
+ load(true);
+}
+function paintChips(){
+ const k=q("#mohKinds");if(!k)return;
+ k.innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${!S.mine&&S.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")+`<button type="button" data-k="__mine" class="${S.mine?"on":""}">👤 আমার কার্ড</button>`;
+ q(".moh-filters").hidden=S.mine;
+ const b=q("#mohBg");b.hidden=!(S.kind==="blood"&&!S.mine);
+ b.innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${S.bg===g?"on":""}">${g}</button>`).join("");
+}
+async function load(reset){
+ const list=q("#mohList"),more=q("#mohMore");if(!list)return;
+ const my=++S.req;
+ if(reset){S.page=0;S.shown=0;list.innerHTML='<p class="mut">লোড হচ্ছে…</p>';more.innerHTML=""}
+ let qq=sb.from("mohalla_posts").select("id,user_id,kind,subtype,district,area,place,title,details,amount,blood_group,phone,status,expires_at,created_at,profiles(id,username,full_name,avatar_url)");
+ if(S.mine){qq=qq.eq("user_id",me.id)}
+ else{
+  qq=qq.eq("status","open").gt("expires_at",new Date().toISOString());
+  if(S.kind)qq=qq.eq("kind",S.kind);
+  if(S.dist)qq=qq.eq("district",S.dist);
+  if(S.bg&&S.kind==="blood")qq=qq.eq("blood_group",S.bg);
+  const a=S.area.trim().replace(/[%_\\,()*]/g," ").trim();
+  if(a)qq=qq.ilike("area","%"+a+"%");
+ }
+ const {data,error}=await qq.order("created_at",{ascending:false}).range(S.page*PAGE,S.page*PAGE+PAGE-1);
+ if(my!==S.req||!q("#mohList"))return;
+ if(reset)list.innerHTML="";
+ if(error){list.innerHTML=`<p class="mut">${E(missing(error)?MISSING_MSG:(error.message||"লোড করা যায়নি"))}</p>`;more.innerHTML="";return}
+ const rows=data||[];S.shown+=rows.length;
+ if(!S.shown){
+  list.innerHTML=`<p class="mut">${S.mine?"আপনি এখনো কোনো কার্ড দেননি।":"এই ফিল্টারে এখনো কোনো কার্ড নেই।"}<br>প্রথম কার্ডটি আপনিই দিন।</p><div style="text-align:center"><button class="go" id="mohEmpty" style="width:auto;padding:12px 22px">+ মহল্লা কার্ড দিন</button></div>`;
+  q("#mohEmpty").onclick=()=>mohallaCreate(S.kind||"");more.innerHTML="";return}
+ list.insertAdjacentHTML("beforeend",rows.map(card).join(""));
+ more.innerHTML=rows.length===PAGE?'<button class="go alt" style="width:auto;padding:11px 22px;margin:6px 0">আরও দেখুন</button>':"";
+}
+function card(p){
+ const k=KINDS[p.kind]||KINDS.lost_found,own=p.user_id===me.id,pr=p.profiles||{};
+ const sub=p.kind==="lost_found"?SUBN[p.subtype]:(SUBN_BY[p.kind]||{})[p.subtype];
+ const expired=new Date(p.expires_at)<new Date();
+ const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টের কারণে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
+ const unit=p.kind==="rent"||p.kind==="tuition"?"/মাস":"";
+ const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E((DIST.find(d=>d[0]===p.district)||[0,p.district])[1])}</span>`,
+  p.place?`<span>${p.kind==="blood"?"🏥":"📌"} ${E(p.place)}</span>`:"",
+  p.amount!=null?`<span>💰 <b>${taka(p.amount)}</b>${unit}</span>`:""].join("");
+ const open=p.status==="open"&&!expired;
+ return `<article class="moh-card" style="--c:${k.c}" data-id="${p.id}" data-uid="${E(p.user_id)}">
+  <div class="moh-top"><span class="moh-k">${k.e} ${k.n}</span>${sub?`<span class="moh-tag">${E(sub)}</span>`:""}${state?`<span class="moh-tag">${state}</span>`:""}<time>${ago(p.created_at)}</time></div>
+  <div class="moh-main">${p.blood_group?`<div class="moh-bgb">${E(p.blood_group)}</div>`:""}<h3>${E(p.title)}</h3></div>
+  <div class="moh-meta">${meta}</div>
+  ${p.details?`<p>${E(p.details)}</p>`:""}
+  <div class="moh-by">${pr.avatar_url?`<img class="av" loading="lazy" src="${E(pr.avatar_url)}" alt="">`:""}<span>${E(pr.full_name||pr.username||"")}</span></div>
+  <div class="moh-act">
+   ${!own&&open?`<button type="button" class="main" data-mact="msg">💬 মেসেজ</button>`:""}
+   ${!own&&open&&p.phone?`<a href="tel:${E(p.phone.replace(/[^0-9+]/g,""))}">📞 কল</a>`:""}
+   ${own&&open?`<button type="button" class="main" data-mact="done">✅ হয়ে গেছে</button>`:""}
+   ${own?`<button type="button" class="quiet" data-mact="del">🗑 মুছুন</button>`:`<button type="button" class="quiet" data-mact="report">⚑ রিপোর্ট</button>`}
+  </div></article>`;
+}
+async function onAct(e){
+ const b=e.target.closest("[data-mact]");if(!b)return;
+ const c=b.closest(".moh-card"),id=+c.dataset.id,a=b.dataset.mact;
+ if(a==="msg"){notBack();if(typeof openChat==="function")openChat(c.dataset.uid);else toast("মেসেজ খোলা যায়নি");return}
+ if(a==="done"){b.disabled=true;
+  const {data,error}=await sb.from("mohalla_posts").update({status:"done"}).eq("id",id).select("id");
+  if(error||!data||!data.length){b.disabled=false;return toast(error?error.message:"আপডেট করা যায়নি")}
+  toast("ধন্যবাদ! কার্ডটি বন্ধ করা হয়েছে");if(S.mine)load(true);else c.remove();return}
+ if(a==="del"){if(!confirm("কার্ডটি মুছে ফেলবেন?"))return;
+  const {data,error}=await sb.from("mohalla_posts").delete().eq("id",id).select("id");
+  if(error||!data||!data.length)return toast(error?error.message:"মোছা যায়নি");
+  c.remove();toast("মুছে ফেলা হয়েছে");return}
+ if(a==="report"){
+  const s=sheet(`<h3 style="margin:0 0 10px">রিপোর্ট করুন</h3>${["ভুয়া বা প্রতারণা","স্প্যাম বা বিজ্ঞাপন","অনুপযুক্ত কথা","ইতিমধ্যে হয়ে গেছে"].map(r=>`<button type="button" class="go alt" data-r="${E(r)}" style="margin-bottom:8px">${r}</button>`).join("")}`);
+  s.onclick=async ev=>{if(ev.target===s)return s.remove();const rb=ev.target.closest("[data-r]");if(!rb)return;
+   s.remove();
+   const {error}=await sb.from("mohalla_reports").insert({post_id:id,reason:rb.dataset.r});
+   if(error)return toast(error.code==="23505"?"আপনি আগেই রিপোর্ট করেছেন":error.message);
+   toast("রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ");c.style.opacity=".45"};
+ }
+}
+
+/* ===================== create ===================== */
+function mohallaCreate(kind0){
+ const v=q("#view");if(!v)return;
+ notBack();clearNav();
+ const f={kind:KINDS[kind0]?kind0:"blood",subtype:"",bg:""};
+ v.innerHTML=`<div class="moh moh-f">
+  <div class="moh-head"><button type="button" aria-label="Back" id="mfBack">←</button><h2>📍 মহল্লা কার্ড দিন</h2></div>
+  <label>কিসের কার্ড?</label><div class="moh-chips" id="mfKinds"></div>
+  <div id="mfSubW"><label id="mfSubL"></label><div class="moh-chips" id="mfSub"></div></div>
+  <div id="mfBgW"><label>রক্তের গ্রুপ</label><div class="moh-chips bg" id="mfBg"></div></div>
+  <div id="mfTitleW"><label id="mfTitleL"></label><input id="mfTitle" maxlength="100"></div>
+  <label>জেলা</label><select id="mfDist">${distOpts(getDist()||"Dhaka")}</select>
+  <label>এলাকা</label><input id="mfArea" maxlength="80" placeholder="যেমন: মিরপুর ১০">
+  <div id="mfPlaceW"><label id="mfPlaceL"></label><input id="mfPlace" maxlength="100"></div>
+  <div id="mfAmtW"><label id="mfAmtL"></label><input id="mfAmt" inputmode="numeric" maxlength="9" placeholder="যেমন: ১২০০০"></div>
+  <label>বিস্তারিত (ঐচ্ছিক)</label><textarea id="mfDet" maxlength="600"></textarea>
+  <label>ফোন নম্বর (ঐচ্ছিক)</label><input id="mfPhone" inputmode="tel" maxlength="20" placeholder="01XXXXXXXXX">
+  <p class="moh-note" style="margin-top:6px">নম্বর দিলে অ্যাপের সবাই দেখতে পাবে। না চাইলে ফাঁকা রাখুন, মেসেজে যোগাযোগ করা যাবে।</p>
+  <button type="button" class="go" id="mfGo">কার্ড দিন</button></div>`;
+ const paint=()=>{
+  q("#mfKinds").innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${f.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("");
+  const subs=SUB[f.kind];q("#mfSubW").hidden=!subs;
+  if(subs){if(!subs.some(s=>s[0]===f.subtype))f.subtype=subs[0][0];
+   q("#mfSubL").textContent=f.kind==="lost_found"?"কোনটি?":"কী চান?";
+   q("#mfSub").innerHTML=subs.map(s=>`<button type="button" data-s="${s[0]}" class="${f.subtype===s[0]?"on":""}">${s[1]}</button>`).join("")}
+  else f.subtype="";
+  q("#mfBgW").hidden=f.kind!=="blood";
+  q("#mfBg").innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${f.bg===g?"on":""}">${g}</button>`).join("");
+  q("#mfTitleW").hidden=f.kind==="blood";
+  const L={lost_found:["কী হারিয়েছে / পেয়েছেন?","যেমন: কালো ওয়ালেট"],rent:["কী ভাড়া?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম"],tuition:["ক্লাস ও বিষয়","যেমন: ক্লাস ৮ · গণিত"]}[f.kind];
+  if(L){q("#mfTitleL").textContent=L[0];q("#mfTitle").placeholder=L[1]}
+  const PL={blood:"হাসপাতাল / কোথায় লাগবে",lost_found:"কোথায়, কখন?",rent:"ঠিকানা / ল্যান্ডমার্ক"}[f.kind];
+  q("#mfPlaceW").hidden=!PL;if(PL){q("#mfPlaceL").textContent=PL+" (ঐচ্ছিক)"}
+  const AL={rent:"ভাড়া (টাকা / মাস)",tuition:"বেতন (টাকা / মাস)"}[f.kind];
+  q("#mfAmtW").hidden=!AL;if(AL)q("#mfAmtL").textContent=AL+" (ঐচ্ছিক)";
+ };
+ paint();
+ q("#mfBack").onclick=()=>mohallaView(f.kind?{kind:f.kind}:{});
+ q("#mfKinds").onclick=e=>{const b=e.target.closest("button");if(b){f.kind=b.dataset.k;f.subtype="";paint()}};
+ q("#mfSub").onclick=e=>{const b=e.target.closest("button");if(b){f.subtype=b.dataset.s;paint()}};
+ q("#mfBg").onclick=e=>{const b=e.target.closest("button");if(b){f.bg=b.dataset.g;paint()}};
+ q("#mfGo").onclick=async()=>{
+  const district=q("#mfDist").value,area=q("#mfArea").value.trim(),det=q("#mfDet").value.trim();
+  const phone=EN(q("#mfPhone").value.trim()),place=q("#mfPlace").value.trim();
+  const amtRaw=EN(q("#mfAmt").value).replace(/[,\s]/g,"");
+  let title=q("#mfTitle").value.trim();
+  if(f.kind==="blood"){if(!f.bg)return toast("রক্তের গ্রুপ বেছে নিন");title=f.bg+" রক্ত লাগবে"}
+  else if(title.length<3)return toast("কী সেটা অন্তত ৩ অক্ষরে লিখুন");
+  if(area.length<2)return toast("এলাকার নাম লিখুন");
+  if(phone&&!/^[0-9+ -]{6,20}$/.test(phone))return toast("ফোন নম্বর ঠিক নয়");
+  if(amtRaw&&!/^\d{1,8}$/.test(amtRaw))return toast("টাকার পরিমাণ ঠিক নয়");
+  const row={kind:f.kind,subtype:SUB[f.kind]?f.subtype:null,district,area,title,details:det,
+   place:place||null,amount:(f.kind==="rent"||f.kind==="tuition")&&amtRaw?+amtRaw:null,
+   blood_group:f.kind==="blood"?f.bg:null,phone:phone||null};
+  const b=q("#mfGo");b.disabled=true;b.textContent="পাঠানো হচ্ছে…";
+  const {error}=await sb.from("mohalla_posts").insert(row);
+  if(error){b.disabled=false;b.textContent="কার্ড দিন";return toast(missing(error)?MISSING_MSG:error.message)}
+  setDist(district);toast("কার্ড দেওয়া হয়েছে ✅");
+  mohallaView({kind:f.kind,dist:district});
+ };
+}
+window.mohallaView=mohallaView;window.mohallaCreate=mohallaCreate;
+
+/* ===================== entry points ===================== */
+// 1) tile in Create Studio
+if(typeof create==="function"){const _c=create;create=function(kind){
+ const r=_c.apply(this,arguments);
+ if(!kind){try{const grid=document.querySelector(".studio-options");
+  if(grid&&!grid.querySelector("[data-mohalla]")){
+   const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.mohalla="1";b.style.gridColumn="1 / -1";
+   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন — আপনার এলাকার জন্য</small>';
+   b.onclick=()=>mohallaCreate("");
+   const u=grid.querySelector("[data-utsob]");
+   if(u)u.insertAdjacentElement("afterend",b);else grid.insertBefore(b,grid.firstChild);
+  }}catch(e){console.warn("mohalla tile",e)}}
+ return r}}
+// 2) strip on Home
+function paintStrip(){
+ const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
+ const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
+ const sec=document.createElement("section");sec.id="moh-strip";
+ sec.innerHTML=`<h4><span>📍 মহল্লা</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;mohallaView({kind:b.dataset.k})};
+ anchor.insertAdjacentElement("afterend",sec);
+}
+let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});
+(function start(){const v=q("#view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})();
 })();
 </script>
 </body>

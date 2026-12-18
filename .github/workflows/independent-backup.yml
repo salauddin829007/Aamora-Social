@@ -29,7 +29,7 @@ jobs:
           test -n "$BACKUP_REPO" || { echo "::error::Add AAMORA_BACKUP_REPO repository variable (owner/repo)."; exit 1; }
           echo "$BACKUP_REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || { echo "::error::AAMORA_BACKUP_REPO must be owner/repo."; exit 1; }
 
-      - name: Mirror all branches, tags and history to private backup
+      - name: Back up branches, tags and full Git history
         env:
           GH_TOKEN: ${{ secrets.AAMORA_BACKUP_TOKEN }}
           BACKUP_REPO: ${{ vars.AAMORA_BACKUP_REPO }}
@@ -38,5 +38,6 @@ jobs:
           set -euo pipefail
           git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${SOURCE_REPO}.git" source.git
           git -C source.git remote add backup "https://x-access-token:${GH_TOKEN}@github.com/${BACKUP_REPO}.git"
-          git -C source.git push --mirror backup
-          echo "Backup mirror updated: ${SOURCE_REPO} -> ${BACKUP_REPO}"
+          git -C source.git push --force backup 'refs/heads/*:refs/heads/*'
+          git -C source.git push --force backup 'refs/tags/*:refs/tags/*'
+          echo "Backup branches and tags updated: ${SOURCE_REPO} -> ${BACKUP_REPO}"

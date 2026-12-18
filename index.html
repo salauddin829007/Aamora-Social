@@ -1964,7 +1964,8 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <div class="setting-row"><span class="si">🛡️</span><span class="st"><b>Media protection</b><small>Discourage saving and downloading</small></span><span class="arr">On</span></div>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
-<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
+<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>Feature language</b><small>Language for Today’s 10 and Mohalla only</small></span><select id="feature-language"><option value="auto">Automatic by country</option><option value="en">English</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="ar">العربية</option></select></div>
+<div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Data saver</b><small>Photos and videos load only when you tap. Video size is shown first.</small></span><select id="saver"><option value="auto" ${saverPref()==="auto"?"selected":""}>Auto (slow network)</option><option value="1" ${saverPref()==="1"?"selected":""}>On</option><option value="0" ${saverPref()==="0"?"selected":""}>Off</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
@@ -1994,7 +1995,9 @@ $s("#hideadult").checked=localStorage.getItem("aamora-hide-adult")==="1";
 for(const [id,key] of [["notifSound","aamora-notif-sound"],["msgSound","aamora-msg-sound"],["reelAuto","aamora-reel-auto"]]){$s("#"+id).checked=localStorage.getItem(key)!=="0";$s("#"+id).onchange=e=>localStorage.setItem(key,e.target.checked?"1":"0")};
 $s("#hideadult").onchange=e=>{localStorage.setItem("aamora-hide-adult",e.target.checked?"1":"0");toast("Content filter updated");s.remove();home()};
 $s("#privacy").onclick=async()=>{const {data:p,error}=await sb.from("profiles").select("profile_locked,follow_policy,friend_request_policy").eq("id",me.id).single();if(error)return toast(error.message);const a=sheet(`<h3 style="margin-bottom:12px">Profile privacy</h3><label class="setting-note">Who can follow me</label><select id="followpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends">Friends</option><option value="nobody">Nobody</option></select><label class="setting-note">Who can send friend requests</label><select id="friendpolicy" style="width:100%;padding:12px;margin:5px 0 12px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:12px"><option value="everyone">Everyone</option><option value="friends_of_friends">Friends of friends</option><option value="nobody">Nobody</option></select><label style="display:flex;gap:10px;align-items:center;padding:12px 0"><input id="lockprofile" type="checkbox" style="width:20px;height:20px"> Lock my profile</label><p class="setting-note">Views As preview is available from your profile. Locking is enforced for profile/post visibility by the SQL migration policies.</p><button class="go" id="saveprivacy">Save privacy settings</button>`);a.querySelector("#followpolicy").value=p.follow_policy||"everyone";a.querySelector("#friendpolicy").value=p.friend_request_policy||"everyone";a.querySelector("#lockprofile").checked=!!p.profile_locked;a.querySelector("#saveprivacy").onclick=async()=>{const {error}=await sb.from("profiles").update({follow_policy:a.querySelector("#followpolicy").value,friend_request_policy:a.querySelector("#friendpolicy").value,profile_locked:a.querySelector("#lockprofile").checked}).eq("id",me.id);if(error)return toast(error.message);a.remove();toast("Privacy settings saved")}};
-$s("#theme").onchange=e=>{applyTheme(e.target.value);toast("Appearance updated")};$s("#online-toggle").onchange=async e=>{if(e.target.checked){localStorage.removeItem("aamora-hide-online");if(presCh)await presCh.track({at:Date.now()})}else{localStorage.setItem("aamora-hide-online","1");if(presCh)await presCh.untrack()}toast("Online status updated")};
+$s("#theme").onchange=e=>{applyTheme(e.target.value);toast("Appearance updated")};
+$s("#feature-language").value=localStorage.getItem("aamora-feature-language")||"auto";
+$s("#feature-language").onchange=e=>{localStorage.setItem("aamora-feature-language",e.target.value);toast("Feature language updated");if(window.AamoraFeatureI18n)window.AamoraFeatureI18n.refresh()};$s("#online-toggle").onchange=async e=>{if(e.target.checked){localStorage.removeItem("aamora-hide-online");if(presCh)await presCh.track({at:Date.now()})}else{localStorage.setItem("aamora-hide-online","1");if(presCh)await presCh.untrack()}toast("Online status updated")};
 $s("#saver").onchange=e=>{localStorage.setItem("aamora-saver",e.target.value);toast("Data saver "+(e.target.value==="1"?"on":e.target.value==="0"?"off":"auto"))};
 $s("#navpos").onchange=e=>{applyNavPos(e.target.value);toast("Menu style changed")};
 $s("#notify").onclick=async()=>{if(isNative()){const r=await initPush(true);toast(r==="granted"?"Notifications are on":"Notifications are blocked. Open Android Settings > Apps > AAMORA Social > Notifications and turn them on");return}if(!("Notification" in window))return toast("This browser does not support notifications");if(Notification.permission==="denied")return toast("Allow notifications in your browser site settings");const permission=await Notification.requestPermission();toast(permission==="granted"?"Browser notifications allowed":permission==="denied"?"Notifications blocked":"No change");settings()};
@@ -4427,6 +4430,101 @@ async function manage(id){const r=await sb.from("mohalla_community_members").sel
 window.mohallaCommunityView=view;window.mohallaCommunityCreate=create;
 function shortcuts(){const v=$("#view");if(!v)return;const strip=$("#moh-strip");if(strip&&!$("#mc-shortcut")){const b=document.createElement("button");b.id="mc-shortcut";b.className="feed-world-link";b.textContent="🌐 Mohalla Community · তৈরি / খুঁজুন";b.onclick=view;strip.insertAdjacentElement("afterend",b)}const grid=$(".studio-options");if(grid&&!grid.querySelector("[data-mc-studio]")){const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.mcStudio="1";b.style.gridColumn="1 / -1";b.innerHTML='<span>🌐</span><b>Mohalla Community</b><small>নিজের এলাকার Community তৈরি করুন বা অন্যদের সঙ্গে যুক্ত হন</small>';b.onclick=view;grid.appendChild(b)}}
 new MutationObserver(shortcuts).observe(document.body,{childList:true,subtree:true});setTimeout(shortcuts,800);
+})();
+</script>
+
+
+<script>
+/* AAMORA_FEATURE_LANGUAGE_V1: localize Today’s 10 and Mohalla only. */
+(function(){
+"use strict";
+const countryLang={
+ Bangladesh:"bn",India:"hi",Japan:"ja",China:"zh",Taiwan:"zh",Thailand:"th",
+ "Saudi Arabia":"ar",UAE:"ar","United Arab Emirates":"ar",Qatar:"ar",Kuwait:"ar",
+ Egypt:"ar",Iraq:"ar",Jordan:"ar",Oman:"ar",Bahrain:"ar",
+ France:"fr",Germany:"de",Spain:"es",Italy:"it",Portugal:"pt",Brazil:"pt",
+ Russia:"ru",Turkey:"tr",Indonesia:"id",Malaysia:"ms",Pakistan:"ur",
+ "United States":"en","United Kingdom":"en",Canada:"en",Australia:"en",
+ "New Zealand":"en",Singapore:"en",Ireland:"en",South Africa:"en"
+};
+const dict={
+"🌅 আজকের ১০":["🌅 Today’s 10","🌅 आज के 10","🌅 今日の10","🌅 أفضل 10 اليوم"],
+"লোড হচ্ছে…":["Loading…","लोड हो रहा है…","読み込み中…","جارٍ التحميل…"],
+"লোড করা যায়নি:":["Could not load:","लोड नहीं हो सका:","読み込めません:","تعذّر التحميل:"],
+"আজ নতুন কিছু নেই":["Nothing new today","आज कुछ नया नहीं","今日は新しい投稿がありません","لا جديد اليوم"],
+"দেখানোর মতো নতুন পোস্ট এখনো আসেনি। একটু পরে আবার দেখুন।":["No new posts to show yet. Please check again later.","अभी दिखाने के लिए कोई नई पोस्ट नहीं है। बाद में फिर देखें।","表示できる新しい投稿はまだありません。後でもう一度ご確認ください。","لا توجد منشورات جديدة لعرضها بعد. حاول مرة أخرى لاحقًا."],
+"হোমে যান":["Go to Home","होम पर जाएँ","ホームへ","العودة إلى الرئيسية"],
+"আজ এই পর্যন্ত":["That’s all for today","आज के लिए इतना ही","今日はここまで","هذا كل شيء لليوم"],
+"আজকের ১০টা দেখা শেষ। কাল নতুন ১০টা আসবে। এখন একটু বিরতি নিন।":["You’ve finished today’s 10. A new set arrives tomorrow. Take a break!","आज के 10 पोस्ट पूरे हुए। कल 10 नए पोस्ट आएँगे। थोड़ा आराम करें!","今日の10件を見終わりました。明日また新しい10件が届きます。少し休憩しましょう。","انتهيت من أفضل 10 لهذا اليوم. ستظهر 10 جديدة غدًا. خذ استراحة!"],
+"হোম ফিডে যান":["Go to Home Feed","होम फ़ीड पर जाएँ","ホームフィードへ","الانتقال إلى موجز الرئيسية"],
+"আবার দেখুন":["View again","फिर से देखें","もう一度見る","عرض مرة أخرى"],
+"এই পোস্ট দেখানো যায়নি":["This post could not be displayed","यह पोस्ट नहीं दिखाई जा सकी","この投稿を表示できませんでした","تعذّر عرض هذا المنشور"],
+"আগের":["Previous","पिछला","前へ","السابق"],
+"শেষ করুন ✓":["Finish ✓","समाप्त करें ✓","完了 ✓","إنهاء ✓"],
+"পরের ›":["Next ›","अगला ›","次へ ›","التالي ›"],
+"দিনে মাত্র ১০টা সেরা পোস্ট। শেষ হলে শেষ।":["Just 10 selected posts a day. That’s all.","हर दिन केवल 10 चुनी हुई पोस्ट। बस इतना ही।","1日に厳選された投稿は10件 בלבד。","10 منشورات مختارة فقط يوميًا."],
+"আজকের ১০ শেষ":["Today’s 10 completed","आज के 10 पूरे हुए","今日の10件が完了","اكتملت أفضل 10 اليوم"],
+"কাল নতুন ১০টা আসবে":["10 new ones arrive tomorrow","कल 10 नए पोस्ट आएँगे","明日10件届きます","ستصل 10 جديدة غدًا"],
+"দেখা হয়েছে · চালিয়ে যান":["seen · Continue","देखे गए · जारी रखें","件を閲覧 · 続ける","تمت المشاهدة · متابعة"],
+"🌐 Mohalla Community":["🌐 Mohalla Community","🌐 मोहल्ला समुदाय","🌐 近所コミュニティ","🌐 مجتمع الحي"],
+"আগে Login করুন":["Please log in first","कृपया पहले लॉग इन करें","先にログインしてください","يرجى تسجيل الدخول أولاً"],
+"তৈরি":["Create","बनाएँ","作成","إنشاء"],
+"লোড হচ্ছে…":["Loading…","लोड हो रहा है…","読み込み中…","جارٍ التحميل…"],
+"কমিউনিটি লোড হয়নি। Database permission যাচাই করুন।":["Could not load communities. Please check database permissions.","समुदाय लोड नहीं हुए। डेटाबेस अनुमति जाँचें।","コミュニティを読み込めません。データベース権限を確認してください。","تعذّر تحميل المجتمعات. تحقق من أذونات قاعدة البيانات."],
+"এখনো কোনো Community নেই। আপনার এলাকার প্রথম Mohalla তৈরি করুন।":["No communities yet. Create the first Mohalla in your area.","अभी कोई समुदाय नहीं है। अपने इलाके का पहला मोहल्ला बनाएँ।","まだコミュニティはありません。地域の最初のMohallaを作成しましょう。","لا توجد مجتمعات بعد. أنشئ أول مجتمع Mohalla في منطقتك."],
+"আপনার Community":["Your community","आपका समुदाय","あなたのコミュニティ","مجتمعك"],
+"অনুমতির অপেক্ষায়":["Pending approval","अनुमोदन लंबित","承認待ち","بانتظار الموافقة"],
+"সদস্যপদ বন্ধ":["Membership blocked","सदस्यता अवरुद्ध","メンバーシップ停止","تم إيقاف العضوية"],
+"Join Requests":["Join requests","शामिल होने के अनुरोध","参加リクエスト","طلبات الانضمام"],
+"Request to Join":["Request to join","शामिल होने का अनुरोध","参加をリクエスト","طلب الانضمام"],
+"Join":["Join","जुड़ें","参加","انضمام"],
+"Leave":["Leave","छोड़ें","退出","مغادرة"],
+"Report":["Report","रिपोर्ट करें","報告","إبلاغ"],
+"নতুন Mohalla তৈরি":["Create a new Mohalla","नया मोहल्ला बनाएँ","新しいMohallaを作成","إنشاء Mohalla جديد"],
+"Community Name *":["Community Name *","समुदाय का नाम *","コミュニティ名 *","اسم المجتمع *"],
+"Description":["Description","विवरण","説明","الوصف"],
+"Country *":["Country *","देश *","国 *","الدولة *"],
+"State / Division / Region":["State / Division / Region","राज्य / বিভাগ / क्षेत्र","州 / 管区 / 地域","الولاية / الإقليم / المنطقة"],
+"City / District *":["City / District *","शहर / जिला *","市 / 地区 *","المدينة / المنطقة *"],
+"Area / Locality *":["Area / Locality *","इलाका / मोहल्ला *","エリア / 地域 *","الحي / المنطقة *"],
+"Privacy":["Privacy","गोपनीयता","プライバシー","الخصوصية"],
+"Community তৈরি করুন":["Create Community","समुदाय बनाएँ","コミュニティを作成","إنشاء المجتمع"],
+"Community Report":["Community Report","समुदाय की रिपोर्ट","コミュニティを報告","الإبلاغ عن المجتمع"],
+"কারণ":["Reason","कारण","理由","السبب"],
+"বিস্তারিত (ঐচ্ছিক)":["Details (optional)","विवरण (वैकल्पिक)","詳細（任意）","التفاصيل (اختياري)"],
+"Report পাঠান":["Submit report","रिपोर्ट भेजें","報告を送信","إرسال البلاغ"],
+"Cancel":["Cancel","रद्द करें","キャンセル","إلغاء"],
+"Report জমা হয়েছে। Safety team পর্যালোচনা করবে.":["Report submitted. The safety team will review it.","रिपोर्ट भेज दी गई। सुरक्षा टीम इसकी समीक्षा करेगी।","報告を送信しました。安全チームが確認します。","تم إرسال البلاغ. سيراجعه فريق السلامة."],
+"Join Requests":["Join Requests","शामिल होने के अनुरोध","参加リクエスト","طلبات الانضمام"],
+"কোনো Pending Request নেই।":["No pending requests.","कोई लंबित अनुरोध नहीं है।","保留中のリクエストはありません。","لا توجد طلبات معلقة."],
+"Member approved":["Member approved","सदस्य को मंज़ूरी दी गई","メンバーを承認しました","تمت الموافقة على العضو"],
+"নিজের এলাকার Community তৈরি করুন বা অন্যদের সঙ্গে যুক্ত হন":["Create a community in your area or connect with others","अपने इलाके में समुदाय बनाएँ या दूसरों से जुड़ें","地域のコミュニティを作成したり、他の人とつながりましょう","أنشئ مجتمعًا في منطقتك أو تواصل مع الآخرين"]
+};
+const langs=["en","hi","ja","ar"];
+function getLang(){
+ const override=localStorage.getItem("aamora-feature-language")||"auto";
+ if(override!=="auto")return override;
+ let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
+ const name=String(p.country||"").trim();
+ return countryLang[name]||"en";
+}
+function localize(){
+ const lang=getLang(),idx=langs.indexOf(lang);
+ if(lang==="bn")return;
+ const roots=document.querySelectorAll(".dk,.mc");
+ roots.forEach(root=>{
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  nodes.forEach(n=>{const raw=n.nodeValue.trim();if(!raw)return;const entry=dict[raw];if(entry&&entry[idx])n.nodeValue=n.nodeValue.replace(raw,entry[idx]);});
+  root.querySelectorAll("input[placeholder],textarea[placeholder],button[aria-label]").forEach(el=>{
+   const key=el.getAttribute("placeholder")||el.getAttribute("aria-label"),entry=dict[key];if(entry&&entry[idx]){if(el.hasAttribute("placeholder"))el.setAttribute("placeholder",entry[idx]);else el.setAttribute("aria-label",entry[idx]);}
+  });
+ });
+}
+let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(localize,40)});
+obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+window.AamoraFeatureI18n={getLang,refresh:localize};
+document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();
 </script>
 

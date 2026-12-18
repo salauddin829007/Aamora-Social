@@ -1624,7 +1624,7 @@ async function getAamoraScopeIds(scope){
  if(scope==="local"){if(!city)return [];q=q.eq("city",city)}
  const {data,error}=await q;if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))];
 }
-window.setAamoraFeedScope=scope=>{if(!["local","country","world"].includes(scope))return;aamoraFeedScope=scope;try{localStorage.setItem("aamora-feed-scope-"+me.id,scope)}catch(_){}home()};
+window.setAamoraFeedScope=scope=>{if(!["local","country","world"].includes(scope))return;aamoraFeedScope=scope;try{localStorage.setItem("aamora-feed-scope-"+me.id,scope)}catch(_){}document.querySelectorAll("[data-feed-scope]").forEach(b=>b.classList.toggle("on",b.dataset.feedScope===scope));homeMain().catch(e=>{console.warn("feed scope",e);toast("Feed লোড করা যায়নি: "+(e&&e.message||"আবার চেষ্টা করুন"))})};
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
@@ -1685,7 +1685,7 @@ async function homeMain(){
  const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
  if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c.filter(p=>!mutedIds.has(p.user_id)),false)}else cachedStr=null}catch(_){cachedStr=null}}
- if(!cachedStr)v.innerHTML=FEED_SKEL;
+ if(!cachedStr&&!v.querySelector(".feed-intro"))v.innerHTML=FEED_SKEL;
  let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");
  if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);
  if(scopeIds!==null)feedQ=scopeIds.length?feedQ.in("user_id",scopeIds):null;
@@ -4056,7 +4056,7 @@ async function load(reset){
  if(error){list.innerHTML=`<p class="mut">${E(missing(error)?MISSING_MSG:(error.message||"লোড করা যায়নি"))}</p>`;more.innerHTML="";return}
  const rows=data||[];S.shown+=rows.length;
  if(!S.shown){
-  list.innerHTML=`<p class="mut">${S.mine?"আপনি এখনো কোনো কার্ড দেননি।":"এই ফিল্টারে এখনো কোনো কার্ড নেই।"}<br>প্রথম কার্ডটি আপনিই দিন।</p><div style="text-align:center"><button class="go" id="mohEmpty" style="width:auto;padding:12px 22px">+ মহল্লা কার্ড দিন</button></div>`;
+  list.innerHTML=`<p class="mut">${S.mine?"আপনি এখনো কোনো কার্ড দেননি।":(S.country?"“"+E(S.country)+"” দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":"এই ফিল্টারে এখনো কোনো কার্ড নেই।")}<br>প্রথম কার্ডটি আপনিই দিন।</p><div style="text-align:center"><button class="go" id="mohEmpty" style="width:auto;padding:12px 22px">+ মহল্লা কার্ড দিন</button></div>`;
   q("#mohEmpty").onclick=()=>mohallaCreate(S.kind||"");more.innerHTML="";return}
  list.insertAdjacentHTML("beforeend",rows.map(card).join(""));
  more.innerHTML=rows.length===PAGE?'<button class="go alt" style="width:auto;padding:11px 22px;margin:6px 0">আরও দেখুন</button>':"";

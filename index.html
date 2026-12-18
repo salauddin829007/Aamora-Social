@@ -1759,13 +1759,60 @@ box.innerHTML=`<div style="display:flex;justify-content:space-between;align-item
 <div id="cbox" style="border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg)">
 <div id="replyhint" class="setting-note" style="display:none;margin:0 0 8px"></div>
 <div id="cextra" style="display:none"><div style="display:flex;gap:8px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none">${COMMENT_SUGGEST.map(t=>`<button type="button" data-sg="${esc(t)}" style="flex:none;padding:7px 12px;border-radius:16px;background:var(--chip);font-size:13px;white-space:nowrap">${esc(t)}</button>`).join("")}</div><div id="stk" style="display:none;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:8px;max-height:150px;overflow:auto">${STICKERS.map(t=>`<button type="button" data-stk="${t}" style="font-size:30px;padding:4px;border-radius:12px;background:var(--chip)">${t}</button>`).join("")}</div></div>
-<div style="display:flex;gap:8px;align-items:center"><input id="ci" maxlength="500" placeholder="Add a comment…" autocomplete="off" enterkeyhint="send" style="flex:1;width:auto;min-width:0;margin:0"><button type="button" id="stkbtn" aria-label="Stickers" style="display:none;font-size:24px;padding:4px 6px">😊</button><button type="button" class="go" id="cs" style="display:none;width:auto;padding:11px 18px">Send</button></div></div>`;
+<div style="display:flex;gap:8px;align-items:center"><input id="ci" maxlength="500" placeholder="Add a comment…" autocomplete="off" enterkeyhint="send" style="flex:1;width:auto;min-width:0;margin:0"><button type="button" id="voicebtn" aria-label="Record voice comment" title="Voice comment" style="flex:none;width:42px;height:42px;border-radius:14px;background:var(--chip);border:1px solid var(--line);color:var(--brand);font-size:20px">🎙️</button><button type="button" id="stkbtn" aria-label="Stickers" style="display:none;font-size:24px;padding:4px 6px">😊</button><button type="button" class="go" id="cs" style="display:none;width:auto;padding:11px 18px">Send</button></div><div id="voicestatus" class="setting-note" style="display:none;padding:6px 2px"></div></div>`;
 const q=x=>box.querySelector(x),list=q("#clist"),ci=q("#ci"),cs=q("#cs"),skBtn=q("#stkbtn"),cx=q("#cextra"),stk=q("#stk"),hint=q("#replyhint"),cbox=q("#cbox");
+const voiceBtn=q("#voicebtn"),voiceStatus=q("#voicestatus");
+let recorder=null,voiceChunks=[],voiceStarted=0,voiceStream=null,voiceTranscript="",speechRec=null,voiceBusy=false;
+function stopVoiceTracks(){try{voiceStream&&voiceStream.getTracks().forEach(t=>t.stop())}catch(_){}voiceStream=null}
+function voiceMsg(t){voiceStatus.textContent=t;voiceStatus.style.display=t?"block":"none"}
+async function startVoice(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast("এই ব্রাউজারে Voice Comment সমর্থিত নয়");
+ if(!me?.id)return toast("আগে login করুন");
+ try{
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const types=["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+  recorder=new MediaRecorder(voiceStream,mime?{mimeType:mime}:undefined);voiceChunks=[];voiceTranscript="";voiceStarted=Date.now();
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){try{speechRec=new SR();speechRec.lang="bn-BD";speechRec.continuous=true;speechRec.interimResults=false;speechRec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)voiceTranscript+=(voiceTranscript?" ":"")+e.results[i][0].transcript};speechRec.onerror=()=>{};speechRec.start()}catch(_){speechRec=null}}
+  recorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data)};
+  recorder.onstop=async()=>{
+   stopVoiceTracks();voiceBtn.disabled=true;voiceBtn.classList.remove("recording");
+   voiceMsg("ভয়েস আপলোড হচ্ছে…");
+   try{
+    await new Promise(r=>setTimeout(r,450));
+    const blob=new Blob(voiceChunks,{type:recorder.mimeType||"audio/webm"});
+    if(!blob.size)throw new Error("রেকর্ডিং পাওয়া যায়নি");
+    const ext=(blob.type.split("/")[1]||"webm").split(";")[0].replace("x-","").replace(/[^a-z0-9]/gi,"")||"webm";
+    const path=me.id+"/voice-comments/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+    const up=await sb.storage.from("media").upload(path,blob,{contentType:blob.type||"audio/webm",upsert:false});
+    if(up.error)throw up.error;
+    const pub=sb.storage.from("media").getPublicUrl(path);
+    const url=pub?.data?.publicUrl;if(!url)throw new Error("অডিও URL পাওয়া যায়নি");
+    const transcript=voiceTranscript.trim();
+    const body=transcript||"🎙️ ভয়েস কমেন্ট";
+    const duration=Math.max(1,Date.now()-voiceStarted);
+    const ins=await sb.from("comments").insert({post_id:id,body,parent_comment_id:replyTo,audio_url:url,transcript:transcript||null,audio_duration_ms:duration});
+    if(ins.error)throw ins.error;
+    setReply(null);voiceMsg("");await load(true);toast(transcript?"ভয়েস ও বাংলা লেখা পোস্ট হয়েছে":"ভয়েস কমেন্ট পোস্ট হয়েছে");
+   }catch(e){voiceMsg("");toast("ভয়েস কমেন্ট আপলোড হয়নি: "+(e?.message||"ত্রুটি"))}
+   finally{voiceBtn.disabled=false;voiceBusy=false;recorder=null;voiceChunks=[]}
+  };
+  recorder.start();voiceBtn.textContent="■";voiceBtn.style.background="#ef4444";voiceBtn.style.color="#fff";voiceMsg("রেকর্ড হচ্ছে… থামাতে আবার চাপ দিন");
+ }catch(e){stopVoiceTracks();toast(e?.name==="NotAllowedError"?"মাইক্রোফোন ব্যবহারের অনুমতি দিন":("রেকর্ড শুরু হয়নি: "+(e?.message||"ত্রুটি")))}
+}
+voiceBtn.onclick=()=>{
+ if(recorder&&recorder.state==="recording"){
+  try{recorder.stop();if(speechRec){speechRec.stop();speechRec=null}}catch(_){}
+  voiceBtn.textContent="🎙️";voiceBtn.style.background="var(--chip)";voiceBtn.style.color="var(--brand)";voiceMsg("রেকর্ড শেষ · সংরক্ষণ হচ্ছে…");
+ }else if(!voiceBusy){voiceBusy=true;startVoice().catch(()=>{voiceBusy=false})}
+};
+
 const openC=()=>{cx.style.display="block";cs.style.display="";skBtn.style.display=""};
 const closeC=()=>{if(ci.value.trim()||stk.style.display!=="none")return;cx.style.display="none";cs.style.display="none";skBtn.style.display="none"};
 const setReply=v=>{replyTo=v;if(v){hint.style.display="flex";hint.innerHTML='<span style="flex:1">Replying to comment</span><button type="button" id="rcancel" style="color:var(--brand);font-weight:700">Cancel</button>';q("#rcancel").onclick=()=>setReply(null)}else{hint.style.display="none";hint.innerHTML=""}};
 const syncCount=n=>{document.querySelectorAll(`article.post[data-post="${id}"] .stat>span:last-child,article.post.ad[data-adpost="${id}"] .stat>span:last-child`).forEach(x=>x.textContent=n+" comments")};
-q("#cclose").onclick=()=>s.remove();
+q("#cclose").onclick=()=>{try{if(recorder&&recorder.state==="recording")recorder.stop();if(speechRec)speechRec.stop()}catch(_){}stopVoiceTracks();s.remove()};
 ci.addEventListener("focus",()=>{openC();setTimeout(()=>{try{ci.scrollIntoView({block:"nearest"})}catch(_){}},300)});
 cbox.addEventListener("focusout",()=>setTimeout(()=>{if(!cbox.contains(document.activeElement))closeC()},200));
 ci.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();cs.click()}});
@@ -1780,12 +1827,12 @@ async function send(body){
 cs.onclick=()=>send(ci.value.trim());
 cx.querySelectorAll("[data-stk]").forEach(b=>b.onclick=()=>send("::s::"+b.dataset.stk));
 async function load(scrollNew){try{
- const r=await sb.from("comments").select("id,body,created_at,user_id,parent_comment_id,edited_at").eq("post_id",id).order("created_at");
+ const r=await sb.from("comments").select("id,body,created_at,user_id,parent_comment_id,edited_at,audio_url,transcript,audio_duration_ms").eq("post_id",id).order("created_at");
  if(r.error)throw r.error;
  const rows=r.data||[],ids=[...new Set(rows.map(c=>c.user_id).filter(Boolean))],pm={};
  if(ids.length){const pr=await sb.from("profiles").select("id,username,avatar_url").in("id",ids);(pr.data||[]).forEach(p=>pm[p.id]=p)}
  const byParent={};rows.forEach(c=>(byParent[c.parent_comment_id||"root"]||(byParent[c.parent_comment_id||"root"]=[])).push(c));
- const render=(c,depth=0)=>{const p=pm[c.user_id]||{id:c.user_id,username:"user"},own=c.user_id===me.id;return `<div data-cid="${c.id}" style="margin:8px 0 8px ${depth?28:0}px;padding:9px;border-radius:12px;background:var(--chip)"><div style="display:flex;gap:8px;align-items:flex-start"><span data-cu="${p.id}" style="cursor:pointer">${av(p)}</span><div style="flex:1;min-width:0"><b data-cu="${p.id}" style="cursor:pointer">${esc(p.username)}</b>${c.edited_at?' <small>(edited)</small>':''}<div style="white-space:pre-wrap;margin:3px 0;word-break:break-word">${cbody(c.body)}</div><div style="display:flex;gap:12px;font-size:12px;color:var(--mute)"><button data-creact="${c.id}">♡ React</button><button data-reply="${c.id}">Reply</button>${own?"":`<button data-crep="${c.id}">⚑ Report</button>`}${own?`<button data-editc="${c.id}">Edit</button><button data-delc="${c.id}" style="color:#dc3545">Delete</button>`:""}</div></div></div>${(byParent[c.id]||[]).map(x=>render(x,depth+1)).join("")}</div>`};
+ const render=(c,depth=0)=>{const p=pm[c.user_id]||{id:c.user_id,username:"user"},own=c.user_id===me.id;return `<div data-cid="${c.id}" style="margin:8px 0 8px ${depth?28:0}px;padding:9px;border-radius:12px;background:var(--chip)"><div style="display:flex;gap:8px;align-items:flex-start"><span data-cu="${p.id}" style="cursor:pointer">${av(p)}</span><div style="flex:1;min-width:0"><b data-cu="${p.id}" style="cursor:pointer">${esc(p.username)}</b>${c.edited_at?' <small>(edited)</small>':''}<div style="white-space:pre-wrap;margin:3px 0;word-break:break-word">${cbody(c.body)}</div>${c.audio_url?`<audio controls preload="none" src="${esc(c.audio_url)}" style="display:block;width:min(100%,280px);height:38px;margin:7px 0"></audio>`:''}${c.transcript?`<div style="margin:5px 0;padding:8px 10px;border-left:3px solid var(--brand);border-radius:8px;background:var(--bg);font-size:13px;white-space:pre-wrap;word-break:break-word"><small style="color:var(--mute);font-weight:700">বাংলা Transcript</small><div>${esc(c.transcript)}</div></div>`:''}<div style="display:flex;gap:12px;font-size:12px;color:var(--mute)"><button data-creact="${c.id}">♡ React</button><button data-reply="${c.id}">Reply</button>${own?"":`<button data-crep="${c.id}">⚑ Report</button>`}${own?`<button data-editc="${c.id}">Edit</button><button data-delc="${c.id}" style="color:#dc3545">Delete</button>`:""}</div></div></div>${(byParent[c.id]||[]).map(x=>render(x,depth+1)).join("")}</div>`};
  q("#chead").textContent="Comments"+(rows.length?" ("+rows.length+")":"");
  list.innerHTML=(byParent.root||[]).map(c=>render(c)).join("")||'<p class="mut" style="padding:18px 0;text-align:center">No comments yet. Be the first to comment!</p>';
  if(scrollNew)syncCount(rows.length);

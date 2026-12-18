@@ -4212,14 +4212,14 @@ const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 const DEF={mode:"off",city:"Local",latitude:23.81,longitude:90.41,timezone:"Asia/Dhaka",mins:15};
 const cfg=()=>{try{const c=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||"{}"));if(!c.timezone)c.timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Dhaka";return c}catch(_){return Object.assign({},DEF)}};
 function quietPlace(){const c=cfg();return{lat:Number.isFinite(+c.latitude)?+c.latitude:(CITY[c.city]||CITY.Dhaka)[0],lon:Number.isFinite(+c.longitude)?+c.longitude:(CITY[c.city]||CITY.Dhaka)[1],tz:c.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Dhaka"}}
-function quietLocalParts(now,tz){const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",weekday:"short",hourCycle:"h23"}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));return{y:+parts.year,mo:+parts.month,d:+parts.day,min:+parts.hour*60+(+parts.minute)+(+parts.second)/60,fri:parts.weekday==="Fri"}}
+function quietLocalParts(now,tz){const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",weekday:"short",hourCycle:"h23"}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));return{y:+parts.year,mo:+parts.month,d:+parts.day,min:+parts.hour*60+(+parts.minute)+(+parts.second)/60,fri:parts.weekday==="Fri",offset:(Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute,+parts.second)-Math.floor(now/1000)*1000)/3600000}}
 
 const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(_){}};
 /* send the setting to the server so push notifications are held back too */
 function sync(warn){
   try{if(typeof sb==="undefined"||typeof uid!=="function"||!uid())return;
     const c=cfg();
-    sb.rpc("set_quiet_prefs",{m:c.mode,c:c.city,n:c.mins}).then(r=>{
+    sb.rpc("set_quiet_prefs",{m:c.mode,c:"Local",n:c.mins,lat:quietPlace().lat,lon:quietPlace().lon,tz:quietPlace().tz}).then(r=>{
       if(r&&r.error){console.warn("quiet sync",r.error.message);if(warn&&typeof toast==="function")toast("Push চুপ করতে Supabase-এ 20261223_quiet_mode.sql চালাতে হবে")}
     }).catch(()=>{});
   }catch(_){}
@@ -4227,12 +4227,12 @@ function sync(warn){
 setTimeout(()=>{try{if(localStorage.getItem(KEY))sync(false)}catch(_){}},5000);
 const R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),fix=(x,m)=>((x%m)+m)%m;
 /* Prayer times, minutes after Dhaka (UTC+6) midnight. Karachi method: Fajr/Isha 18 deg, Hanafi Asr. Approximate: +-few min vs the Islamic Foundation timetable. */
-function times(y,mo,d,lat,lon){
+function times(y,mo,d,lat,lon,offset=6){
   const jd=Date.UTC(y,mo-1,d,12)/864e5+2440587.5,D=jd-2451545;
   const g=fix(357.529+.98560028*D,360),q=fix(280.459+.98564736*D,360);
   const L=fix(q+1.915*sin(g)+.02*sin(2*g),360),e=23.439-3.6e-7*D;
   const RA=fix(Math.atan2(cos(e)*sin(L),cos(L))/R,360)/15,eqt=fix(q/15-RA+12,24)-12;
-  const dec=Math.asin(sin(e)*sin(L))/R,noon=18-lon/15-eqt;
+  const dec=Math.asin(sin(e)*sin(L))/R,noon=12-lon/15+offset-eqt;
   const H=a=>Math.acos(Math.max(-1,Math.min(1,(sin(a)-sin(dec)*sin(lat))/(cos(dec)*cos(lat)))))/R/15;
   const asrAlt=Math.atan(1/(2+tan(Math.abs(lat-dec))))/R;
   return{fajr:(noon-H(-18))*60,dhuhr:noon*60+1,asr:(noon+H(asrAlt))*60,maghrib:(noon+H(-.833))*60,isha:(noon+H(-18))*60};
@@ -4241,7 +4241,7 @@ function isRamadan(now,tz){try{return+new Intl.DateTimeFormat("en-u-ca-islamic-u
 function status(now){
   const c=cfg();if(c.mode==="off")return{quiet:false};
   const place=quietPlace();let parts;try{parts=quietLocalParts(now||Date.now(),place.tz)}catch(_){parts=quietLocalParts(now||Date.now(),"UTC")}
-  const {y,mo,d,min,fri}=parts,T=times(y,mo,d,place.lat,place.lon),W=[];
+  const {y,mo,d,min,fri}=parts,T=times(y,mo,d,place.lat,place.lon,parts.offset),W=[];
   for(const k of Object.keys(NAME)){
     let a=T[k],b=T[k]+c.mins,n=NAME[k];
     if(k==="dhuhr"&&fri){a-=10;b=T[k]+45;n="জুম্মা"}

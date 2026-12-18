@@ -3995,7 +3995,7 @@ async function load(reset){
  const list=q("#mohList"),more=q("#mohMore");if(!list)return;
  const my=++S.req;
  if(reset){S.page=0;S.shown=0;list.innerHTML='<p class="mut">লোড হচ্ছে…</p>';more.innerHTML=""}
- let qq=sb.from("mohalla_posts").select("id,user_id,kind,subtype,district,area,place,title,details,amount,blood_group,phone,status,expires_at,created_at,profiles(id,username,full_name,avatar_url)");
+ let qq=sb.from("mohalla_posts").select("id,user_id,kind,subtype,country,region,district,area,place,title,details,amount,blood_group,phone,status,expires_at,created_at,profiles(id,username,full_name,avatar_url)");
  if(S.mine){qq=qq.eq("user_id",me.id)}
  else{
   qq=qq.eq("status","open").gt("expires_at",new Date().toISOString());

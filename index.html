@@ -4065,6 +4065,16 @@ const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 const DEF={mode:"off",city:"Dhaka",mins:15};
 const cfg=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(_){return Object.assign({},DEF)}};
 const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(_){}};
+/* send the setting to the server so push notifications are held back too */
+function sync(warn){
+  try{if(typeof sb==="undefined"||typeof uid!=="function"||!uid())return;
+    const c=cfg();
+    sb.rpc("set_quiet_prefs",{m:c.mode,c:c.city,n:c.mins}).then(r=>{
+      if(r&&r.error){console.warn("quiet sync",r.error.message);if(warn&&typeof toast==="function")toast("Push চুপ করতে Supabase-এ 20261223_quiet_mode.sql চালাতে হবে")}
+    }).catch(()=>{});
+  }catch(_){}
+}
+setTimeout(()=>{try{if(localStorage.getItem(KEY))sync(false)}catch(_){}},5000);
 const R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),fix=(x,m)=>((x%m)+m)%m;
 /* Prayer times, minutes after Dhaka (UTC+6) midnight. Karachi method: Fajr/Isha 18 deg, Hanafi Asr. Approximate: +-few min vs the Islamic Foundation timetable. */
 function times(y,mo,d,lat,lon){
@@ -4115,12 +4125,12 @@ if(typeof settings==="function"){const _s=settings;settings=function(){
     const g=document.createElement("div");g.className="setting-group";g.id="quietgroup";
     const next=()=>{const s=status();if(!s.times)return"";const T=s.times,f=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return BN(String(h%12||12))+":"+BN(String(mm).padStart(2,"0"))};return"আজ: ফজর "+f(T.fajr)+" · জোহর "+f(T.dhuhr)+" · আসর "+f(T.asr)+" · মাগরিব "+f(T.maghrib)+" · ইশা "+f(T.isha)+" (আনুমানিক)"};
     g.innerHTML=`<h4>Namaz quiet mode</h4>
-<div class="setting-row"><span class="si">🕌</span><span class="st"><b>নামাজের সময় চুপ</b><small id="qnext">${next()||"নামাজের সময় popup, vibration ও new-post alert বন্ধ থাকবে। Call বন্ধ হবে না।"}</small></span><select id="qmode">${o("off","Off",c.mode)}${o("namaz","শুধু নামাজ",c.mode)}${o("ramadan","নামাজ + রমজান",c.mode)}</select></div>
+<div class="setting-row"><span class="si">🕌</span><span class="st"><b>নামাজের সময় চুপ</b><small id="qnext">${next()||"নামাজের সময় push, vibration ও new-post alert বন্ধ থাকবে। Call বন্ধ হবে না।"}</small></span><select id="qmode">${o("off","Off",c.mode)}${o("namaz","শুধু নামাজ",c.mode)}${o("ramadan","নামাজ + রমজান",c.mode)}</select></div>
 <div class="setting-row"><span class="si">📍</span><span class="st"><b>শহর</b><small>নামাজের সময়ের জন্য</small></span><select id="qcity">${Object.keys(CITY).map(k=>o(k,CITY_BN[k],c.city)).join("")}</select></div>
 <div class="setting-row"><span class="si">⏱</span><span class="st"><b>কতক্ষণ চুপ</b><small>আজানের পর থেকে</small></span><select id="qmins">${[10,15,20,30].map(m=>o(String(m),BN(m)+" মিনিট",String(c.mins))).join("")}</select></div>`;
     const at=sh.querySelector("#wbgroup");
     if(at)at.insertAdjacentElement("afterend",g);else sh.appendChild(g);
-    const upd=()=>{save({mode:g.querySelector("#qmode").value,city:g.querySelector("#qcity").value,mins:+g.querySelector("#qmins").value});g.querySelector("#qnext").textContent=next()||"Quiet mode বন্ধ আছে";chip()};
+    const upd=()=>{save({mode:g.querySelector("#qmode").value,city:g.querySelector("#qcity").value,mins:+g.querySelector("#qmins").value});g.querySelector("#qnext").textContent=next()||"Quiet mode বন্ধ আছে";chip();sync(true)};
     g.querySelectorAll("select").forEach(s=>s.onchange=upd);
   }catch(e){console.warn("quiet setting",e)}
   return out}}

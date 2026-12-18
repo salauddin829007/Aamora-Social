@@ -4506,7 +4506,8 @@ function getLang(){
  if(override!=="auto")return override;
  let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
  const name=String(p.country||"").trim();
- return countryLang[name]||"en";
+ const detected=countryLang[name]||"en";
+ return ["en","bn","hi","ja","ar"].includes(detected)?detected:"en";
 }
 function localize(){
  const lang=getLang(),idx=langs.indexOf(lang);

@@ -10,6 +10,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://hkjclwfvxvkelwgswxgt.supabase.co" crossorigin>
+<script>
+/* Shop on/off switch. false = hidden from everyone (data stays safe). Change to true to show it again. */
+const SHOP_ON=false;
+</script>
 <script>try{var d=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8,o=localStorage.getItem("aamora-lite");if(o==="1"||(o!=="0"&&(d<=4||c<=4)))document.documentElement.classList.add("lite")}catch(_){}</script>
 <style>
 :root{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb;--brand:#5b2be0;--brand2:#d63af9}
@@ -1538,7 +1542,7 @@ navOrbInit();
 }
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
-$("#top").innerHTML=L+(t==="me"?``:`<div class="tools"><button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`);paintUnread()}
+$("#top").innerHTML=L+(t==="me"?``:`<div class="tools">${SHOP_ON?`<button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button>`:""}<button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`);paintUnread()}
 function go(t,arg){if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}
@@ -2787,7 +2791,7 @@ const shopProducts=()=>sb.from("shop_products").select("*,shop_pages(name,delive
 let shopList=[];
 let shopFeedList=[];
 /* Shop products sit in the feed in time order with posts: a newer post pushes a product down, a newer product comes to the top. Every product is also in the Shop icon. */
-function placeShop(v){v=v||$("#view");if(!v||!v.isConnected||!shopFeedList.length||!document.querySelector('#nav [data-t="home"].on'))return;
+function placeShop(v){if(!SHOP_ON)return;v=v||$("#view");if(!v||!v.isConnected||!shopFeedList.length||!document.querySelector('#nav [data-t="home"].on'))return;
  v.querySelectorAll(".shop-card.inf,#shop-feed").forEach(x=>x.remove());
  const posts=[...v.querySelectorAll("article.post[data-post]:not(.ad)")],ts=el=>Date.parse(el.dataset.ts)||0,
   free=posts.filter(el=>!el.querySelector('[data-pinned="1"]')),more=!!v.querySelector("[data-more]");
@@ -2798,7 +2802,7 @@ function placeShop(v){v=v||$("#view");if(!v||!v.isConnected||!shopFeedList.lengt
   if(target)target.before(el);
   else if(!posts.length){const m=v.querySelector(".mut");m?m.before(el):v.appendChild(el)}
   else if(!more&&tail){tail.after(el);tail=el}})}
-async function shopFeed(){const v=$("#view");if(!me||!v||!document.querySelector('#nav [data-t="home"].on'))return;
+async function shopFeed(){if(!SHOP_ON)return;const v=$("#view");if(!me||!v||!document.querySelector('#nav [data-t="home"].on'))return;
  const {data}=await shopProducts().eq("in_stock",true).limit(30);
  if(!document.querySelector('#nav [data-t="home"].on'))return;
  shopFeedList=data||[];shopList=shopFeedList;placeShop(v)}

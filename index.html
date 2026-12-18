@@ -1762,7 +1762,7 @@ box.innerHTML=`<div style="display:flex;justify-content:space-between;align-item
 <div style="display:flex;gap:8px;align-items:center"><input id="ci" maxlength="500" placeholder="Add a comment…" autocomplete="off" enterkeyhint="send" style="flex:1;width:auto;min-width:0;margin:0"><button type="button" id="voicebtn" aria-label="Record voice comment" title="Voice comment" style="flex:none;width:42px;height:42px;border-radius:14px;background:var(--chip);border:1px solid var(--line);color:var(--brand);font-size:20px">🎙️</button><button type="button" id="stkbtn" aria-label="Stickers" style="display:none;font-size:24px;padding:4px 6px">😊</button><button type="button" class="go" id="cs" style="display:none;width:auto;padding:11px 18px">Send</button></div><div id="voicestatus" class="setting-note" style="display:none;padding:6px 2px"></div></div>`;
 const q=x=>box.querySelector(x),list=q("#clist"),ci=q("#ci"),cs=q("#cs"),skBtn=q("#stkbtn"),cx=q("#cextra"),stk=q("#stk"),hint=q("#replyhint"),cbox=q("#cbox");
 const voiceBtn=q("#voicebtn"),voiceStatus=q("#voicestatus");
-let recorder=null,voiceChunks=[],voiceStarted=0,voiceStream=null,voiceTranscript="",speechRec=null,voiceBusy=false;
+let recorder=null,voiceChunks=[],voiceStarted=0,voiceStream=null,voiceTranscript="",speechRec=null,voiceBusy=false,voiceCancelled=false,voiceLimit=null;
 function stopVoiceTracks(){try{voiceStream&&voiceStream.getTracks().forEach(t=>t.stop())}catch(_){}voiceStream=null}
 function voiceMsg(t){voiceStatus.textContent=t;voiceStatus.style.display=t?"block":"none"}
 async function startVoice(){
@@ -1772,12 +1772,14 @@ async function startVoice(){
   voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
   const types=["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"];
   const mime=types.find(t=>MediaRecorder.isTypeSupported?.(t))||"";
-  recorder=new MediaRecorder(voiceStream,mime?{mimeType:mime}:undefined);voiceChunks=[];voiceTranscript="";voiceStarted=Date.now();
+  recorder=new MediaRecorder(voiceStream,mime?{mimeType:mime}:undefined);voiceChunks=[];voiceTranscript="";voiceStarted=Date.now();voiceCancelled=false;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(SR){try{speechRec=new SR();speechRec.lang="bn-BD";speechRec.continuous=true;speechRec.interimResults=false;speechRec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)voiceTranscript+=(voiceTranscript?" ":"")+e.results[i][0].transcript};speechRec.onerror=()=>{};speechRec.start()}catch(_){speechRec=null}}
   recorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data)};
   recorder.onstop=async()=>{
+   if(voiceLimit)clearTimeout(voiceLimit);voiceLimit=null;
    stopVoiceTracks();voiceBtn.disabled=true;voiceBtn.classList.remove("recording");
+   if(voiceCancelled){voiceBtn.disabled=false;voiceBusy=false;voiceMsg("");recorder=null;voiceChunks=[];return}
    voiceMsg("ভয়েস আপলোড হচ্ছে…");
    try{
     await new Promise(r=>setTimeout(r,450));
@@ -1798,8 +1800,8 @@ async function startVoice(){
    }catch(e){voiceMsg("");toast("ভয়েস কমেন্ট আপলোড হয়নি: "+(e?.message||"ত্রুটি"))}
    finally{voiceBtn.disabled=false;voiceBusy=false;recorder=null;voiceChunks=[]}
   };
-  recorder.start();voiceBtn.textContent="■";voiceBtn.style.background="#ef4444";voiceBtn.style.color="#fff";voiceMsg("রেকর্ড হচ্ছে… থামাতে আবার চাপ দিন");
- }catch(e){stopVoiceTracks();toast(e?.name==="NotAllowedError"?"মাইক্রোফোন ব্যবহারের অনুমতি দিন":("রেকর্ড শুরু হয়নি: "+(e?.message||"ত্রুটি")))}
+  recorder.start();voiceLimit=setTimeout(()=>{if(recorder&&recorder.state==="recording")voiceBtn.click()},120000);voiceBtn.textContent="■";voiceBtn.style.background="#ef4444";voiceBtn.style.color="#fff";voiceMsg((speechRec?"বাংলা কথা শনাক্ত করার চেষ্টা চলছে · ":"")+"রেকর্ড হচ্ছে… থামাতে আবার চাপ দিন");
+ }catch(e){stopVoiceTracks();voiceBusy=false;toast(e?.name==="NotAllowedError"?"মাইক্রোফোন ব্যবহারের অনুমতি দিন":("রেকর্ড শুরু হয়নি: "+(e?.message||"ত্রুটি")))}
 }
 voiceBtn.onclick=()=>{
  if(recorder&&recorder.state==="recording"){
@@ -1812,7 +1814,7 @@ const openC=()=>{cx.style.display="block";cs.style.display="";skBtn.style.displa
 const closeC=()=>{if(ci.value.trim()||stk.style.display!=="none")return;cx.style.display="none";cs.style.display="none";skBtn.style.display="none"};
 const setReply=v=>{replyTo=v;if(v){hint.style.display="flex";hint.innerHTML='<span style="flex:1">Replying to comment</span><button type="button" id="rcancel" style="color:var(--brand);font-weight:700">Cancel</button>';q("#rcancel").onclick=()=>setReply(null)}else{hint.style.display="none";hint.innerHTML=""}};
 const syncCount=n=>{document.querySelectorAll(`article.post[data-post="${id}"] .stat>span:last-child,article.post.ad[data-adpost="${id}"] .stat>span:last-child`).forEach(x=>x.textContent=n+" comments")};
-q("#cclose").onclick=()=>{try{if(recorder&&recorder.state==="recording")recorder.stop();if(speechRec)speechRec.stop()}catch(_){}stopVoiceTracks();s.remove()};
+q("#cclose").onclick=()=>{voiceCancelled=true;if(voiceLimit)clearTimeout(voiceLimit);try{if(recorder&&recorder.state==="recording")recorder.stop();if(speechRec)speechRec.stop()}catch(_){}stopVoiceTracks();s.remove()};
 ci.addEventListener("focus",()=>{openC();setTimeout(()=>{try{ci.scrollIntoView({block:"nearest"})}catch(_){}},300)});
 cbox.addEventListener("focusout",()=>setTimeout(()=>{if(!cbox.contains(document.activeElement))closeC()},200));
 ci.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();cs.click()}});

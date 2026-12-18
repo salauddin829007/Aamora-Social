@@ -1914,9 +1914,26 @@ if(kind==="people"){const {data,error}=await sb.from("profiles").select("id,user
 else{const term=kind==="tags"?"#"+q:q;const {data,error}=await sb.from("posts").select("id,caption,created_at,user_id,profiles!posts_user_id_fkey(username,avatar_url)").eq("archived",false).ilike("caption","%"+term+"%").order("created_at",{ascending:false}).limit(20);if(error){out.innerHTML='<p class="mut">'+esc(error.message)+'</p>';return}out.innerHTML=(data||[]).map(p=>`<div class="row" data-searchpost="${p.id}">${av(p.profiles||{})}<div style="min-width:0"><b>@${esc(p.profiles?.username||"user")}</b><br><small>${esc((p.caption||"").slice(0,140))}</small></div></div>`).join("")||'<p class="mut">No matching posts found.</p>';out.querySelectorAll("[data-searchpost]").forEach(r=>r.onclick=()=>{s.remove();openPost(+r.dataset.searchpost,false)})}},250)}
 input.oninput=run}
 function applyTheme(theme){if(theme==="system"){delete document.documentElement.dataset.theme;localStorage.removeItem("aamora-theme")}else{document.documentElement.dataset.theme=theme;localStorage.setItem("aamora-theme",theme)}}
-// Downloads the newest web version and restarts the app. Login stays; no new APK needed.
+// Refresh web assets and offer a signed native APK update when a newer release exists.
 async function updateApp(){
- toast("Update হচ্ছে…");
+ toast("Checking for updates…");
+ if(isNative() && window.AamoraUpdater){
+  try{
+   const r=await fetch("https://api.github.com/repos/salauddin829007/Aamora-Social/releases/latest",{cache:"no-store",headers:{"Accept":"application/vnd.github+json"}});
+   if(!r.ok)throw new Error("Could not check the latest APK");
+   const release=await r.json();
+   const asset=(release.assets||[]).find(a=>/\.apk$/i.test(a.name));
+   const latest=Number(String(release.tag_name||"").replace(/[^0-9]/g,""));
+   const current=Number(window.AamoraUpdater.getVersionCode());
+   if(!asset||!latest)throw new Error("No published APK update found");
+   if(latest<=current){toast("AAMORA is already up to date");return}
+   if(!window.AamoraUpdater.canInstall()){window.AamoraUpdater.openInstallPermissionSettings();toast("Allow AAMORA to install updates, then tap Update app again");return}
+   toast("Downloading AAMORA update…");
+   window.AamoraUpdater.downloadAndInstall(asset.browser_download_url,"AAMORA Social "+release.tag_name);
+   return;
+  }catch(e){toast(e.message||"Could not check APK update");return}
+ }
+ toast("Refreshing app…");
  try{const res=await fetch("sw.js?check="+Date.now(),{cache:"no-store"});if(!res.ok)throw 0}catch(_){return toast("Internet connection দেখে আবার চেষ্টা করুন")}
  try{for(const k of await caches.keys())if(k.startsWith("aamora-shell-"))await caches.delete(k);
   const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();reg.waiting?.postMessage("AAMORA_SKIP_WAITING")}

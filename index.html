@@ -4053,5 +4053,78 @@ let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(pa
 (function start(){const v=q("#view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})();
 })();
 </script>
+<script>
+/* ---------- Namaz / Sehri-Iftar quiet mode (added module) ---------- */
+(function(){
+"use strict";
+const KEY="aamora-quiet";
+const CITY={Dhaka:[23.81,90.41],Chattogram:[22.34,91.83],Khulna:[22.82,89.55],Rajshahi:[24.37,88.6],Sylhet:[24.9,91.87],Barishal:[22.7,90.37],Rangpur:[25.74,89.25],Mymensingh:[24.75,90.4]};
+const CITY_BN={Dhaka:"ঢাকা",Chattogram:"চট্টগ্রাম",Khulna:"খুলনা",Rajshahi:"রাজশাহী",Sylhet:"সিলেট",Barishal:"বরিশাল",Rangpur:"রংপুর",Mymensingh:"ময়মনসিংহ"};
+const NAME={fajr:"ফজর",dhuhr:"জোহর",asr:"আসর",maghrib:"মাগরিব",isha:"ইশা"};
+const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const DEF={mode:"off",city:"Dhaka",mins:15};
+const cfg=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(_){return Object.assign({},DEF)}};
+const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(_){}};
+const R=Math.PI/180,sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),fix=(x,m)=>((x%m)+m)%m;
+/* Prayer times, minutes after Dhaka (UTC+6) midnight. Karachi method: Fajr/Isha 18 deg, Hanafi Asr. Approximate: +-few min vs the Islamic Foundation timetable. */
+function times(y,mo,d,lat,lon){
+  const jd=Date.UTC(y,mo-1,d,6)/864e5+2440587.5,D=jd-2451545;
+  const g=fix(357.529+.98560028*D,360),q=fix(280.459+.98564736*D,360);
+  const L=fix(q+1.915*sin(g)+.02*sin(2*g),360),e=23.439-3.6e-7*D;
+  const RA=fix(Math.atan2(cos(e)*sin(L),cos(L))/R,360)/15,eqt=fix(q/15-RA+12,24)-12;
+  const dec=Math.asin(sin(e)*sin(L))/R,noon=18-lon/15-eqt;
+  const H=a=>Math.acos(Math.max(-1,Math.min(1,(sin(a)-sin(dec)*sin(lat))/(cos(dec)*cos(lat)))))/R/15;
+  const asrAlt=Math.atan(1/(2+tan(Math.abs(lat-dec))))/R;
+  return{fajr:(noon-H(-18))*60,dhuhr:noon*60+1,asr:(noon+H(asrAlt))*60,maghrib:(noon+H(-.833))*60,isha:(noon+H(-18))*60};
+}
+function isRamadan(){try{return+new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",timeZone:"Asia/Dhaka"}).format(new Date())===9}catch(_){return false}}
+function status(now){
+  const c=cfg();if(c.mode==="off")return{quiet:false};
+  const t=new Date((now||Date.now())+6*36e5),y=t.getUTCFullYear(),mo=t.getUTCMonth()+1,d=t.getUTCDate();
+  const min=t.getUTCHours()*60+t.getUTCMinutes()+t.getUTCSeconds()/60,fri=t.getUTCDay()===5;
+  const ll=CITY[c.city]||CITY.Dhaka,T=times(y,mo,d,ll[0],ll[1]),W=[];
+  for(const k of Object.keys(NAME)){
+    let a=T[k],b=T[k]+c.mins,n=NAME[k];
+    if(k==="dhuhr"&&fri){a-=10;b=T[k]+45;n="জুম্মা"}
+    W.push([a,b,n])}
+  if(c.mode==="ramadan"&&isRamadan()){W.push([T.fajr-40,T.fajr,"সেহরি"]);W.push([T.maghrib-10,T.maghrib+20,"ইফতার"])}
+  for(const[a,b,n]of W)if(min>=a&&min<b)return{quiet:true,name:n,left:Math.max(1,Math.ceil(b-min))};
+  return{quiet:false,times:T};
+}
+window.AamoraQuiet={isQuiet:()=>status().quiet,status,times,config:cfg};
+/* ===== in-app effects (calls are never muted) ===== */
+if(typeof showPill==="function"){const _sp=showPill;showPill=function(){if(status().quiet)return;return _sp.apply(this,arguments)}}
+if(navigator.vibrate){const _v=navigator.vibrate.bind(navigator);navigator.vibrate=function(p){if(typeof p==="number"&&p>0&&status().quiet)return false;return _v(p)}}
+/* ===== status chip ===== */
+const st=document.createElement("style");
+st.textContent=`#quiet-chip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);z-index:60;padding:5px 13px;border-radius:999px;font:700 12px/1.3 system-ui,sans-serif;white-space:nowrap;pointer-events:none;color:var(--ink,#fff);background:color-mix(in srgb,var(--brand,#5b2be0) 22%,var(--bg,#0f0d22));border:1px solid var(--line,rgba(255,255,255,.2));box-shadow:0 6px 18px rgba(0,0,0,.25)}`;
+document.head.appendChild(st);
+function chip(){
+  const s=status();let el=document.getElementById("quiet-chip");
+  document.documentElement.classList.toggle("quiet-on",!!s.quiet);
+  if(!s.quiet){if(el)el.remove();return}
+  if(!el){el=document.createElement("div");el.id="quiet-chip";document.body.appendChild(el)}
+  el.textContent="🕌 "+s.name+"-এর সময় · notification চুপ · "+BN(s.left)+" মিনিট";
+}
+setInterval(chip,20000);setTimeout(chip,800);
+/* ===== settings ===== */
+if(typeof settings==="function"){const _s=settings;settings=function(){
+  const out=_s.apply(this,arguments);
+  try{const sh=document.querySelector(".sheet");if(!sh||sh.querySelector("#quietgroup"))return out;
+    const c=cfg(),o=(v,l,cur)=>`<option value="${v}" ${cur===v?"selected":""}>${l}</option>`;
+    const g=document.createElement("div");g.className="setting-group";g.id="quietgroup";
+    const next=()=>{const s=status();if(!s.times)return"";const T=s.times,f=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return BN(String(h%12||12))+":"+BN(String(mm).padStart(2,"0"))};return"আজ: ফজর "+f(T.fajr)+" · জোহর "+f(T.dhuhr)+" · আসর "+f(T.asr)+" · মাগরিব "+f(T.maghrib)+" · ইশা "+f(T.isha)+" (আনুমানিক)"};
+    g.innerHTML=`<h4>Namaz quiet mode</h4>
+<div class="setting-row"><span class="si">🕌</span><span class="st"><b>নামাজের সময় চুপ</b><small id="qnext">${next()||"নামাজের সময় popup, vibration ও new-post alert বন্ধ থাকবে। Call বন্ধ হবে না।"}</small></span><select id="qmode">${o("off","Off",c.mode)}${o("namaz","শুধু নামাজ",c.mode)}${o("ramadan","নামাজ + রমজান",c.mode)}</select></div>
+<div class="setting-row"><span class="si">📍</span><span class="st"><b>শহর</b><small>নামাজের সময়ের জন্য</small></span><select id="qcity">${Object.keys(CITY).map(k=>o(k,CITY_BN[k],c.city)).join("")}</select></div>
+<div class="setting-row"><span class="si">⏱</span><span class="st"><b>কতক্ষণ চুপ</b><small>আজানের পর থেকে</small></span><select id="qmins">${[10,15,20,30].map(m=>o(String(m),BN(m)+" মিনিট",String(c.mins))).join("")}</select></div>`;
+    const at=sh.querySelector("#wbgroup");
+    if(at)at.insertAdjacentElement("afterend",g);else sh.appendChild(g);
+    const upd=()=>{save({mode:g.querySelector("#qmode").value,city:g.querySelector("#qcity").value,mins:+g.querySelector("#qmins").value});g.querySelector("#qnext").textContent=next()||"Quiet mode বন্ধ আছে";chip()};
+    g.querySelectorAll("select").forEach(s=>s.onchange=upd);
+  }catch(e){console.warn("quiet setting",e)}
+  return out}}
+})();
+</script>
 </body>
 </html>

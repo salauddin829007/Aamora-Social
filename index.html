@@ -1466,6 +1466,14 @@ async function initWorldLocationPermission(){
   const district=parts.join(", ");
   const place={country,division,district,detected:label,source:"gps"};
   try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){}
+  if(me&&sb){
+   const {error}=await sb.from("profiles").update({
+    country,region:division,city:district||null,
+    location:[district,division,country].filter(Boolean).join(", "),
+    location_source:"gps",location_updated_at:new Date().toISOString()
+   }).eq("id",me.id);
+   if(error)console.warn("Global location profile sync:",error.message);
+  }
   toast("Your location is ready. You can change it anytime in AAMORA World.");
  }catch(e){
   if(e&&/permission.*denied/i.test(e.message||""))toast("Location permission not enabled. You can choose your place manually in AAMORA World.");
@@ -1634,7 +1642,20 @@ function worldHub(){
  <div class="world-fields"><div><label class="world-label" for="world-division">Division / State / Region</label><input id="world-division" placeholder="Enter division, state or region" value="${esc(saved.division||"")}"></div><div><label class="world-label" for="world-district">District / City</label><input id="world-district" placeholder="Enter district or city" value="${esc(saved.district||"")}"></div></div><button class="go world-save" id="world-save">Save my place</button><p class="world-note" id="world-note">Your place is saved on this device. Community filtering will be connected when location fields are available in the database.</p></section>
  <section class="world-discover"><div><small>START EXPLORING</small><h3>Find your people, everywhere.</h3><p>Open AAMORA Discovery to search profiles, posts and hashtags.</p></div><button class="go" id="world-discover-btn">Explore AAMORA <span>→</span></button></section>
  <div class="world-grid"><article><span>🌐</span><b>Global Community</b><small>Voices from around the world</small></article><article><span>⌖</span><b>Local Circles</b><small>Connect around your area</small></article><article><span>✦</span><b>Culture & Stories</b><small>Share what makes your place unique</small></article></div>`;
- $("#world-save").onclick=()=>{const place={country:$("#world-country").value.trim(),division:$("#world-division").value,district:$("#world-district").value.trim()};try{localStorage.setItem("aamora-world-place",JSON.stringify(place));$("#world-note").textContent="Your place has been saved on this device."}catch(_){$("#world-note").textContent="Could not save this place on your device."}};
+ $("#world-save").onclick=async()=>{
+  const place={country:$("#world-country").value.trim(),division:$("#world-division").value.trim(),district:$("#world-district").value.trim(),source:"manual"};
+  if(!place.country)return $("#world-note").textContent="Please enter your country.";
+  try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){return $("#world-note").textContent="Could not save this place on your device."}
+  if(me&&sb){
+   const {error}=await sb.from("profiles").update({
+    country:place.country,region:place.division||null,city:place.district||null,
+    location:[place.district,place.division,place.country].filter(Boolean).join(", "),
+    location_source:"manual",location_updated_at:new Date().toISOString()
+   }).eq("id",me.id);
+   if(error){console.warn("Global location profile sync:",error.message);$("#world-note").textContent="Saved on this device; account sync failed. Please try again." ;return}
+  }
+  $("#world-note").textContent="Your place is saved to your account. You can change it anytime.";
+ };
  $("#world-discover-btn").onclick=()=>searchSheet();
 }
 

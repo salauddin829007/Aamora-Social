@@ -1689,8 +1689,7 @@ async function homeMain(){
  let feedQ=sb.from("posts").select(Q).eq("archived",false).or("media_type.is.null,media_type.neq.video");
  if(localStorage.getItem("aamora-hide-adult")==="1")feedQ=feedQ.eq("is_18_plus",false);
  if(scopeIds!==null)feedQ=scopeIds.length?feedQ.in("user_id",scopeIds):null;
- feedQ=feedQ===null?null:schedQ(feedQ);
- feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_WIN-1);
+ if(feedQ!==null){feedQ=schedQ(feedQ);feedQ=feedQ.order("pinned",{ascending:false}).order("created_at",{ascending:false}).range(0,FEED_WIN-1);}
  if(sharedPost)feedQ=sb.from("posts").select(Q).eq("id",sharedPost).eq("archived",false);
  if(moodFilter&&!sharedPost){const {data:lk}=await sb.from("likes").select("post_id").eq("reaction",moodFilter).limit(300);const ids=[...new Set((lk||[]).map(x=>x.post_id))];feedQ=ids.length?feedQ.in("id",ids):null}
  let feedResult;

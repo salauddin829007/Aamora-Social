@@ -2040,7 +2040,21 @@ function navOrbInit(){
  o.innerHTML='<svg class="o1" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="7" cy="17" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg><svg class="o2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
  root.append(o);
  const de=document.documentElement;let hideT=null;
- const setOpen=on=>{de.classList.toggle("nav-open",on);o.setAttribute("aria-expanded",String(on));o.setAttribute("aria-label",on?"Hide menu":"Show menu");clearTimeout(hideT);if(on)hideT=setTimeout(()=>setOpen(false),8000)};
+ const arcOn=()=>{try{return localStorage.getItem("aamora-arc")!=="0"}catch(_){return true}};
+ function arcShow(on){
+  de.classList.toggle("nav-arc",arcOn());
+  let a=document.getElementById("navarc");
+  if(!on||!arcOn()){if(a){a.classList.remove("show");const x=a;setTimeout(()=>x.remove(),230)}return}
+  if(a)a.remove();
+  const r=o.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2,side=ox<innerWidth/2?1:-1,R=Math.min(120,innerWidth*.3),lim=R*.98+48;
+  const cy=Math.min(Math.max(oy,lim),innerHeight-lim-16),cx=ox;
+  const act=document.querySelector("#nav [data-t].on"),at=act?act.dataset.t:"";
+  a=document.createElement("div");a.id="navarc";
+  a.innerHTML=NAV.map((n,i)=>{const ang=(-76+i*38)*Math.PI/180,x=cx+side*R*Math.cos(ang),y=cy+R*Math.sin(ang);
+   return `<button type="button" class="arcb${n[0]===at?" on":""}${n[0]==="create"?" add":""}" data-at="${n[0]}" aria-label="${n[1]||"Create post"}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--dx:${(ox-x).toFixed(1)}px;--dy:${(oy-y).toFixed(1)}px;transition-delay:${i*28}ms"><i>${ic(n[2])}${n[0]==="chat"&&typeof unread!=="undefined"&&unread>0?"<em></em>":""}</i><small>${n[1]||"Create"}</small></button>`}).join("");
+  a.addEventListener("click",e=>{const b=e.target.closest("[data-at]");setOpen(false);if(!b)return;const nb=document.querySelector('#nav [data-t="'+b.dataset.at+'"]');if(nb)nb.click()});
+  root.insertBefore(a,o);requestAnimationFrame(()=>requestAnimationFrame(()=>a.classList.add("show")))}
+ const setOpen=on=>{de.classList.toggle("nav-open",on);o.setAttribute("aria-expanded",String(on));o.setAttribute("aria-label",on?"Hide menu":"Show menu");clearTimeout(hideT);if(on)hideT=setTimeout(()=>setOpen(false),8000);arcShow(on)};
  setOpen(false);
  let pos={side:"left",top:.62};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem("aamora-orb")||"{}"))}catch(_){}
  const clampTop=t=>Math.min(Math.max(t,70),innerHeight-120);
@@ -3577,6 +3591,140 @@ if(typeof create==="function"){const _c=create;create=function(kind){
    b.innerHTML='<span>🎉</span><b>উৎসব কার্ড · Utshob Card</b><small>বিজয় দিবস, ঈদ, নববর্ষ, ২১ ফেব্রুয়ারি — নিজের ছবি ও নাম দিয়ে এক ট্যাপে</small>';
    b.onclick=utsobCard;grid.insertBefore(b,grid.firstChild)}}catch(e){console.warn("utsob tile",e)}}
  return r}}
+})();
+</script>
+<script>
+/* ---------- Time capsule (countdown + teaser strip + quick dates) and Thumb-arc menu CSS/settings (added module) ---------- */
+(function(){
+"use strict";
+const $q=s=>document.querySelector(s);
+const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+
+/* ===== styles ===== */
+const st=document.createElement("style");st.id="capsule-arc-css";
+st.textContent=`
+.capsule-badge{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:9px 12px;border-radius:14px;font-size:13px;font-weight:700;color:var(--ink);background:linear-gradient(120deg,color-mix(in srgb,var(--brand) 22%,transparent),color-mix(in srgb,var(--brand2) 18%,transparent));border:1px solid var(--line)}
+.capsule-badge span{font-variant-numeric:tabular-nums}
+#capsule-strip{margin:0 12px 12px;padding:11px 12px 12px;border-radius:20px;border:1px solid var(--line);background:var(--panel,var(--card))}
+#capsule-strip h4{font-size:13px;margin:0 0 9px;color:var(--ink)}
+#capsule-strip .cs-row{display:flex;gap:9px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#capsule-strip .cs-row::-webkit-scrollbar{display:none}
+#capsule-strip .cs{flex:none;display:flex;align-items:center;gap:9px;padding:8px 12px 8px 8px;border-radius:16px;border:1px solid var(--line);background:var(--chip);color:var(--ink);text-align:left}
+#capsule-strip .cs .av{width:34px;height:34px}
+#capsule-strip .cs b{display:block;font-size:12px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#capsule-strip .cs small{display:block;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+#capsule-strip .cs.mine{border-color:var(--brand)}
+.cap-chips{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 12px}
+.cap-chips button{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:12px;font-weight:700}
+.cap-chips button.clr{color:var(--mute)}
+.cap-hint{font-size:12px;color:var(--mute);margin:-2px 0 8px}
+@media(max-width:899px){
+ html.nav-arc.nav-open:not(.nav-left):not(.nav-right) .nav{transform:translateY(calc(100% + 44px))!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+}
+#navarc{position:fixed;inset:0;z-index:94;background:rgba(5,8,16,0);transition:background .22s ease;-webkit-tap-highlight-color:transparent}
+#navarc.show{background:rgba(5,8,16,.34);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#navarc .arcb{position:fixed;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;color:#fff;background:none;border:0;opacity:0;transform:translate(-50%,-50%) translate(var(--dx,0),var(--dy,0)) scale(.3);transition:transform .32s cubic-bezier(.2,.9,.3,1.18),opacity .2s ease}
+#navarc.show .arcb{opacity:1;transform:translate(-50%,-50%)}
+#navarc .arcb i{position:relative;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.34)}
+#navarc .arcb i .ic{width:23px;height:23px;stroke:currentColor;fill:none}
+#navarc .arcb.on i{background:var(--brand);box-shadow:0 6px 20px color-mix(in srgb,var(--brand) 55%,transparent),inset 0 0 0 1px rgba(255,255,255,.5)}
+#navarc .arcb.add i{background:linear-gradient(135deg,var(--brand),var(--brand2))}
+#navarc .arcb small{font-size:11px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#navarc .arcb em{position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 2px rgba(20,25,40,.9)}
+html[data-theme="light"] #navarc.show{background:rgba(235,241,250,.55)}
+html[data-theme="light"] #navarc .arcb{color:#16233a}
+html[data-theme="light"] #navarc .arcb i{background:rgba(255,255,255,.82);box-shadow:0 6px 18px rgba(20,35,60,.22),inset 0 0 0 1px rgba(20,35,60,.14)}
+html[data-theme="light"] #navarc .arcb.on i,html[data-theme="light"] #navarc .arcb.add i{color:#fff}
+html[data-theme="light"] #navarc .arcb small{text-shadow:none}
+@media(prefers-reduced-motion:reduce){#navarc .arcb{transition:opacity .1s}}
+`;
+document.head.appendChild(st);
+
+/* ===== countdown ticker ===== */
+function fmt(ms){
+ if(ms<=0)return"এখন খুলেছে 🎉";
+ const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sec=s%60;
+ if(d>0)return BN(d)+" দিন "+BN(h)+" ঘণ্টা পর";
+ if(h>0)return BN(h)+" ঘণ্টা "+BN(m)+" মিনিট পর";
+ return BN(m)+" মিনিট "+BN(sec)+" সেকেন্ড পর"}
+function tick(){document.querySelectorAll("[data-capsule]").forEach(el=>{const t=new Date(el.dataset.capsule).getTime();if(!isNaN(t))el.textContent=fmt(t-Date.now())})}
+setInterval(tick,1000);
+
+/* ===== badge on the author's own pending posts ===== */
+if(typeof card==="function"){const _card=card;card=function(p){
+ let h=_card.apply(this,arguments);
+ try{if(p&&p.publish_at&&new Date(p.publish_at).getTime()>Date.now()&&typeof h==="string"){
+  h=h.replace(/^(\s*<article[^>]*>)/,'$1<div class="capsule-badge">⏳ আপনার time capsule · খুলবে <span data-capsule="'+new Date(p.publish_at).toISOString()+'"></span></div>')}}catch(_){}
+ return h}}
+
+/* ===== teaser strip on Home ===== */
+let cache={t:0,rows:null},broken=false,loading=false;
+async function loadTeasers(){
+ if(broken||loading)return cache.rows;
+ if(cache.rows&&Date.now()-cache.t<60000)return cache.rows;
+ loading=true;
+ try{const {data,error}=await sb.rpc("capsule_teasers",{max_rows:20});
+  if(error){broken=true;cache.rows=[]}else{cache={t:Date.now(),rows:data||[]}}}
+ catch(_){broken=true;cache.rows=[]}
+ loading=false;return cache.rows}
+async function paintStrip(){
+ const v=document.getElementById("view");if(!v)return;
+ const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");
+ if(!anchor||document.getElementById("capsule-strip"))return;
+ const rows=await loadTeasers();
+ if(!rows||!rows.length||document.getElementById("capsule-strip"))return;
+ const a2=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a2)return;
+ const sec=document.createElement("section");sec.id="capsule-strip";
+ sec.innerHTML='<h4>⏳ Time capsule · শিগগির খুলবে</h4><div class="cs-row">'+rows.map(r=>
+  '<button type="button" class="cs'+(r.is_mine?" mine":"")+'" data-cu="'+esc(r.user_id)+'" data-mine="'+(r.is_mine?1:0)+'">'+av(r)+'<span><b>'+esc(r.is_mine?"আপনার capsule":(r.full_name||r.username||"user"))+'</b><small data-capsule="'+new Date(r.publish_at).toISOString()+'"></small></span></button>').join("")+'</div>';
+ sec.onclick=e=>{const b=e.target.closest(".cs");if(!b)return;if(b.dataset.mine==="1")return toast("সময় হলে আপনার capsule নিজে থেকে খুলে যাবে");profile(b.dataset.cu)};
+ a2.insertAdjacentElement("afterend",sec);tick()}
+let obT=null;
+const ob=new MutationObserver(()=>{clearTimeout(obT);obT=setTimeout(paintStrip,120)});
+function startOb(){const v=document.getElementById("view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(startOb,500)}
+startOb();
+
+/* ===== quick date chips in the composer ===== */
+const pad=n=>String(n).padStart(2,"0");
+const toLocal=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
+function nextIslamic(month,day){
+ try{const f=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",day:"numeric"});
+  for(let i=1;i<=400;i++){const d=new Date();d.setDate(d.getDate()+i);d.setHours(8,0,0,0);
+   const p=Object.fromEntries(f.formatToParts(d).map(x=>[x.type,x.value]));if(+p.month===month&&+p.day===day)return d}}catch(_){}
+ return null}
+function chipDates(){
+ const now=new Date(),out=[];
+ const at=(add)=>{const d=new Date();add(d);d.setHours(8,0,0,0);return d};
+ out.push(["কাল সকাল",at(d=>d.setDate(d.getDate()+1))]);
+ out.push(["১ সপ্তাহ পরে",at(d=>d.setDate(d.getDate()+7))]);
+ out.push(["১ মাস পরে",at(d=>d.setMonth(d.getMonth()+1))]);
+ const fixed=[["২১ ফেব্রুয়ারি",1,21],["স্বাধীনতা দিবস",2,26],["পহেলা বৈশাখ",3,14],["বিজয় দিবস",11,16]].map(([l,m,d])=>{let t=new Date(now.getFullYear(),m,d,8,0);if(t<=now)t=new Date(now.getFullYear()+1,m,d,8,0);return[l,t]});
+ const eid=[["ঈদুল ফিতর*",nextIslamic(10,1)],["ঈদুল আযহা*",nextIslamic(12,10)]].filter(x=>x[1]);
+ fixed.concat(eid).sort((a,b)=>a[1]-b[1]).slice(0,3).forEach(x=>out.push(x));
+ return out}
+function addChips(){
+ const inp=document.getElementById("psched");if(!inp||document.querySelector(".cap-chips"))return;
+ const lab=inp.closest("label")||inp;
+ const hint=document.createElement("p");hint.className="cap-hint";hint.textContent="সময় না আসা পর্যন্ত আপনার post লুকানো থাকবে। অন্যরা শুধু countdown দেখবে। (* ঈদের তারিখ আনুমানিক)";
+ const row=document.createElement("div");row.className="cap-chips";
+ chipDates().forEach(([l,d])=>{const b=document.createElement("button");b.type="button";b.textContent=l;b.title=d.toLocaleString();b.onclick=()=>{inp.value=toLocal(d);toast("খুলবে: "+d.toLocaleString([], {dateStyle:"medium",timeStyle:"short"}))};row.appendChild(b)});
+ const c=document.createElement("button");c.type="button";c.className="clr";c.textContent="✕ এখনই post";c.onclick=()=>{inp.value=""};row.appendChild(c);
+ lab.insertAdjacentElement("afterend",hint);hint.insertAdjacentElement("afterend",row)}
+if(typeof create==="function"){const _c2=create;create=function(kind){const r=_c2.apply(this,arguments);if(kind&&kind!=="studio"){try{addChips()}catch(e){console.warn("capsule chips",e)}}return r}}
+
+/* ===== Settings: arc menu on/off ===== */
+if(typeof settings==="function"){const _s2=settings;settings=function(){
+ const out=_s2.apply(this,arguments);
+ try{const sel=document.getElementById("navpos");
+  if(sel&&!document.getElementById("arcmenu")){
+   const row=sel.closest(".setting-row");
+   const on=localStorage.getItem("aamora-arc")!=="0";
+   const d=document.createElement("div");d.className="setting-row";
+   d.innerHTML='<span class="si">◔</span><span class="st"><b>Arc menu</b><small>Floating button খুললে এক হাতে arc আকারে menu</small></span><select id="arcmenu"><option value="1"'+(on?" selected":"")+'>On</option><option value="0"'+(on?"":" selected")+'>Off (bottom bar)</option></select>';
+   (row||sel).insertAdjacentElement("afterend",d);
+   d.querySelector("select").onchange=e=>{try{localStorage.setItem("aamora-arc",e.target.value)}catch(_){}document.documentElement.classList.toggle("nav-arc",e.target.value!=="0");toast(e.target.value==="0"?"Bottom bar চালু":"Arc menu চালু")}
+  }}catch(e){console.warn("arc setting",e)}
+ return out}}
 })();
 </script>
 </body>

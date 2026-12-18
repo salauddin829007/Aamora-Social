@@ -3736,45 +3736,54 @@ if(typeof settings==="function"){const _s2=settings;settings=function(){
 })();
 </script>
 <script>
-/* ---------- Data-honest video: show the file size before play, tap-to-play in Data saver ---------- */
+/* ---------- Data-honest video: show verified file size; tap-to-play in Data saver ---------- */
 (function(){
 "use strict";
 const cache=new Map();
-function fmt(b){const mb=b/1048576;return mb>=1?"~"+(mb>=10?Math.round(mb):mb.toFixed(1).replace(/\.0$/,""))+" MB":"~"+Math.max(1,Math.round(b/1024))+" KB"}
+function fmt(b){
+ const mb=b/1048576;
+ return mb>=1?(mb>=10?mb.toFixed(1):mb.toFixed(2)).replace(/\.?0+$/,"")+" MB":(b/1024).toFixed(1).replace(/\.?0+$/,"")+" KB";
+}
 function size(url){
  if(cache.has(url))return cache.get(url);
  const p=(async()=>{
-  try{const r=await fetch(url,{method:"HEAD"});const n=+r.headers.get("content-length");if(r.ok&&n>0)return n}catch(_){}
-  try{const r=await fetch(url,{headers:{Range:"bytes=0-0"}});const m=/\/(\d+)\s*$/.exec(r.headers.get("content-range")||"");try{r.body&&r.body.cancel()}catch(_){}
-   if(m)return +m[1];const n=+r.headers.get("content-length");if(r.status===200&&n>0)return n}catch(_){}
-  return 0})();
- cache.set(url,p);return p}
+  try{
+   // HEAD reads headers only. Avoid Range fallback: some servers ignore Range and send the full video.
+   const r=await fetch(url,{method:"HEAD",cache:"no-store"});
+   if(!r.ok||r.type==="opaque")return 0;
+   const raw=r.headers.get("content-length");
+   const n=raw&&/^\d+$/.test(raw)?Number(raw):0;
+   return Number.isSafeInteger(n)&&n>0?n:0;
+  }catch(_){return 0}
+ })();
+ cache.set(url,p);return p;
+}
 function fill(el){
  el.dataset.vdone="1";
  size(el.dataset.vsz).then(b=>{
-  if(!b)return;
-  el.textContent="📦 এই ভিডিও "+fmt(b);
-  })}
+  if(!el.isConnected)return;
+  el.textContent=b?"📦 ভিডিও ফাইলের আকার: "+fmt(b):"📦 ফাইলের আকার জানা যাচ্ছে না · ডেটা খরচ পরিবর্তিত হতে পারে";
+ });
+}
 const io="IntersectionObserver"in window?new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);fill(x.target)}}),{rootMargin:"400px"}):null;
-function scan(){document.querySelectorAll("[data-vsz]:not([data-vdone])").forEach(el=>{el.dataset.vdone="0";io?io.observe(el):fill(el)})}
+function scan(){document.querySelectorAll("[data-vsz]:not([data-vdone])").forEach(el=>{if(io){io.observe(el)}else fill(el)})}
 let q=0;const mo=new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;scan()})});
 mo.observe(document.body,{childList:true,subtree:true});scan();
 document.addEventListener("click",e=>{
  const t=e.target;if(!t||!t.closest)return;
  const f=t.closest("[data-vplay]");
  if(f){e.preventDefault();e.stopPropagation();
-  const v=document.createElement("video");v.className="m";v.src=f.dataset.vplay;v.controls=true;v.playsInline=true;v.preload="auto";
+  const v=document.createElement("video");v.className="m";v.src=f.dataset.vplay;v.controls=true;v.playsInline=true;v.preload="metadata";
   v.setAttribute("controlsList","nodownload noplaybackrate");v.disablePictureInPicture=true;
   f.replaceWith(v);v.play().catch(()=>{});return}
  const g=t.closest("[data-vgate]");
  if(g){e.preventDefault();e.stopPropagation();
   const card=g.closest(".reel"),vd=card&&card.querySelector("video");
   if(!vd)return;
-  vd.removeAttribute("data-gate");card.removeAttribute("data-gated");g.remove();vd.preload="auto";
+  vd.removeAttribute("data-gate");card.removeAttribute("data-gated");g.remove();vd.preload="metadata";
   if(window.__reelStart)window.__reelStart(vd);else vd.play().catch(()=>{})}
 },true);
-})();
-</script>
+})();</script>
 <script>
 /* ---------- Mohalla card: blood / lost-found / rent / tuition by area (added module) ---------- */
 (function(){
@@ -3873,7 +3882,7 @@ async function mohallaView(opts){
   <div class="moh-chips bg" id="mohBg" hidden></div>
   <div class="moh-filters"><select id="mohDist" aria-label="জেলা">${distOpts(S.dist,"সব জেলা")}</select><input id="mohArea" type="search" placeholder="এলাকা (যেমন: মিরপুর)" value="${E(S.area)}"></div>
   <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
-  <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠানোর আগে নিজে দেখে নিন। সন্দেহজনক কার্ড ⚑ দিয়ে রিপোর্ট করুন।</p></div>`;
+  <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।</p></div>`;
  paintChips();
  q("#mohBack").onclick=()=>go("home");
  q("#mohNew").onclick=()=>mohallaCreate(S.kind&&KINDS[S.kind]?S.kind:"");
@@ -3923,7 +3932,7 @@ function card(p){
  const k=KINDS[p.kind]||KINDS.lost_found,own=p.user_id===me.id,pr=p.profiles||{};
  const sub=p.kind==="lost_found"?SUBN[p.subtype]:(SUBN_BY[p.kind]||{})[p.subtype];
  const expired=new Date(p.expires_at)<new Date();
- const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টের কারণে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
+ const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টে সাময়িকভাবে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
  const unit=p.kind==="rent"||p.kind==="tuition"?"/মাস":"";
  const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E((DIST.find(d=>d[0]===p.district)||[0,p.district])[1])}</span>`,
   p.place?`<span>${p.kind==="blood"?"🏥":"📌"} ${E(p.place)}</span>`:"",
@@ -3939,7 +3948,7 @@ function card(p){
    ${!own&&open?`<button type="button" class="main" data-mact="msg">💬 মেসেজ</button>`:""}
    ${!own&&open&&p.phone?`<a href="tel:${E(p.phone.replace(/[^0-9+]/g,""))}">📞 কল</a>`:""}
    ${own&&open?`<button type="button" class="main" data-mact="done">✅ হয়ে গেছে</button>`:""}
-   ${own?`<button type="button" class="quiet" data-mact="del">🗑 মুছুন</button>`:`<button type="button" class="quiet" data-mact="report">⚑ রিপোর্ট</button>`}
+   ${own?`<button type="button" class="quiet" data-mact="del">🗑 মুছুন</button>`:open?`<button type="button" class="quiet" data-mact="report">⚑ রিপোর্ট</button>`:""}
   </div></article>`;
 }
 async function onAct(e){
@@ -3959,7 +3968,7 @@ async function onAct(e){
   s.onclick=async ev=>{if(ev.target===s)return s.remove();const rb=ev.target.closest("[data-r]");if(!rb)return;
    s.remove();
    const {error}=await sb.from("mohalla_reports").insert({post_id:id,reason:rb.dataset.r});
-   if(error)return toast(error.code==="23505"?"আপনি আগেই রিপোর্ট করেছেন":error.message);
+   if(error)return toast(error.code==="23505"?"আপনি আগেই রিপোর্ট করেছেন":/নিজের কার্ড|নিজের পোস্ট|report your own/i.test(error.message||"")?"নিজের কার্ড রিপোর্ট করা যাবে না":error.message);
    toast("রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ");c.style.opacity=".45"};
  }
 }

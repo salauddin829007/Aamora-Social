@@ -4291,7 +4291,7 @@ function chip(){
   document.documentElement.classList.toggle("quiet-on",!!s.quiet);
   if(!s.quiet){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="quiet-chip";document.body.appendChild(el)}
-  el.textContent="🕌 "+s.name+"-এর সময় · notification চুপ · "+BN(s.left)+" মিনিট";
+  const lang=getLang(),names={en:{ফজর:"Fajr",যোহর:"Dhuhr",আসর:"Asr",মাগরিব:"Maghrib",এশা:"Isha",জুম্মা:"Jumu’ah",সেহরি:"Suhoor",ইফতার:"Iftar"},hi:{ফজর:"फ़ज्र",যোহর:"ज़ुहर",আসর:"असर",মাগরিব:"मग़रिब",এশা:"इशा",জুম্মা:"जुमा",সেহরি:"सहरी",ইফতার:"इफ़्तार"},ja:{ফজর:"ファジュル",যোহর:"ズフル",আসর:"アスル",মাগরিব:"マグリブ",এশা:"イシャー",জুম্মা:"ジュムア",সেহরি:"スフール",ইফতার:"イフタール"},ar:{ফজর:"الفجر",যোহর:"الظهر",আসর:"العصر",মাগরিব:"المغرب",এশা:"العشاء",জুম্মা:"الجمعة",সেহরি:"السحور",ইফতার:"الإفطار"}};const label=(names[lang]&&names[lang][s.name])||s.name;const tail=lang==="hi"?"मिनट":lang==="ja"?"分":lang==="ar"?"دقيقة":"min";el.textContent="🕌 "+label+(lang==="bn"?"-এর সময় · notification চুপ ·":lang==="hi"?" का समय · सूचनाएँ शांत ·":lang==="ja"?"の時間 · 通知をミュート ·":lang==="ar"?" · تم كتم الإشعارات ·":" time · notifications muted ·")+" "+(lang==="bn"?BN(s.left):s.left)+" "+tail;
 }
 setInterval(chip,20000);setTimeout(chip,800);
 /* ===== settings ===== */

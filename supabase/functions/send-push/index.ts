@@ -97,38 +97,49 @@ function readServiceAccount(): ServiceAccount | null {
   return null;
 }
 
-// ---- Namaz quiet mode: same prayer-time maths as the app (Karachi method, Hanafi Asr, Dhaka UTC+6) ----
+// ---- Worldwide Namaz quiet mode: Karachi method, Hanafi Asr, per-user coordinates and IANA timezone ----
 const QUIET_CITY: Record<string, [number, number]> = {
   Dhaka: [23.81, 90.41], Chattogram: [22.34, 91.83], Khulna: [22.82, 89.55], Rajshahi: [24.37, 88.6],
   Sylhet: [24.9, 91.87], Barishal: [22.7, 90.37], Rangpur: [25.74, 89.25], Mymensingh: [24.75, 90.4],
 };
 const QUIET_NAME: Record<string, string> = { fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
-function prayerTimes(y: number, mo: number, d: number, lat: number, lon: number): Record<string, number> {
+function prayerTimes(y: number, mo: number, d: number, lat: number, lon: number, offset = 6): Record<string, number> {
   const R = Math.PI / 180, sin = (x: number) => Math.sin(x * R), cos = (x: number) => Math.cos(x * R), tan = (x: number) => Math.tan(x * R);
   const fix = (x: number, m: number) => ((x % m) + m) % m;
-  const jd = Date.UTC(y, mo - 1, d, 6) / 864e5 + 2440587.5, D = jd - 2451545;
+  const jd = Date.UTC(y, mo - 1, d, 12) / 864e5 + 2440587.5, D = jd - 2451545;
   const g = fix(357.529 + 0.98560028 * D, 360), q = fix(280.459 + 0.98564736 * D, 360);
   const L = fix(q + 1.915 * sin(g) + 0.02 * sin(2 * g), 360), e = 23.439 - 3.6e-7 * D;
   const RA = fix(Math.atan2(cos(e) * sin(L), cos(L)) / R, 360) / 15, eqt = fix(q / 15 - RA + 12, 24) - 12;
-  const dec = Math.asin(sin(e) * sin(L)) / R, noon = 18 - lon / 15 - eqt;
+  const dec = Math.asin(sin(e) * sin(L)) / R, noon = 12 - lon / 15 + offset - eqt;
   const H = (a: number) => Math.acos(Math.max(-1, Math.min(1, (sin(a) - sin(dec) * sin(lat)) / (cos(dec) * cos(lat))))) / R / 15;
   const asrAlt = Math.atan(1 / (2 + tan(Math.abs(lat - dec)))) / R;
   return { fajr: (noon - H(-18)) * 60, dhuhr: noon * 60 + 1, asr: (noon + H(asrAlt)) * 60, maghrib: (noon + H(-0.833)) * 60, isha: (noon + H(-18)) * 60 };
 }
 // returns the name of the quiet window the person is in right now, or "" when pushes may go out
-function quietNow(p: { mode?: string; city?: string; mins?: number } | null | undefined, nowMs = Date.now()): string {
+function quietNow(p: { mode?: string; city?: string; mins?: number; latitude?: number | null; longitude?: number | null; timezone?: string | null } | null | undefined, nowMs = Date.now()): string {
   if (!p || (p.mode !== "namaz" && p.mode !== "ramadan")) return "";
   const mins = Math.min(60, Math.max(5, Number(p.mins) || 15));
-  const t = new Date(nowMs + 6 * 36e5), y = t.getUTCFullYear(), mo = t.getUTCMonth() + 1, d = t.getUTCDate();
-  const min = t.getUTCHours() * 60 + t.getUTCMinutes() + t.getUTCSeconds() / 60, fri = t.getUTCDay() === 5;
-  const ll = QUIET_CITY[p.city || "Dhaka"] || QUIET_CITY.Dhaka, T = prayerTimes(y, mo, d, ll[0], ll[1]);
+  const timezone = p.timezone || "Asia/Dhaka";
+  const fallback = QUIET_CITY[p.city || "Dhaka"] || QUIET_CITY.Dhaka;
+  const lat = p.latitude != null && Number.isFinite(Number(p.latitude)) ? Number(p.latitude) : fallback[0];
+  const lon = p.longitude != null && Number.isFinite(Number(p.longitude)) ? Number(p.longitude) : fallback[1];
+  let parts: Record<string, string>;
+  try {
+    parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: timezone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", weekday: "short", hourCycle: "h23" }).formatToParts(new Date(nowMs)).map(x => [x.type, x.value]));
+  } catch (_) {
+    parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", weekday: "short", hourCycle: "h23" }).formatToParts(new Date(nowMs)).map(x => [x.type, x.value]));
+  }
+  const y = Number(parts.year), mo = Number(parts.month), d = Number(parts.day);
+  const min = Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60;
+  const offset = (Date.UTC(y, mo - 1, d, Number(parts.hour), Number(parts.minute), Number(parts.second)) - Math.floor(nowMs / 1000) * 1000) / 3600000;
+  const fri = parts.weekday === "Fri", T = prayerTimes(y, mo, d, lat, lon, offset);
   const W: [number, number, string][] = [];
   for (const k of Object.keys(QUIET_NAME)) {
     if (k === "dhuhr" && fri) W.push([T[k] - 10, T[k] + 45, "Jumma"]);
     else W.push([T[k], T[k] + mins, QUIET_NAME[k]]);
   }
   let ramadan = false;
-  try { ramadan = +new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", timeZone: "Asia/Dhaka" }).format(new Date(nowMs)) === 9; } catch (_) { /* ignore */ }
+  try { ramadan = +new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", timeZone: timezone }).format(new Date(nowMs)) === 9; } catch (_) { /* ignore */ }
   if (p.mode === "ramadan" && ramadan) { W.push([T.fajr - 40, T.fajr, "Sehri"]); W.push([T.maghrib - 10, T.maghrib + 20, "Iftar"]); }
   for (const [a, b, n] of W) if (min >= a && min < b) return n;
   return "";
@@ -213,7 +224,7 @@ Deno.serve(async (req) => {
 
     // namaz quiet mode: hold the push back while the person is in prayer time (calls and tests always go through)
     if (kind !== "call" && kind !== "test") {
-      const { data: qp } = await admin.from("quiet_prefs").select("mode,city,mins").eq("user_id", to).maybeSingle();
+      const { data: qp } = await admin.from("quiet_prefs").select("mode,city,mins,latitude,longitude,timezone").eq("user_id", to).maybeSingle();
       const qn = quietNow(qp);
       if (qn) return json({ sent: 0, quiet: true, reason: "The other person is in " + qn + " quiet time" });
     }

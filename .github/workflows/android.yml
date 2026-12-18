@@ -3,6 +3,8 @@ on:
   push:
     branches: [future-glass-redesign]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -47,6 +49,8 @@ jobs:
       - name: Allow notifications
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -c REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml
           grep -c POST_NOTIFICATIONS android/app/src/main/AndroidManifest.xml
       - name: Configure the same AAMORA signing key for every APK
         env:
@@ -122,7 +126,16 @@ jobs:
           java = """package __PKG__;
 
           import android.app.Activity;
+          import android.app.DownloadManager;
           import android.app.NotificationChannel;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.net.Uri;
+          import android.os.Environment;
+          import android.provider.Settings;
+          import android.widget.Toast;
           import android.app.NotificationManager;
           import android.media.AudioAttributes;
           import android.media.AudioDeviceInfo;
@@ -138,6 +151,48 @@ jobs:
           import java.util.List;
 
           public class MainActivity extends BridgeActivity {
+              private long aamoraApkDownloadId = -1L;
+              private BroadcastReceiver aamoraApkReceiver;
+
+              public class ApkUpdater {
+                  @JavascriptInterface public int getVersionCode() {
+                      try {
+                          if (Build.VERSION.SDK_INT >= 28) return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                          return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                      } catch (Exception e) { return 0; }
+                  }
+                  @JavascriptInterface public boolean canInstall() {
+                      return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
+                  }
+                  @JavascriptInterface public void openInstallPermissionSettings() {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(i);
+                      }
+                  }
+                  @JavascriptInterface public void downloadAndInstall(final String url, final String title) {
+                      runOnUiThread(new Runnable() {
+                          public void run() {
+                              try {
+                                  if (!canInstall()) { openInstallPermissionSettings(); Toast.makeText(MainActivity.this, "Allow app installs, then tap Update app again", Toast.LENGTH_LONG).show(); return; }
+                                  DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                                  DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                                  req.setMimeType("application/vnd.android.package-archive");
+                                  req.setTitle(title);
+                                  req.setDescription("Downloading the latest AAMORA Social update");
+                                  req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                                  req.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, "aamora-social-update.apk");
+                                  aamoraApkDownloadId = dm.enqueue(req);
+                                  Toast.makeText(MainActivity.this, "APK download started. Installer will open when ready.", Toast.LENGTH_LONG).show();
+                              } catch (Exception e) {
+                                  Toast.makeText(MainActivity.this, "Could not start APK download: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                              }
+                          }
+                      });
+                  }
+              }
+
               public static class AudioRoute {
                   private final Activity act;
                   private final AudioManager am;
@@ -189,7 +244,38 @@ jobs:
                   super.onCreate(savedInstanceState);
                   try {
                       getBridge().getWebView().addJavascriptInterface(new AudioRoute(this, (AudioManager) getSystemService(AUDIO_SERVICE)), "AamoraAudio");
+                      getBridge().getWebView().addJavascriptInterface(new ApkUpdater(), "AamoraUpdater");
                   } catch (Exception e) { }
+
+                  aamoraApkReceiver = new BroadcastReceiver() {
+                      @Override public void onReceive(Context context, Intent intent) {
+                          if (DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) {
+                              long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                              if (id != aamoraApkDownloadId) return;
+                              DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                              DownloadManager.Query q = new DownloadManager.Query().setFilterById(id);
+                              android.database.Cursor c = dm.query(q);
+                              try {
+                                  if (c != null && c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL) {
+                                      Uri apk = dm.getUriForDownloadedFile(id);
+                                      if (apk != null) {
+                                          Intent install = new Intent(Intent.ACTION_VIEW);
+                                          install.setDataAndType(apk, "application/vnd.android.package-archive");
+                                          install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                          startActivity(install);
+                                      }
+                                  } else {
+                                      Toast.makeText(MainActivity.this, "APK download failed. Please try again.", Toast.LENGTH_LONG).show();
+                                  }
+                              } catch (Exception e) {
+                                  Toast.makeText(MainActivity.this, "Could not open APK installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                              } finally { if (c != null) c.close(); }
+                          }
+                      }
+                  };
+                  IntentFilter apkFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+                  if (Build.VERSION.SDK_INT >= 33) registerReceiver(aamoraApkReceiver, apkFilter, Context.RECEIVER_NOT_EXPORTED);
+                  else registerReceiver(aamoraApkReceiver, apkFilter);
 
                   // Back button: let the app go back one screen first; leave the app only from the home screen
                   getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -281,3 +367,11 @@ jobs:
         with:
           name: AAMORA-Social-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK release for in-app updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: AAMORA Social v${{ github.run_number }}
+          body: "AAMORA Social Android update. Install over your existing app to keep your account and app data."
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true

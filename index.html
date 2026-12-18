@@ -3432,5 +3432,152 @@ document.addEventListener("click",e=>{const b=e.target.closest("#chatmore");if(!
  Object.defineProperty(sb,"storage",{configurable:true,get:()=>wrapped});
 })();
 </script>
+<script>
+/* ---------- Utshob Card maker + Chhoyo Ritu theme (added module) ---------- */
+(function(){
+"use strict";
+const $q=s=>document.querySelector(s);
+
+/* ===== Chhoyo Ritu theme ===== */
+const R={
+ grishmo:{n:"গ্রীষ্ম",e:"☀️",b:"#f59e0b",bl:"#d97706",b2:"#ef4444",dk:"#1b1208",lt:"#fff6e8"},
+ borsha:{n:"বর্ষা",e:"🌧️",b:"#38bdf8",bl:"#0284c7",b2:"#6366f1",dk:"#09151f",lt:"#eaf4fb"},
+ shorot:{n:"শরৎ",e:"🌾",b:"#2dd4bf",bl:"#0d9488",b2:"#93c5fd",dk:"#0a191a",lt:"#eefaf8"},
+ hemonto:{n:"হেমন্ত",e:"🍂",b:"#f97316",bl:"#ea580c",b2:"#eab308",dk:"#1c1109",lt:"#fff3e6"},
+ sheet:{n:"শীত",e:"❄️",b:"#7dd3fc",bl:"#2563eb",b2:"#c4b5fd",dk:"#0b1325",lt:"#eef3fc"},
+ boshonto:{n:"বসন্ত",e:"🌸",b:"#f472b6",bl:"#db2777",b2:"#fb923c",dk:"#1c0e18",lt:"#fff0f6"}
+};
+function rituNow(d){d=d||new Date();const k=(d.getMonth()+1)*100+d.getDate();
+ if(k>=414&&k<615)return"grishmo";if(k>=615&&k<816)return"borsha";if(k>=816&&k<1016)return"shorot";
+ if(k>=1016&&k<1215)return"hemonto";if(k>=1215||k<213)return"sheet";return"boshonto"}
+function rituPref(){try{return localStorage.getItem("aamora-ritu")||"auto"}catch(_){return"auto"}}
+function applyRitu(){
+ const pref=rituPref(),root=document.documentElement;
+ if(pref==="off"||(pref!=="auto"&&!R[pref])){root.removeAttribute("data-ritu");return}
+ const key=pref==="auto"?rituNow():pref,r=R[key];root.setAttribute("data-ritu",key);
+ let st=document.getElementById("ritu-style");
+ if(!st){st=document.createElement("style");st.id="ritu-style"}
+ st.textContent=
+ `:root[data-ritu]{--brand:${r.b};--brand2:${r.b2};--accent:${r.b};--bg:${r.dk}}
+ :root[data-ritu][data-theme="light"]{--brand:${r.bl};--accent:${r.bl};--bg:${r.lt}}
+ :root[data-ritu] .feed-intro,:root[data-ritu] .control-hero,:root[data-ritu] .create-studio .studio-head,:root[data-ritu] .activity-head,:root[data-ritu] .world-hero{background:linear-gradient(125deg,color-mix(in srgb,var(--brand) 30%,transparent),color-mix(in srgb,var(--brand2) 24%,transparent)),var(--panel,var(--card))!important}
+ :root[data-ritu] .studio-option>span,:root[data-ritu] .setting-row .si{background:color-mix(in srgb,var(--brand) 18%,transparent)}
+ :root[data-ritu] body{background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--brand) 22%,${r.dk}) 0%,${r.dk} 55%,#05070d 100%)}
+ :root[data-ritu][data-theme="light"] body{background:linear-gradient(145deg,${r.lt},#fff 55%,${r.lt})}`;
+ document.head.appendChild(st);
+}
+applyRitu();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)applyRitu()});
+
+/* add the Ritu picker under the Light/Dark select in Settings */
+if(typeof settings==="function"){const _s=settings;settings=function(){
+ const out=_s.apply(this,arguments);
+ try{const t=document.getElementById("theme");
+  if(t&&!document.getElementById("ritu")){
+   const sel=document.createElement("select");sel.id="ritu";sel.setAttribute("aria-label","ঋতু থিম");
+   const p=rituPref();
+   sel.innerHTML=`<option value="auto"${p==="auto"?" selected":""}>🎨 ঋতু অনুযায়ী (Auto)</option>`+
+    Object.keys(R).map(k=>`<option value="${k}"${p===k?" selected":""}>${R[k].e} ${R[k].n}</option>`).join("")+
+    `<option value="off"${p==="off"?" selected":""}>Default colours</option>`;
+   sel.onchange=()=>{try{localStorage.setItem("aamora-ritu",sel.value)}catch(_){}applyRitu();toast("ঋতু থিম আপডেট হয়েছে")};
+   t.insertAdjacentElement("afterend",sel);
+  }}catch(e){console.warn("ritu picker",e)}
+ return out}}
+
+/* ===== Utshob Card maker ===== */
+const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const FONT='"Noto Sans Bengali","Hind Siliguri","Kalpurush","Nirmala UI","Vrinda",system-ui,sans-serif';
+const NB=(()=>{const n=new Date();return n.getFullYear()-593+((n.getMonth()+1)*100+n.getDate()>414?1:0)})();
+const OCC=[
+ {id:"bijoy",tab:"বিজয় দিবস",title:"শুভ বিজয় দিবস",sub:"১৬ ডিসেম্বর · গৌরবের দিন",cap:"🇧🇩 শুভ বিজয় দিবস! #বিজয়দিবস",c:["#00805f","#003d2b"],acc:"#f42a41"},
+ {id:"eid",tab:"ঈদ",title:"ঈদ মোবারক",sub:"আপনার ও পরিবারের জন্য ঈদের শুভেচ্ছা",cap:"🌙 ঈদ মোবারক! #ঈদমোবারক",c:["#2a43a8","#0a1030"],acc:"#ffd166"},
+ {id:"boishakh",tab:"পহেলা বৈশাখ",title:"শুভ নববর্ষ "+BN(NB),sub:"নতুন বছর আনুক সুখ ও শান্তি",cap:"🎉 শুভ নববর্ষ "+BN(NB)+"! #পহেলাবৈশাখ",c:["#ef4444","#f59e0b"],acc:"#fff3c4"},
+ {id:"ekushey",tab:"২১ ফেব্রুয়ারি",title:"শহীদ দিবস",sub:"ভাষার জন্য যাঁরা প্রাণ দিয়েছেন, তাঁদের প্রতি শ্রদ্ধা",cap:"🕯️ ২১ ফেব্রুয়ারি — অমর একুশে। শ্রদ্ধাঞ্জলি। #অমরএকুশে",c:["#1a1a1f","#3a0a10"],acc:"#e63946"}
+];
+function pickDefault(){
+ const f=(typeof festival==="function"&&festival())||"";
+ if(/বিজয়/.test(f))return OCC[0];if(/ঈদ|Eid/.test(f))return OCC[1];if(/নববর্ষ|Boishakh/.test(f))return OCC[2];if(/শহীদ/.test(f))return OCC[3];
+ const n=new Date(),y=n.getFullYear();
+ const ds=[[11,16,0],[1,21,3],[3,14,2]].map(([m,d,i])=>{let t=new Date(y,m,d,23,59);if(t<n)t=new Date(y+1,m,d,23,59);return[t-n,i]}).sort((a,b)=>a[0]-b[0]);
+ return OCC[ds[0][1]]}
+function glow(x,cx,cy,r,col){const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,col);g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
+function star(x,cx,cy,r,rot){x.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5-Math.PI/2,rr=i%2?r*.42:r;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fill()}
+function fit(x,txt,w,size,wt){let s=size;for(;s>24;s-=2){x.font=wt+" "+s+"px "+FONT;if(x.measureText(txt).width<=w)break}x.font=wt+" "+s+"px "+FONT;return s}
+function wrap(x,txt,w){const out=[];let cur="";for(const wd of txt.split(" ")){const t=cur?cur+" "+wd:wd;if(x.measureText(t).width>w&&cur){out.push(cur);cur=wd}else cur=t}if(cur)out.push(cur);return out}
+function firstChar(s){s=(s||"").trim();if(!s)return"আ";try{if(typeof Intl.Segmenter==="function"){const it=new Intl.Segmenter().segment(s)[Symbol.iterator]().next();if(it&&it.value)return it.value.segment}}catch(_){}return Array.from(s)[0]}
+
+function drawCard(cv,o,img,name){
+ const W=1080,H=1350,x=cv.getContext("2d"),CX=540,CY=560,PR=230;
+ x.clearRect(0,0,W,H);
+ const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,o.c[0]);g.addColorStop(1,o.c[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+ glow(x,900,140,430,"rgba(255,255,255,.14)");glow(x,100,1200,470,"rgba(255,255,255,.09)");
+ x.textAlign="center";x.textBaseline="middle";
+ if(o.id==="bijoy"){x.fillStyle=o.acc;x.beginPath();x.arc(CX,CY,310,0,7);x.fill();x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=6;x.beginPath();x.arc(CX,CY,336,0,7);x.stroke()}
+ else if(o.id==="eid"){
+  x.save();x.beginPath();x.rect(0,0,W,H);x.moveTo(878+92,196);x.arc(878,196,92,0,7);x.clip("evenodd");x.fillStyle=o.acc;x.beginPath();x.arc(850,210,112,0,7);x.fill();x.restore();
+  x.fillStyle=o.acc;star(x,960,150,26,.2);star(x,130,210,20,.5);star(x,220,120,14,0);star(x,990,330,16,.3);star(x,90,430,12,.1);
+  x.fillStyle="rgba(255,255,255,.1)";x.beginPath();x.arc(CX,CY,318,0,7);x.fill()}
+ else if(o.id==="boishakh"){
+  x.strokeStyle="rgba(255,255,255,.22)";x.lineWidth=12;x.lineCap="round";
+  for(let i=0;i<36;i++){const a=i*Math.PI/18;if(Math.sin(a)>.4)continue;x.beginPath();x.moveTo(CX+Math.cos(a)*330,CY+Math.sin(a)*330);x.lineTo(CX+Math.cos(a)*(i%2?440:520),CY+Math.sin(a)*(i%2?440:520));x.stroke()}
+  x.fillStyle="rgba(255,255,255,.25)";x.beginPath();x.arc(CX,CY,318,0,7);x.fill()}
+ else{x.fillStyle=o.acc;x.beginPath();x.arc(CX,CY,310,0,7);x.fill();x.strokeStyle="rgba(255,255,255,.28)";x.lineWidth=5;x.beginPath();x.arc(CX,CY,336,0,7);x.stroke()}
+ /* photo */
+ x.save();x.shadowColor="rgba(0,0,0,.4)";x.shadowBlur=44;x.shadowOffsetY=12;x.fillStyle="#fff";x.beginPath();x.arc(CX,CY,PR+14,0,7);x.fill();x.restore();
+ x.save();x.beginPath();x.arc(CX,CY,PR,0,7);x.clip();
+ if(img){const s=Math.max(2*PR/img.width,2*PR/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,CX-w/2,CY-h/2,w,h)}
+ else{x.fillStyle="rgba(20,20,30,.35)";x.fillRect(CX-PR,CY-PR,2*PR,2*PR);x.fillStyle="#fff";x.font="700 230px "+FONT;x.fillText(firstChar(name),CX,CY+10)}
+ x.restore();
+ /* texts */
+ x.fillStyle="#fff";x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=14;
+ fit(x,o.title,940,110,"800");x.fillText(o.title,CX,935);
+ x.shadowBlur=10;x.globalAlpha=.95;x.font="500 42px "+FONT;
+ const ls=wrap(x,o.sub,900).slice(0,2);ls.forEach((l,i)=>x.fillText(l,CX,1018+i*56));x.globalAlpha=1;x.shadowBlur=0;
+ const nm=(name||"").trim();
+ if(nm){const s=fit(x,nm,760,58,"700"),w=x.measureText(nm).width+90,py=1190;
+  x.fillStyle="rgba(255,255,255,.16)";x.strokeStyle=o.acc;x.lineWidth=4;x.beginPath();
+  if(x.roundRect)x.roundRect(CX-w/2,py-52,w,104,52);else x.rect(CX-w/2,py-52,w,104);x.fill();x.stroke();
+  x.fillStyle="#fff";x.font="700 "+s+"px "+FONT;x.fillText(nm,CX,py+3)}
+ x.globalAlpha=.7;x.fillStyle="#fff";x.font="600 28px system-ui,sans-serif";x.fillText("AAMORA Social",CX,1305);x.globalAlpha=1;
+}
+
+function utsobCard(){
+ const v=document.getElementById("view");if(!v)return;
+ let cur=pickDefault(),img=null;
+ const nm0=(typeof prof!=="undefined"&&prof&&(prof.full_name||prof.username))||"";
+ v.innerHTML=`<div class="f create-studio create-editor"><style>#ucocc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}#ucocc button{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-weight:700;font-size:13px}#ucocc button.on{background:var(--brand);color:#fff;border-color:transparent}</style><div class="studio-editor-head"><span>AAMORA · উৎসব কার্ড</span><button type="button" class="go alt" id="ucback" style="width:auto;padding:8px 14px;margin-bottom:10px">‹ Back</button><h3 style="margin-bottom:10px">উৎসবের কার্ড বানান</h3><div id="ucocc">${OCC.map(o=>`<button type="button" data-oc="${o.id}">${o.tab}</button>`).join("")}</div><canvas id="uccv" width="1080" height="1350" style="width:100%;height:auto;border-radius:18px;display:block;margin:6px 0 12px"></canvas><input id="ucname" maxlength="40" placeholder="আপনার নাম" value="${esc(nm0)}"><label class="pick">📷 নিজের ছবি দিন (ঐচ্ছিক)<input id="ucphoto" type="file" accept="image/*" hidden></label><button class="go" id="ucpost">Post করুন</button><button class="go alt" id="ucshare" style="margin-top:8px">⤴ Share / Save</button></div></div>`;
+ const cv=$q("#uccv"),nameEl=$q("#ucname");
+ const paint=()=>{drawCard(cv,cur,img,nameEl.value);document.querySelectorAll("[data-oc]").forEach(b=>b.classList.toggle("on",b.dataset.oc===cur.id))};
+ const blob=()=>new Promise(r=>cv.toBlob(r,"image/jpeg",.92));
+ paint();
+ $q("#ucback").onclick=()=>create();
+ document.querySelectorAll("[data-oc]").forEach(b=>b.onclick=()=>{cur=OCC.find(o=>o.id===b.dataset.oc);paint()});
+ nameEl.oninput=paint;
+ $q("#ucphoto").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")){e.target.value="";return toast("একটি ছবি বেছে নিন")}
+  try{img=await loadImg(f);paint()}catch(_){img=null;toast("ছবিটি খোলা যায়নি")}};
+ $q("#ucpost").onclick=async()=>{const b=$q("#ucpost");b.disabled=true;
+  try{const bl=await blob();if(!bl)throw new Error("কার্ড তৈরি করা যায়নি");
+   window.__studioFile=new File([bl],"utshob-"+cur.id+"-"+Date.now()+".jpg",{type:"image/jpeg"});
+   create("photo");const t=document.getElementById("cp");if(t)t.value=cur.cap;
+   toast("কার্ড তৈরি! নিচে অধিকার নিশ্চিত করে Post চাপুন")}
+  catch(e){toast(e.message||"কিছু ভুল হয়েছে");b.disabled=false}};
+ $q("#ucshare").onclick=async()=>{try{const bl=await blob();if(!bl)throw new Error("কার্ড তৈরি করা যায়নি");
+   const f=new File([bl],"aamora-"+cur.id+".jpg",{type:"image/jpeg"});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:cur.cap+" — AAMORA Social"});return}
+   const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast("কার্ড সেভ হচ্ছে")}
+  catch(e){if(e&&e.name!=="AbortError")toast(e.message||"Share করা যায়নি")}};
+}
+window.utsobCard=utsobCard;
+
+/* add the Utshob Card tile to Create Studio */
+if(typeof create==="function"){const _c=create;create=function(kind){
+ const r=_c.apply(this,arguments);
+ if(!kind){try{const grid=document.querySelector(".studio-options");
+  if(grid&&!grid.querySelector("[data-utsob]")){const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.utsob="1";b.style.gridColumn="1 / -1";
+   b.innerHTML='<span>🎉</span><b>উৎসব কার্ড · Utshob Card</b><small>বিজয় দিবস, ঈদ, নববর্ষ, ২১ ফেব্রুয়ারি — নিজের ছবি ও নাম দিয়ে এক ট্যাপে</small>';
+   b.onclick=utsobCard;grid.insertBefore(b,grid.firstChild)}}catch(e){console.warn("utsob tile",e)}}
+ return r}}
+})();
+</script>
 </body>
 </html>

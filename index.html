@@ -3410,5 +3410,27 @@ document.addEventListener("click",e=>{const b=e.target.closest("#chatmore");if(!
  const s=sheet(`<div class="post-menu-sheet"><h3 style="margin:2px 0 8px">Chat options</h3><button class="danger" data-cm="report">⚑ Report user</button><button class="danger" data-cm="block">🚫 Block user</button></div>`);
  s.querySelectorAll("[data-cm]").forEach(x=>x.onclick=()=>{s.remove();x.dataset.cm==="report"?reportSheet("profile",uid):blockUser(uid)})});
 </script>
+<script>
+/* ---------- Media storage: Cloudflare R2 first, Supabase as the safe fallback ---------- */
+/* Only the public "media" bucket (posts, reels, chat, avatars, stories) moves. The private vault stays in Supabase.
+   If the r2-upload function is missing or R2 fails, the same upload goes to Supabase, so nothing breaks. */
+(function(){
+ const real=sb.storage,urls=new Map();let off=false,fails=0;
+ async function toR2(path,file,type){
+  const r=await sb.functions.invoke("r2-upload",{body:{path,contentType:type,size:file.size}});
+  if(r.error){const st=r.error.context&&r.error.context.status;if(st===503||st===404)off=true;throw r.error}
+  const p=await fetch(r.data.uploadUrl,{method:"PUT",headers:r.data.headers,body:file});
+  if(!p.ok)throw new Error("R2 "+p.status);return r.data.publicUrl}
+ const wrapMedia=b=>new Proxy(b,{get(t,k){
+  if(k==="upload")return async(path,file,opts)=>{const type=(opts&&opts.contentType)||file.type||"application/octet-stream";
+   if(!off){try{const u=await toR2(path,file,type);urls.set(path,u);fails=0;return{data:{path},error:null}}
+    catch(e){console.warn("R2 upload failed, using Supabase",e&&e.message);if(++fails>=2)off=true}}
+   return t.upload(path,file,opts)};
+  if(k==="getPublicUrl")return p=>urls.has(p)?{data:{publicUrl:urls.get(p)}}:t.getPublicUrl(p);
+  const v=t[k];return typeof v==="function"?v.bind(t):v}});
+ const wrapped=new Proxy(real,{get(t,k){if(k==="from")return name=>{const b=t.from(name);return name==="media"?wrapMedia(b):b};const v=t[k];return typeof v==="function"?v.bind(t):v}});
+ Object.defineProperty(sb,"storage",{configurable:true,get:()=>wrapped});
+})();
+</script>
 </body>
 </html>

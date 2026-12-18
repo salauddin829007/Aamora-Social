@@ -4405,7 +4405,7 @@ async function view(){
  const v=$("#view");if(!v)return;if(!me||!me.id)return toast("আগে Login করুন");
  v.innerHTML='<div class="mc"><div class="mc-head"><button class="mc-back" id="mcBack">←</button><h2>🌐 Mohalla Community</h2><button class="mc-pill mc-primary" id="mcNew">+ তৈরি</button></div><div id="mcList"><p class="mc-empty">লোড হচ্ছে…</p></div></div>';
  $("#mcBack").onclick=back;$("#mcNew").onclick=create;
- const [pub,own]=await Promise.all([sb.from("mohalla_communities").select("id,owner_id,name,description,country,region,city,area,visibility,created_at").eq("status","active").eq("visibility","public").order("created_at",{ascending:false}).limit(60),sb.from("mohalla_communities").select("id,owner_id,name,description,country,region,city,area,visibility,created_at").eq("owner_id",me.id).order("created_at",{ascending:false}).limit(30)]);
+ const [pub,own]=await Promise.all([sb.from("mohalla_communities").select("id,owner_id,name,description,country,region,city,area,visibility,created_at").eq("status","active").order("created_at",{ascending:false}).limit(60),sb.from("mohalla_communities").select("id,owner_id,name,description,country,region,city,area,visibility,created_at").eq("owner_id",me.id).order("created_at",{ascending:false}).limit(30)]);
  if(pub.error||own.error){$("#mcList").innerHTML='<p class="mc-empty">কমিউনিটি লোড হয়নি। Database permission যাচাই করুন।</p>';return}
  const all=[...(own.data||[]),...(pub.data||[])].filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i),ids=all.map(x=>x.id);let mm={};
  if(ids.length){const m=await sb.from("mohalla_community_members").select("community_id,user_id,role,status").eq("user_id",me.id).in("community_id",ids);if(!m.error)(m.data||[]).forEach(x=>mm[x.community_id]=x)}

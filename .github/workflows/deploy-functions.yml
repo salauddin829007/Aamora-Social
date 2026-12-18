@@ -15,6 +15,11 @@ jobs:
       METERED_API_KEY: ${{ secrets.METERED_API_KEY }}
       CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
       CF_TURN_API_TOKEN: ${{ secrets.CF_TURN_API_TOKEN }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
       PROJECT_REF: hkjclwfvxvkelwgswxgt
     steps:
       - uses: actions/checkout@v4
@@ -45,5 +50,11 @@ jobs:
             supabase secrets set CF_TURN_KEY_ID="$CF_TURN_KEY_ID" CF_TURN_API_TOKEN="$CF_TURN_API_TOKEN" --project-ref "$PROJECT_REF" --yes
           fi
           echo "TURN step finished"
+      - name: Save R2 media storage keys in Supabase (needed to upload media to Cloudflare R2)
+        run: |
+          if [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] && [ -n "$R2_BUCKET" ] && [ -n "$R2_PUBLIC_URL" ]; then
+            supabase secrets set R2_ACCOUNT_ID="$R2_ACCOUNT_ID" R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" R2_BUCKET="$R2_BUCKET" R2_PUBLIC_URL="$R2_PUBLIC_URL" --project-ref "$PROJECT_REF" --yes
+          fi
+          echo "R2 step finished"
       - name: Deploy all functions
         run: supabase functions deploy --project-ref "$PROJECT_REF" --yes

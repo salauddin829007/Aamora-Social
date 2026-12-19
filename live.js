@@ -228,22 +228,17 @@ async function livePage(){
 }
 async function liveDirectory(){
  const v=$("#view");if(!v||!me)return;
- v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div style="display:flex;align-items:center;gap:10px;margin:4px 0 14px"><div style="flex:1"><h3 style="margin:0">People live now</h3><p class="live-muted" style="margin:4px 0">Join a live video and watch in real time.</p></div><button class="go" id="live-directory-start" style="width:auto;padding:10px 14px">＋ Go Live</button></div><button class="go alt" id="live-directory-refresh" style="margin-bottom:12px">↻ Refresh</button><div id="live-directory-list"><p class="mut">Checking who is live…</p></div><h3 style="margin:22px 0 8px">Recent replays</h3><div id="live-directory-replays"><p class="mut">Loading replays…</p></div></div>';
+ v.innerHTML=featureHead("AAMORA Live")+'<div class="live-wrap"><div style="display:flex;align-items:center;gap:10px;margin:4px 0 14px"><div style="flex:1"><h3 style="margin:0">People live now</h3><p class="live-muted" style="margin:4px 0">Join a live video and watch in real time.</p></div></div><button class="go alt" id="live-directory-refresh" style="margin-bottom:12px">↻ Refresh</button><div id="live-directory-list"><p class="mut">Checking who is live…</p></div></div>';
  backSettings();
- const start=$l("#live-directory-start");if(start)start.onclick=livePage;
- const refresh=$l("#live-directory-refresh");if(refresh)refresh.onclick=load;
+  const refresh=$l("#live-directory-refresh");if(refresh)refresh.onclick=load;
  async function load(){
-  const box=$l("#live-directory-list"),replays=$l("#live-directory-replays");if(!box||!replays)return;
+  const box=$l("#live-directory-list");if(!box)return;
   box.innerHTML='<p class="mut">Refreshing live users…</p>';
   const r=await sb.from("live_streams").select("id,host_id,title,status,started_at,created_at,heartbeat_at,profiles!live_streams_host_id_fkey(username,full_name,avatar_url)").eq("status","live").order("started_at",{ascending:false}).limit(50);
   if(r.error){box.innerHTML='<p class="mut">Could not load live users: '+esc(r.error.message)+'</p>';return}
   const rows=(r.data||[]).filter(x=>Date.now()-Date.parse(x.heartbeat_at||x.started_at||x.created_at)<120000);
-  box.innerHTML=rows.map(x=>'<div class="live-card"><div class="live-card-top">'+(x.profiles&&x.profiles.avatar_url?'<img src="'+esc(x.profiles.avatar_url)+'" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover">':'<div style="width:46px;height:46px;border-radius:50%;background:var(--chip);display:grid;place-items:center">👤</div>')+'<div style="flex:1;min-width:0"><b>'+esc(liveProfileName(x.profiles))+'</b><div class="live-muted">'+esc(x.title||"AAMORA Live")+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><div style="padding:0 12px 12px"><button class="go" data-live-directory-join="'+x.id+'">'+(x.host_id===me.id?"Manage your live":"Join Live")+'</button></div></div>').join("")||'<p class="mut">এখন কেউ Live করছে না। চাইলে Go Live শুরু করতে পারো।</p>';
+  box.innerHTML=rows.map(x=>'<div class="live-card"><div class="live-card-top">'+(x.profiles&&x.profiles.avatar_url?'<img src="'+esc(x.profiles.avatar_url)+'" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover">':'<div style="width:46px;height:46px;border-radius:50%;background:var(--chip);display:grid;place-items:center">👤</div>')+'<div style="flex:1;min-width:0"><b>'+esc(liveProfileName(x.profiles))+'</b><div class="live-muted">'+esc(x.title||"AAMORA Live")+'</div></div><span class="live-tag"><i class="live-dot"></i> LIVE</span></div><div style="padding:0 12px 12px"><button class="go" data-live-directory-join="'+x.id+'">'+(x.host_id===me.id?"Manage your live":"Join Live")+'</button></div></div>').join("")||'<p class="mut">এখন কেউ Live করছে না।</p>';
   box.querySelectorAll("[data-live-directory-join]").forEach(btn=>btn.onclick=()=>Number(btn.dataset.liveDirectoryJoin)===Number(btn.dataset.liveDirectoryJoin)&&liveWatch(Number(btn.dataset.liveDirectoryJoin)));
-  const rp=await sb.from("live_streams").select("id,host_id,title,replay_url,started_at,created_at,profiles!live_streams_host_id_fkey(username,full_name,avatar_url)").not("replay_url","is",null).order("created_at",{ascending:false}).limit(12);
-  if(rp.error){replays.innerHTML='<p class="mut">Replay list unavailable.</p>';return}
-  replays.innerHTML=(rp.data||[]).map(x=>'<div class="live-card"><div class="live-card-top"><div style="flex:1"><b>'+esc(x.title||"Live replay")+'</b><div class="live-muted">'+esc(liveProfileName(x.profiles))+'</div></div><span class="live-tag" style="background:var(--chip);color:var(--mute)">REPLAY</span></div><div style="padding:0 12px 12px"><button class="go alt" data-live-directory-join="'+x.id+'">▶ Watch replay</button></div></div>').join("")||'<p class="mut">No replays yet.</p>';
-  replays.querySelectorAll("[data-live-directory-join]").forEach(btn=>btn.onclick=()=>liveWatch(Number(btn.dataset.liveDirectoryJoin)));
  }
  await load();
  const poll=setInterval(()=>{if(!$l("#live-directory-list")){clearInterval(poll);return}load()},30000);

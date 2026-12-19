@@ -2068,7 +2068,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
-<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>Feature language</b><small>Language for Today’s 10 and Mohalla only</small></span><select id="feature-language"><option value="auto">Automatic (state, then country)</option><option value="en">English</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="ja">日本語</option><option value="zh">中文</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="th">ไทย</option></select></div>
+<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>App language. Automatic uses your state, then your country.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Data saver</b><small>Photos and videos load only when you tap. Video size is shown first.</small></span><select id="saver"><option value="auto" ${saverPref()==="auto"?"selected":""}>Auto (slow network)</option><option value="1" ${saverPref()==="1"?"selected":""}>On</option><option value="0" ${saverPref()==="0"?"selected":""}>Off</option></select></div>
@@ -4645,6 +4645,7 @@ ms:{"🌅 আজকের ১০":"🌅 10 Hari Ini","লোড হচ্ছে�
 ur:{"🌅 আজকের ১০":"🌅 آج کے 10","লোড হচ্ছে…":"لوڈ ہو رہا ہے…","আজ নতুন কিছু নেই":"آج کوئی نئی چیز نہیں","হোমে যান":"ہوم پر جائیں","আজ এই পর্যন্ত":"آج کے لیے اتنا ہی","আগের":"پچھلا","শেষ করুন ✓":"مکمل کریں ✓","পরের ›":"اگلا ›","🌐 Mohalla Community":"🌐 محلہ کمیونٹی","আগে Login করুন":"پہلے لاگ اِن کریں","তৈরি":"بنائیں","নতুন Mohalla তৈরি":"نیا محلہ بنائیں","Community Name *":"کمیونٹی کا نام *","Description":"تفصیل","Country *":"ملک *","State / Division / Region":"صوبہ / علاقہ","City / District *":"شہر / ضلع *","Area / Locality *":"علاقہ / محلہ *","Privacy":"رازداری","Community তৈরি করুন":"کمیونٹی بنائیں","Report":"رپورٹ کریں","Cancel":"منسوخ","Worldwide Prayer Quiet":"عالمی نماز خاموش موڈ","নামাজের সময় চুপ":"نماز کے وقت خاموش","GPS দিয়ে লোকেশন":"GPS مقام استعمال کریں","Time zone":"ٹائم زون","কতক্ষণ চুপ":"خاموشی کا دورانیہ"},
 th:{"🌅 আজকের ১০":"🌅 10 เรื่องวันนี้","লোড হচ্ছে…":"กำลังโหลด…","আজ নতুন কিছু নেই":"วันนี้ไม่มีรายการใหม่","হোমে যান":"ไปหน้าหลัก","আজ এই পর্যন্ত":"วันนี้มีเท่านี้","আগের":"ก่อนหน้า","শেষ করুন ✓":"เสร็จสิ้น ✓","পরের ›":"ถัดไป ›","🌐 Mohalla Community":"🌐 ชุมชน Mohalla","আগে Login করুন":"กรุณาเข้าสู่ระบบก่อน","তৈরি":"สร้าง","নতুন Mohalla তৈরি":"สร้าง Mohalla ใหม่","Community Name *":"ชื่อชุมชน *","Description":"คำอธิบาย","Country *":"ประเทศ *","State / Division / Region":"รัฐ / จังหวัด / ภูมิภาค","City / District *":"เมือง / เขต *","Area / Locality *":"พื้นที่ / ท้องถิ่น *","Privacy":"ความเป็นส่วนตัว","Community তৈরি করুন":"สร้างชุมชน","Report":"รายงาน","Cancel":"ยกเลิก","Worldwide Prayer Quiet":"โหมดเงียบระหว่างสวดมนต์ทั่วโลก","নামাজের সময় চুপ":"ปิดเสียงระหว่างสวดมนต์","GPS দিয়ে লোকেশন":"ใช้ตำแหน่ง GPS","Time zone":"เขตเวลา","কতক্ষণ চুপ":"ระยะเวลาเงียบ"}
 };
+Object.assign(countryLang,{"South Korea":"ko",Vietnam:"vi",Netherlands:"nl",Poland:"pl",Iran:"fa",Afghanistan:"fa",Israel:"he",Tanzania:"sw",Nepal:"ne","Sri Lanka":"si",Ukraine:"uk",Romania:"ro",Greece:"el",Hungary:"hu","Czech Republic":"cs",Sweden:"sv",Norway:"no",Denmark:"da",Finland:"fi",Ethiopia:"am",Somalia:"so",Philippines:"fil"});
 const langs=["en","hi","ja","ar","zh","fr","es","de","pt","ru","tr","id","ms","ur","th"];
 function getLang(){
  const override=localStorage.getItem("aamora-feature-language")||"auto";
@@ -4672,7 +4673,10 @@ function localize(){
 }
 let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(localize,40)});
 obs.observe(document.body,{childList:true,subtree:true,characterData:true});
-window.AamoraFeatureI18n={getLang,refresh:localize};
+function detect(){let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
+ const G=window.AAMORA_GEO,name=G?G.normalizeCountry(p.country):String(p.country||"").trim(),region=String(p.division||p.region||"").trim();
+ return (G&&G.stateLang(name,region))||countryLang[name]||"en"}
+window.AamoraFeatureI18n={getLang,refresh:localize,detect};
 document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();
 </script>
@@ -4745,5 +4749,51 @@ function shareSheet(id){
 .sh-list{max-height:48vh;overflow:auto;margin:8px 0}.sh-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:11px 12px;margin:5px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
 .shared-link{display:inline-block;margin:2px 0;padding:6px 12px;border-radius:12px;background:var(--chip);color:var(--brand);font-weight:700;text-decoration:none}
 </style>
+<script>
+/* AAMORA_I18N_V1: app-wide UI translation. Catalogs live in i18n/<lang>.json (source string -> translation).
+   Build them with tools/build_i18n.py. Add a finished language code to AVAILABLE below. */
+(function(){"use strict";
+const AVAILABLE={en:"English",bn:"বাংলা",hi:"हिन्दी",ur:"اردو",ar:"العربية",es:"Español",fr:"Français",pt:"Português",id:"Bahasa Indonesia",tr:"Türkçe"};
+const NAMES={en:"English",bn:"বাংলা",hi:"हिन्दी",ur:"اردو",ar:"العربية",ja:"日本語",zh:"中文",fr:"Français",es:"Español",de:"Deutsch",pt:"Português",ru:"Русский",tr:"Türkçe",id:"Bahasa Indonesia",ms:"Bahasa Melayu",th:"ไทย"};
+const ATTRS=["placeholder","aria-label","title","alt"];
+const SKIP=/^(SCRIPT|STYLE|TEXTAREA|CODE|PRE|NOSCRIPT)$/;
+const cache={};let map=null,cur="";
+function wanted(){let c="auto";try{c=localStorage.getItem("aamora-feature-language")||"auto"}catch(_){}
+ if(c==="auto"){const I=window.AamoraFeatureI18n;c=(I&&I.detect&&I.detect())||"en"}return c}
+const DATA=window.AAMORA_I18N_DATA=window.AAMORA_I18N_DATA||{};
+function load(code){if(code in cache)return Promise.resolve(cache[code]);
+ return new Promise(res=>{if(DATA[code]){cache[code]=DATA[code];return res(cache[code])}
+  const s=document.createElement("script");s.src="i18n-"+code+".js";
+  s.onload=()=>{cache[code]=DATA[code]||null;res(cache[code])};
+  s.onerror=()=>{cache[code]=null;res(null)};
+  document.head.appendChild(s)})}
+/* every language except en/bn sits on top of the English catalog, so Bengali-only strings show in English instead of Bengali */
+async function build(code){const m=await load(code);if(!m)return null;if(code==="en"||code==="bn")return m;const base=await load("en");return base?Object.assign({},base,m):m}
+function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
+function doText(n){const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue)n.nodeValue=r}
+function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
+function walk(root){if(!map||!root)return;
+ if(root.nodeType===3){if(root.parentNode&&!SKIP.test(root.parentNode.nodeName))doText(root);return}
+ if(root.nodeType!==1||SKIP.test(root.nodeName))return;
+ doEl(root);
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode&&SKIP.test(n.parentNode.nodeName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ const list=[];let n;while((n=w.nextNode()))list.push(n);list.forEach(doText);
+ root.querySelectorAll("[placeholder],[aria-label],[title],[alt]").forEach(doEl)}
+const pending=new Set();let timer=0;
+function flush(){timer=0;const items=[...pending];pending.clear();items.forEach(n=>{if(n&&n.isConnected)walk(n)})}
+const obs=new MutationObserver(ms=>{if(!map)return;for(const m of ms){
+  if(m.type==="childList")m.addedNodes.forEach(n=>pending.add(n));
+  else if(m.type==="characterData")pending.add(m.target);
+  else pending.add(m.target)}
+ if(!timer)timer=setTimeout(flush,30)});
+async function apply(){let code=wanted();if(!AVAILABLE[code])code="en";
+ if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}walk(document.body)}
+function optionsHtml(){const codes=[...new Set([...Object.keys(NAMES),...Object.keys(AVAILABLE)])];
+ return '<option value="auto">Automatic (state, then country)</option>'+codes.map(c=>'<option value="'+c+'">'+(NAMES[c]||AVAILABLE[c])+'</option>').join("")}
+window.AAMORA_I18N={apply,optionsHtml,available:()=>Object.keys(AVAILABLE),current:()=>cur};
+function boot(){obs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});apply()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+})();
+</script>
 </body>
 </html>

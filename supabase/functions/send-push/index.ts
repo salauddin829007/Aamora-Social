@@ -164,6 +164,56 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const kind = String(body.kind || "");
+
+    // New video: push to the followers of the person who just posted it (one call, many phones)
+    if (kind === "reel") {
+      const nowIso = new Date().toISOString();
+      const { data: vp } = await admin.from("posts").select("id,caption,created_at")
+        .eq("user_id", caller).eq("media_type", "video").eq("archived", false)
+        .gt("created_at", new Date(Date.now() - 180000).toISOString())
+        .or("publish_at.is.null,publish_at.lte." + nowIso)
+        .order("created_at", { ascending: false }).limit(1);
+      if (!vp?.length) return json({ error: "No recent video" }, 400);
+      const post = vp[0];
+      const { data: fol } = await admin.from("follows").select("follower").eq("following", caller).limit(500);
+      let ids = (fol || []).map((x: any) => x.follower).filter((x: string) => x !== caller);
+      if (!ids.length) return json({ sent: 0, reason: "No followers yet" });
+      const { data: blocks } = await admin.from("user_blocks").select("blocker_id,blocked_id")
+        .or(`blocker_id.eq.${caller},blocked_id.eq.${caller}`);
+      const blocked = new Set((blocks || []).map((b: any) => (b.blocker_id === caller ? b.blocked_id : b.blocker_id)));
+      ids = ids.filter((x: string) => !blocked.has(x));
+      const { data: qps } = await admin.from("quiet_prefs").select("user_id,mode,city,mins,latitude,longitude,timezone").in("user_id", ids);
+      const quiet = new Set((qps || []).filter((q: any) => quietNow(q)).map((q: any) => q.user_id));
+      const { data: toks } = await admin.from("push_tokens").select("user_id,token").in("user_id", ids.filter((x: string) => !quiet.has(x)));
+      if (!toks?.length) return json({ sent: 0, reason: "No follower phones are registered" });
+      const sa2 = readServiceAccount();
+      if (!sa2) return json({ error: "Firebase key missing or not valid" }, 500);
+      const at = await googleAccessToken(sa2);
+      const { data: mp } = await admin.from("profiles").select("username,full_name").eq("id", caller).maybeSingle();
+      const who = mp?.full_name || mp?.username || "Someone";
+      let sent2 = 0;
+      for (let i = 0; i < toks.length; i += 20) {
+        await Promise.all(toks.slice(i, i + 20).map(async (t: any) => {
+          const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa2.project_id}/messages:send`, {
+            method: "POST",
+            headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
+            body: JSON.stringify({ message: {
+              token: t.token,
+              notification: { title: "🎬 " + who, body: String(post.caption || "posted a new video").slice(0, 100) },
+              data: { type: "reel", from_id: caller, post_id: String(post.id) },
+              android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "alerts_tone", sound: "notify" } },
+            } }),
+          });
+          if (r.ok) sent2++;
+          else {
+            const e = await r.json().catch(() => ({}));
+            const st = e?.error?.status || "";
+            if (st === "NOT_FOUND" || st === "UNREGISTERED") await admin.from("push_tokens").delete().eq("token", t.token);
+          }
+        }));
+      }
+      return json({ sent: sent2 });
+    }
     const to = kind === "test" ? caller : String(body.to || "");
     if (!/^[0-9a-f-]{36}$/i.test(to) || (kind !== "test" && to === caller)) return json({ error: "Bad request" }, 400);
 

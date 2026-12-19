@@ -11,7 +11,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function close(){stop();if(overlay){overlay.remove();overlay=null}}
 async function getLandmarker(){
  if(landmarker)return landmarker;
- if(!loading)loading=(async()=>{const mp=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");const fileset=await mp.FilesetResolver.forVisionTasks(WASM);return mp.FaceLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:MODEL,delegate:"CPU"},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true})})();
+ if(!loading)loading=(async()=>{const mp=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");const fileset=await mp.FilesetResolver.forVisionTasks(WASM);return mp.FaceLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:MODEL,delegate:"CPU"},runningMode:"VIDEO",numFaces:1,minFaceDetectionConfidence:0.35,minFacePresenceConfidence:0.35,minTrackingConfidence:0.35,outputFaceBlendshapes:true})})();
  try{landmarker=await loading;return landmarker}catch(e){loading=null;throw e}
 }
 function open(onDone){
@@ -42,7 +42,7 @@ function open(onDone){
      else if(task==="left"||task==="right"){const turned=task==="left"?yaw-baseline<-.16:yaw-baseline>.16;turnFrames=turned?turnFrames+1:0;ok=turnFrames>=3;}
      if(ok){step++;baseline=yaw;blinkSeen=false;turnFrames=0;progress.textContent=step+" of 3 completed";if(step>=3){prompt.textContent="Liveness prompts completed ✓";setTimeout(()=>done({passed:true}),650)}else prompt.textContent=names[tasks[step]]}
      
-    }else prompt.textContent="Keep your face visible in the frame";
+    }else prompt.textContent="Face not detected — move closer, face the camera and use brighter lighting";
    }
    if(active)raf=requestAnimationFrame(tick);
   };

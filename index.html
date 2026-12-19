@@ -1355,6 +1355,23 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
  html.nav-right .nav button,html.nav-left .nav button{font-size:11px}
 }
 </style>
+<style id="aamora-desktop-fix">
+/* Desktop fixes: light theme background, readable strips, one consistent feed width */
+@media(min-width:900px){
+ :root[data-theme="light"] body{background:linear-gradient(180deg,#f7f9fd,#edf2fa)!important}
+ :root[data-theme="light"] #app{background:linear-gradient(180deg,#f7f9fd,#edf2fa)!important;border-color:var(--line)!important}
+ :root[data-theme="light"] .top{background:rgba(255,255,255,.92)!important;border-bottom-color:var(--line)!important}
+ :root[data-theme="light"] .nav{background:rgba(255,255,255,.94)!important;border-color:var(--line)!important}
+ html body #view:has(.stories-shell) :is(.feed-intro,.stories-shell,.post,#deck-strip,#moh-strip,#mc-shortcut,.sp-box){
+  width:min(100%,760px)!important;max-width:760px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
+ html body #view:has(.stories-shell) #mc-shortcut{display:flex!important;justify-content:center;margin-top:0!important;margin-bottom:12px!important}
+}
+:root[data-theme="light"] #deck-strip button{background:linear-gradient(120deg,#dff5f7,#ebe7fb)!important;color:#14243a!important;border-color:rgba(60,100,140,.22)!important}
+:root[data-theme="light"] #deck-strip b{color:#14243a!important}
+:root[data-theme="light"] #deck-strip small{color:#44566f!important}
+:root[data-theme="light"] #mc-shortcut{background:#dff5f7!important;color:#0f5a62!important;border-color:rgba(24,150,160,.4)!important}
+:root[data-theme="light"] #moh-strip{background:#fff!important}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>

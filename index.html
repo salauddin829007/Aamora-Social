@@ -1446,7 +1446,7 @@ async function runAamoraAI(){
     const {data,error}=await sb.functions.invoke("aamora-ai-diagnostics",{body:{errors:report,app:"AAMORA Social",platform:/Android|iPhone|iPad/i.test(navigator.userAgent)?"mobile":"web"}});
     if(error){let m=error.message;try{if(error.context){const j=await error.context.clone().json();if(j&&(j.error||j.message))m=j.error||j.message}}catch(_){}throw new Error(m)}
     const result=data&&data.analysis?data.analysis:"AI returned no analysis.";
-    const a=sheet(`<h3 style="margin-bottom:10px">AAMORA AI diagnosis</h3><p class="setting-note">This is an AI suggestion, not an automatic code or account repair.</p><div style="white-space:pre-wrap;line-height:1.6;font-size:14px;padding:10px 2px">${esc(result)}</div><button class="go alt" id="aamora-ai-close">Close</button>`);
+    const a=sheet(`<h3 style="margin-bottom:10px">AAMORA AI diagnosis</h3><p class="setting-note">This is an AI suggestion, not an automatic code or account repair.</p><div style="white-space:pre-wrap;line-height:1.6;font-size:14px;padding:10px 2px">${esc(result).replace(/^[-*]\s+/gm,"• ").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,6}\s*(.+)\n?/gm,'<b style="display:block;margin:4px 0 2px;font-size:15px">$1</b>')}</div><button class="go alt" id="aamora-ai-close">Close</button>`);
     a.querySelector("#aamora-ai-close").onclick=()=>a.remove();
   }catch(e){toast("AI analysis failed: "+(e&&e.message||"Check Edge Function deployment and Gemini quota"))}
   finally{if(b){b.disabled=false;b.textContent="Run AI system check"}}

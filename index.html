@@ -1599,10 +1599,11 @@ function authView(mode="login"){if(!geoReady())return geoGate(()=>authView(mode)
 root.innerHTML=`<div class="auth"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><p>Connect. Share. Discover.</p>
 ${su?'<input id="fn" placeholder="Full name" autocomplete="name"><input id="un" placeholder="Username" autocomplete="username"><label class="gl" for="dob">Date of birth ('+AAMORA_MIN_AGE+'+ only)</label><input id="dob" type="date" min="1900-01-01" max="'+aamoraToday()+'" autocomplete="bday">':""}
 <input id="em" type="text" placeholder="${su?"Gmail address":"Username, email or phone"}" autocomplete="username"><input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="${su?"new-password":"current-password"}">
-${su?'<p class="gnote">📍 '+esc(geoLabel())+'</p>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
+${su?'<p class="gnote">📍 '+esc(geoLabel())+'</p><div class="face-signup"><button type="button" class="go alt" id="face-check" style="margin:0">◎ Verify face (optional)</button><small id="face-check-status">Not checked · You can skip and do this later in Settings.</small></div>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
 ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b></div>'}
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
+ if(su){const fb=$("#face-check"),fs=$("#face-check-status");if(fb)fb.onclick=()=>{if(!window.AAMORAFaceVerify)return toast("Face check is loading. Please try again.");window.AAMORAFaceVerify.open(result=>{if(result&&result.passed){fs.textContent="Liveness check completed on this device · not an identity verification.";fb.textContent="✓ Liveness check completed";}else if(result&&result.cancelled){fs.textContent="Not checked · You can skip and do this later in Settings.";}})};}
 if(!su){$("#findaccount").onclick=async()=>{const identifier=$("#em").value.trim();if(!identifier)return toast("Enter your username, email or phone first");const {error}=await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo:location.origin+location.pathname}});if(error)return toast("Recovery service is not deployed yet. Please contact support.");resetCodeSheet(identifier)}}
 $("#ok").onclick=async()=>{const btn=$("#ok"),identity=$("#em").value.trim(),password=$("#pw").value;
 if(!identity||password.length<6)return toast("Enter your Gmail address and password (at least 6 characters).");
@@ -3621,9 +3622,9 @@ settings=function(){
   const anchor=sh.querySelector("#wbgroup");if(!anchor)return;
   const row=(id,i,t,d)=>`<button class="setting-row" id="${id}"><span class="si">${i}</span><span class="st"><b>${t}</b><small>${d}</small></span><span class="arr">›</span></button>`;
   const g=document.createElement("div");g.className="setting-group";g.id="toolsgroup";
-  g.innerHTML="<h4>AAMORA tools</h4>"+row("tl-live","🔴","AAMORA Live","See who is live and join")+row("tl-events","📅","Events","Create events and RSVP")+row("tl-vault","🔐","Private Vault","PIN-locked photos & videos")+row("tl-cf","💚","Close friends","Choose who sees close-friends posts")+row("tl-np","🔔","Notification settings","Choose which alerts you get")+row("tl-vf","✔","Verified badge",verified.has(uid())?"You are verified":"Request a blue tick")+`<div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>Menus and buttons</small></span><select id="tl-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>`;
+  g.innerHTML="<h4>AAMORA tools</h4>"+row("tl-face","◎","Face liveness check","Optional camera check · no photo/video uploaded")+row("tl-live","🔴","AAMORA Live","See who is live and join")+row("tl-events","📅","Events","Create events and RSVP")+row("tl-vault","🔐","Private Vault","PIN-locked photos & videos")+row("tl-cf","💚","Close friends","Choose who sees close-friends posts")+row("tl-np","🔔","Notification settings","Choose which alerts you get")+row("tl-vf","✔","Verified badge",verified.has(uid())?"You are verified":"Request a blue tick")+`<div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>Menus and buttons</small></span><select id="tl-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>`;
   anchor.parentElement.insertBefore(g,anchor);
-  g.querySelector("#tl-live").onclick=()=>{if(window.liveDirectory)window.liveDirectory();else say("AAMORA Live is loading. Try again.");};g.querySelector("#tl-events").onclick=eventsSheet;g.querySelector("#tl-vault").onclick=vaultSheet;
+  g.querySelector("#tl-face").onclick=()=>{if(window.AAMORAFaceVerify)window.AAMORAFaceVerify.open();else toast("Face check is loading. Please try again.");};g.querySelector("#tl-live").onclick=()=>{if(window.liveDirectory)window.liveDirectory();else say("AAMORA Live is loading. Try again.");};g.querySelector("#tl-events").onclick=eventsSheet;g.querySelector("#tl-vault").onclick=vaultSheet;
   g.querySelector("#tl-cf").onclick=closeFriendsSheet;g.querySelector("#tl-np").onclick=npSheet;g.querySelector("#tl-vf").onclick=verifySheet;
   const sel=g.querySelector("#tl-lang");sel.value=lang();
   sel.onchange=()=>{try{localStorage.setItem("aamora-lang",sel.value)}catch(_){}location.reload()};
@@ -3636,6 +3637,7 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 })();
 </script>
 <script src="live.js?v=video-call-2"></script>
+<script src="face-verify.js?v=1"></script>
 <style>
 /* PC: reels header sits above a phone-shaped video card and never overlaps it */
 @media(min-width:900px){
@@ -3647,6 +3649,8 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
  html body #app#app #view#view:has(.reels) .reel{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important}
  html body #app#app #view#view:has(.reels) .reel video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;background:#02040a!important}
 }
+/* Optional face liveness UI */
+.face-signup{display:grid;gap:6px;margin:0 0 12px}.face-signup small{font-size:11px;line-height:1.45;color:var(--mute);text-align:center}
 /* ---- Data-honest video ---- */
 .vszrow{padding:6px 14px;font-size:12px;font-weight:600;color:var(--mute)}.vszrow:empty{height:0;padding:0;overflow:hidden}
 .dsvv{display:block;width:100%;padding:56px 10px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:700;text-align:center;cursor:pointer}

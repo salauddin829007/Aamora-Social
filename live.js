@@ -388,3 +388,80 @@ window.livePage=livePage;
 window.liveWatch=liveWatch;
 window.endAamoraLive=endAamoraLive;
 })();
+
+/* ===== AAMORA BD GEO v1: Division -> District -> Upazila/Thana dropdowns for Mohalla (Bangladesh only) =====
+   Card form: when Country = Bangladesh the free-text State/City boxes become dropdowns, plus an Upazila/Thana dropdown that fills Area.
+   Browse filter: district and area get suggestions. Other countries are untouched. Never throws into the app. */
+(function(){
+"use strict";
+if(window.__aamoraBdGeo)return;window.__aamoraBdGeo=1;
+const DATA=[["Barishal","বরিশাল",[["Barguna","বরগুনা",["Amtali","Bamna","Barguna Sadar","Betagi","Patharghata","Taltali"]],["Barishal","বরিশাল",["Agailjhara","Babuganj","Bakerganj","Banaripara","Barishal Sadar","Gournadi","Hizla","Mehendiganj","Muladi","Wazirpur"]],["Bhola","ভোলা",["Bhola Sadar","Burhanuddin","Char Fasson","Daulatkhan","Lalmohan","Manpura","Tazumuddin"]],["Jhalokati","ঝালকাঠি",["Jhalokati Sadar","Kathalia","Nalchity","Rajapur"]],["Patuakhali","পটুয়াখালী",["Bauphal","Dashmina","Dumki","Galachipa","Kalapara","Mirzaganj","Patuakhali Sadar","Rangabali"]],["Pirojpur","পিরোজপুর",["Bhandaria","Kawkhali","Mathbaria","Nazirpur","Nesarabad","Pirojpur Sadar","Zianagar"]]]],["Chattogram","চট্টগ্রাম",[["Bandarban","বান্দরবান",["Alikadam","Bandarban Sadar","Lama","Naikhongchhari","Rowangchhari","Ruma","Thanchi"]],["Brahmanbaria","ব্রাহ্মণবাড়িয়া",["Akhaura","Ashuganj","Bancharampur","Bijoynagar","Brahmanbaria Sadar","Kasba","Nabinagar","Nasirnagar","Sarail"]],["Chandpur","চাঁদপুর",["Chandpur Sadar","Faridganj","Haimchar","Haziganj","Kachua","Matlab Dakshin","Matlab Uttar","Shahrasti"]],["Chattogram","চট্টগ্রাম",["Anwara","Banshkhali","Boalkhali","Chandanaish","Fatikchhari","Hathazari","Karnaphuli","Lohagara","Mirsharai","Patiya","Rangunia","Raozan","Sandwip","Satkania","Sitakunda","Akbar Shah","Bakalia","Bandar","Bayazid Bostami","Chandgaon","Chawkbazar","Double Mooring","EPZ","Halishahar","Khulshi","Kotwali","Pahartali","Panchlaish","Patenga","Sadarghat"]],["Cox's Bazar","কক্সবাজার",["Chakaria","Cox's Bazar Sadar","Kutubdia","Maheshkhali","Pekua","Ramu","Teknaf","Ukhia"]],["Cumilla","কুমিল্লা",["Barura","Brahmanpara","Burichang","Chandina","Chauddagram","Cumilla Adarsha Sadar","Cumilla Sadar Dakshin","Daudkandi","Debidwar","Homna","Laksam","Lalmai","Meghna","Monohargonj","Muradnagar","Nangalkot","Titas"]],["Feni","ফেনী",["Chhagalnaiya","Daganbhuiyan","Feni Sadar","Fulgazi","Parshuram","Sonagazi"]],["Khagrachhari","খাগড়াছড়ি",["Dighinala","Guimara","Khagrachhari Sadar","Lakshmichhari","Mahalchhari","Manikchhari","Matiranga","Panchhari","Ramgarh"]],["Lakshmipur","লক্ষ্মীপুর",["Kamalnagar","Lakshmipur Sadar","Raipur","Ramganj","Ramgati"]],["Noakhali","নোয়াখালী",["Begumganj","Chatkhil","Companiganj","Hatiya","Kabirhat","Noakhali Sadar","Senbagh","Sonaimuri","Subarnachar"]],["Rangamati","রাঙামাটি",["Baghaichhari","Barkal","Belaichhari","Juraichhari","Kaptai","Kawkhali","Langadu","Naniarchar","Rajasthali","Rangamati Sadar"]]]],["Dhaka","ঢাকা",[["Dhaka","ঢাকা",["Dhamrai","Dohar","Keraniganj","Nawabganj","Savar","Adabor","Badda","Banani","Bangshal","Bhasantek","Bimanbandar","Cantonment","Chawkbazar","Dakshinkhan","Darus Salam","Demra","Dhanmondi","Gendaria","Gulshan","Hazaribagh","Jatrabari","Kadamtali","Kafrul","Kalabagan","Kamrangirchar","Khilgaon","Khilkhet","Kotwali","Lalbagh","Mirpur","Mohammadpur","Motijheel","Mugda","New Market","Pallabi","Paltan","Ramna","Rampura","Sabujbagh","Shah Ali","Shahbagh","Sher-e-Bangla Nagar","Shyampur","Sutrapur","Tejgaon","Tejgaon Industrial Area","Turag","Uttara Dakshin","Uttara Uttar","Uttarkhan","Vatara"]],["Faridpur","ফরিদপুর",["Alfadanga","Bhanga","Boalmari","Charbhadrasan","Faridpur Sadar","Madhukhali","Nagarkanda","Sadarpur","Saltha"]],["Gazipur","গাজীপুর",["Gazipur Sadar","Kaliakair","Kaliganj","Kapasia","Sreepur","Tongi"]],["Gopalganj","গোপালগঞ্জ",["Gopalganj Sadar","Kashiani","Kotalipara","Muksudpur","Tungipara"]],["Kishoreganj","কিশোরগঞ্জ",["Austagram","Bajitpur","Bhairab","Hossainpur","Itna","Karimganj","Katiadi","Kishoreganj Sadar","Kuliarchar","Mithamain","Nikli","Pakundia","Tarail"]],["Madaripur","মাদারীপুর",["Dasar","Kalkini","Madaripur Sadar","Rajoir","Shibchar"]],["Manikganj","মানিকগঞ্জ",["Daulatpur","Ghior","Harirampur","Manikganj Sadar","Saturia","Shivalaya","Singair"]],["Munshiganj","মুন্সীগঞ্জ",["Gazaria","Lohajang","Munshiganj Sadar","Serajdikhan","Sreenagar","Tongibari"]],["Narayanganj","নারায়ণগঞ্জ",["Araihazar","Bandar","Narayanganj Sadar","Rupganj","Sonargaon"]],["Narsingdi","নরসিংদী",["Belabo","Monohardi","Narsingdi Sadar","Palash","Raipura","Shibpur"]],["Rajbari","রাজবাড়ী",["Baliakandi","Goalanda","Kalukhali","Pangsha","Rajbari Sadar"]],["Shariatpur","শরীয়তপুর",["Bhedarganj","Damudya","Gosairhat","Naria","Shariatpur Sadar","Zajira"]],["Tangail","টাঙ্গাইল",["Basail","Bhuapur","Delduar","Dhanbari","Ghatail","Gopalpur","Kalihati","Madhupur","Mirzapur","Nagarpur","Sakhipur","Tangail Sadar"]]]],["Khulna","খুলনা",[["Bagerhat","বাগেরহাট",["Bagerhat Sadar","Chitalmari","Fakirhat","Kachua","Mollahat","Mongla","Morrelganj","Rampal","Sarankhola"]],["Chuadanga","চুয়াডাঙ্গা",["Alamdanga","Chuadanga Sadar","Damurhuda","Jibannagar"]],["Jashore","যশোর",["Abhaynagar","Bagherpara","Chaugachha","Jashore Sadar","Jhikargachha","Keshabpur","Manirampur","Sharsha"]],["Jhenaidah","ঝিনাইদহ",["Harinakunda","Jhenaidah Sadar","Kaliganj","Kotchandpur","Maheshpur","Shailkupa"]],["Khulna","খুলনা",["Batiaghata","Dacope","Dighalia","Dumuria","Koyra","Paikgachha","Phultala","Rupsha","Terokhada","Khulna Sadar","Sonadanga","Khalishpur","Daulatpur","Khan Jahan Ali","Harintana","Labanchara","Aranghata"]],["Kushtia","কুষ্টিয়া",["Bheramara","Daulatpur","Khoksa","Kumarkhali","Kushtia Sadar","Mirpur"]],["Magura","মাগুরা",["Magura Sadar","Mohammadpur","Shalikha","Sreepur"]],["Meherpur","মেহেরপুর",["Gangni","Meherpur Sadar","Mujibnagar"]],["Narail","নড়াইল",["Kalia","Lohagara","Narail Sadar"]],["Satkhira","সাতক্ষীরা",["Assasuni","Debhata","Kalaroa","Kaliganj","Satkhira Sadar","Shyamnagar","Tala"]]]],["Mymensingh","ময়মনসিংহ",[["Jamalpur","জামালপুর",["Bakshiganj","Dewanganj","Islampur","Jamalpur Sadar","Madarganj","Melandaha","Sarishabari"]],["Mymensingh","ময়মনসিংহ",["Bhaluka","Dhobaura","Fulbaria","Gaffargaon","Gauripur","Haluaghat","Ishwarganj","Muktagachha","Mymensingh Sadar","Nandail","Phulpur","Tarakanda","Trishal"]],["Netrokona","নেত্রকোনা",["Atpara","Barhatta","Durgapur","Kalmakanda","Kendua","Khaliajuri","Madan","Mohanganj","Netrokona Sadar","Purbadhala"]],["Sherpur","শেরপুর",["Jhenaigati","Nakla","Nalitabari","Sherpur Sadar","Sreebardi"]]]],["Rajshahi","রাজশাহী",[["Bogura","বগুড়া",["Adamdighi","Bogura Sadar","Dhunat","Dhupchanchia","Gabtali","Kahaloo","Nandigram","Sariakandi","Shajahanpur","Sherpur","Shibganj","Sonatala"]],["Chapainawabganj","চাঁপাইনবাবগঞ্জ",["Bholahat","Gomastapur","Nachole","Nawabganj Sadar","Shibganj"]],["Joypurhat","জয়পুরহাট",["Akkelpur","Joypurhat Sadar","Kalai","Khetlal","Panchbibi"]],["Naogaon","নওগাঁ",["Atrai","Badalgachhi","Dhamoirhat","Manda","Mohadevpur","Naogaon Sadar","Niamatpur","Patnitala","Porsha","Raninagar","Sapahar"]],["Natore","নাটোর",["Bagatipara","Baraigram","Gurudaspur","Lalpur","Naldanga","Natore Sadar","Singra"]],["Pabna","পাবনা",["Atgharia","Bera","Bhangura","Chatmohar","Faridpur","Ishwardi","Pabna Sadar","Santhia","Sujanagar"]],["Rajshahi","রাজশাহী",["Bagha","Bagmara","Charghat","Durgapur","Godagari","Mohanpur","Paba","Puthia","Tanore","Boalia","Rajpara","Motihar","Shah Makhdum"]],["Sirajganj","সিরাজগঞ্জ",["Belkuchi","Chauhali","Kamarkhanda","Kazipur","Raiganj","Shahjadpur","Sirajganj Sadar","Tarash","Ullahpara"]]]],["Rangpur","রংপুর",[["Dinajpur","দিনাজপুর",["Birampur","Birganj","Biral","Bochaganj","Chirirbandar","Dinajpur Sadar","Fulbari","Ghoraghat","Hakimpur","Kaharole","Khansama","Nawabganj","Parbatipur"]],["Gaibandha","গাইবান্ধা",["Fulchhari","Gaibandha Sadar","Gobindaganj","Palashbari","Sadullapur","Saghata","Sundarganj"]],["Kurigram","কুড়িগ্রাম",["Bhurungamari","Char Rajibpur","Chilmari","Kurigram Sadar","Nageshwari","Phulbari","Rajarhat","Raomari","Ulipur"]],["Lalmonirhat","লালমনিরহাট",["Aditmari","Hatibandha","Kaliganj","Lalmonirhat Sadar","Patgram"]],["Nilphamari","নীলফামারী",["Dimla","Domar","Jaldhaka","Kishoreganj","Nilphamari Sadar","Saidpur"]],["Panchagarh","পঞ্চগড়",["Atwari","Boda","Debiganj","Panchagarh Sadar","Tetulia"]],["Rangpur","রংপুর",["Badarganj","Gangachara","Kaunia","Mithapukur","Pirgachha","Pirganj","Rangpur Sadar","Taraganj"]],["Thakurgaon","ঠাকুরগাঁও",["Baliadangi","Haripur","Pirganj","Ranisankail","Thakurgaon Sadar"]]]],["Sylhet","সিলেট",[["Habiganj","হবিগঞ্জ",["Ajmiriganj","Bahubal","Baniachong","Chunarughat","Habiganj Sadar","Lakhai","Madhabpur","Nabiganj","Sayestaganj"]],["Moulvibazar","মৌলভীবাজার",["Barlekha","Juri","Kamalganj","Kulaura","Moulvibazar Sadar","Rajnagar","Sreemangal"]],["Sunamganj","সুনামগঞ্জ",["Bishwamvarpur","Chhatak","Dakshin Sunamganj","Derai","Dharampasha","Dowarabazar","Jagannathpur","Jamalganj","Madhyanagar","Sullah","Sunamganj Sadar","Tahirpur"]],["Sylhet","সিলেট",["Balaganj","Beanibazar","Bishwanath","Companiganj","Dakshin Surma","Fenchuganj","Golapganj","Gowainghat","Jaintiapur","Kanaighat","Osmaninagar","Sylhet Sadar","Zakiganj","Airport","Jalalabad","Moglabazar","Shah Poran"]]]]];
+const ALIAS={chittagong:"chattogram",barisal:"barishal",comilla:"cumilla",jessore:"jashore",bogra:"bogura",coxbazar:"coxsbazar",nawabganj:"chapainawabganj",chapainawabganj:"chapainawabganj",jhalakathi:"jhalokati",brahmanbaria:"brahmanbaria",netrakona:"netrokona",moulvibazar:"moulvibazar",maulvibazar:"moulvibazar",habiganj:"habiganj",narshingdi:"narsingdi",munshiganj:"munshiganj",kishorganj:"kishoreganj",khagrachari:"khagrachhari",sirajgonj:"sirajganj",gaibanda:"gaibandha",thakurgoan:"thakurgaon",patuakhali:"patuakhali"};
+const nm=v=>{let s=String(v||"").toLowerCase().replace(/\b(division|district|zila|zilla|upazila|upazilla|thana|metropolitan|city)\b/g,"").replace(/[^a-z]/g,"");return ALIAS[s]||s};
+const nu=v=>String(v||"").toLowerCase().replace(/\b(upazila|upazilla|thana)\b/g,"").replace(/[^a-z]/g,"");
+const isBD=v=>nm(v)==="bangladesh";
+const $=id=>document.getElementById(id);
+const E=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const divs=DATA.map(d=>({n:d[0],bn:d[1],ds:d[2].map(x=>({n:x[0],bn:x[1],us:x[2]}))}));
+const findDiv=v=>{const k=nm(v);return k&&divs.find(d=>nm(d.n)===k)||null};
+const findDist=(div,v)=>{const k=nm(v);return k&&div&&div.ds.find(x=>nm(x.n)===k)||null};
+const findDistAny=v=>{const k=nm(v);if(!k)return null;for(const d of divs){const x=d.ds.find(y=>nm(y.n)===k);if(x)return{div:d,dist:x}}return null};
+const findUpaAny=v=>{const k=nu(v);if(!k)return null;for(const d of divs)for(const x of d.ds){const u=x.us.find(y=>nu(y)===k);if(u)return{div:d,dist:x,upa:u}}return null};
+const ph=t=>'<option value="">'+E(t)+'</option>';
+
+const css=document.createElement("style");css.id="bdg-css";
+css.textContent="select.bdg{display:block;width:100%;padding:12px 14px;margin:0 0 8px;font-size:15px;border-radius:14px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}.bdg-hide{display:none!important}";
+document.head.appendChild(css);
+
+function enhanceForm(){
+ const c=$("mfCountry"),r=$("mfRegion"),d=$("mfDist"),a=$("mfArea");
+ if(!c||!r||!d||!a||c.dataset.bdg)return;c.dataset.bdg="1";
+ const mk=id=>{const s=document.createElement("select");s.id=id;s.className="bdg";return s};
+ const sd=mk("bdgDiv"),sz=mk("bdgDist"),su=mk("bdgUpa");
+ r.after(sd);d.after(sz);a.before(su);
+ let auto="";
+ const curDiv=()=>divs.find(x=>x.n===sd.value)||null;
+ const curDist=()=>{const dv=curDiv();return dv&&dv.ds.find(x=>x.n===sz.value)||null};
+ function fillDiv(sel){sd.innerHTML=ph("বিভাগ / Division")+divs.map(x=>'<option value="'+E(x.n)+'">'+E(x.bn+" · "+x.n)+'</option>').join("");sd.value=sel||""}
+ function fillDist(sel){const dv=curDiv();sz.innerHTML=ph("জেলা / District")+(dv?dv.ds.map(x=>'<option value="'+E(x.n)+'">'+E(x.bn+" · "+x.n)+'</option>').join(""):"");sz.value=sel||"";sz.disabled=!dv}
+ function fillUpa(sel){const ds=curDist();su.innerHTML=ph("উপজেলা / থানা · Upazila / Thana")+(ds?ds.us.map(x=>'<option value="'+E(x)+'">'+E(x)+'</option>').join("")+'<option value="__other">অন্য এলাকা (নিজে লিখুন)</option>':"");su.value=sel||"";su.disabled=!ds}
+ function show(on){[r,d].forEach(x=>x.classList.toggle("bdg-hide",on));[sd,sz,su].forEach(x=>x.classList.toggle("bdg-hide",!on))}
+ function restore(){
+  let dv=findDiv(r.value),ds=dv?findDist(dv,d.value):null,up="";
+  if(!ds){const hit=findDistAny(d.value)||findUpaAny(d.value);if(hit){dv=hit.div;ds=hit.dist;if(hit.upa)up=hit.upa}}
+  if(ds&&!up){const u=ds.us.find(y=>nu(y)===nu(a.value));if(u)up=u}
+  fillDiv(dv?dv.n:"");fillDist(ds?ds.n:"");fillUpa(up);
+  r.value=dv?dv.n:"";d.value=ds?ds.n:"";
+  if(up){a.value=up;auto=up}
+ }
+ sd.onchange=()=>{r.value=sd.value;d.value="";fillDist("");fillUpa("")};
+ sz.onchange=()=>{d.value=sz.value;fillUpa("")};
+ su.onchange=()=>{const v=su.value;if(v==="__other"){if(a.value===auto)a.value="";auto="";a.focus()}else if(v){a.value=v;auto=v}else{if(a.value===auto)a.value="";auto=""}};
+ const sync=()=>{const on=isBD(c.value);show(on);if(on)restore()};
+ c.addEventListener("input",sync);c.addEventListener("change",sync);
+ sync();
+}
+
+function dl(id){let x=$(id);if(!x){x=document.createElement("datalist");x.id=id;document.body.appendChild(x)}return x}
+function enhanceFilter(){
+ const fc=$("mohCountry"),fd=$("mohDist"),fa=$("mohArea");
+ if(!fc||!fd||!fa||fc.dataset.bdg)return;fc.dataset.bdg="1";
+ const dd=dl("bdg-districts"),du=dl("bdg-upazilas");
+ dd.innerHTML=divs.flatMap(v=>v.ds).map(x=>'<option value="'+E(x.n)+'" label="'+E(x.bn)+'">').join("");
+ const sync=()=>{
+  const on=isBD(fc.value);
+  if(on){fd.setAttribute("list","bdg-districts");fa.setAttribute("list","bdg-upazilas");
+   const hit=findDistAny(fd.value);du.innerHTML=hit?hit.dist.us.map(u=>'<option value="'+E(u)+'">').join(""):""}
+  else{fd.removeAttribute("list");fa.removeAttribute("list")}
+ };
+ fc.addEventListener("input",sync);fc.addEventListener("change",sync);fd.addEventListener("input",sync);fd.addEventListener("change",sync);
+ sync();
+}
+
+let queued=false;
+function run(){queued=false;try{enhanceForm()}catch(_){}try{enhanceFilter()}catch(_){}}
+function schedule(){if(queued)return;queued=true;(window.requestAnimationFrame||setTimeout)(run)}
+try{new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true})}catch(_){}
+run();
+window.AamoraBdGeo={divisions:divs,isBD};
+})();

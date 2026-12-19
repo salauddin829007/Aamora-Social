@@ -670,3 +670,86 @@ try{
 window.AamoraMohI18n={lang:lang,refresh:scan};
 schedule();
 })();
+
+/* ===== AAMORA CALL + CHAT POLISH v1 =====
+   1) Call screen: the grey "play button" box was Android's default empty-video picture. Videos now stay invisible until real frames arrive,
+      and a clean avatar placeholder shows instead (incoming, calling and connecting).
+   2) Chat header: old emoji call buttons -> clean line icons that match the camera / attach buttons.
+   3) Online status: re-announces "I'm online" when the app comes back to the screen / network returns and every 40 s,
+      so people stop showing "Offline" while the app is open. Never throws into the app. */
+(function(){
+"use strict";
+if(window.__aamoraPolish)return;window.__aamoraPolish=1;
+const $=s=>document.querySelector(s);
+const css=document.createElement("style");css.id="aamora-polish-css";
+css.textContent=[
+"#callui video{background:#080812}",
+"#callui video::-webkit-media-controls,#callui video::-webkit-media-controls-start-playback-button,#callui video::-webkit-media-controls-overlay-play-button,#callui video::-webkit-media-controls-panel{display:none!important;-webkit-appearance:none}",
+"#callui .vcall-stage #cremote:not(.lv),#callui .vcall-stage #clocal:not(.lv){opacity:0;pointer-events:none}",
+"#callui .cph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;background:radial-gradient(circle at 50% 30%,#3d2c9c,#0b0a2e 70%);transition:opacity .3s}",
+"#callui .cph.hide{opacity:0;pointer-events:none}",
+"#callui .cph b{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:46px;font-weight:700;background:linear-gradient(135deg,#22d3ee,#8b5cf6);box-shadow:0 0 0 8px rgba(255,255,255,.07),0 0 0 18px rgba(255,255,255,.04);animation:cphp 2s ease-in-out infinite}",
+"#callui .cph small{opacity:.75;font-size:14px}",
+"@keyframes cphp{50%{box-shadow:0 0 0 12px rgba(255,255,255,.09),0 0 0 26px rgba(255,255,255,.03)}}",
+".chat-tool.hd{width:42px;height:42px;min-width:42px}"
+].join("");
+document.head.appendChild(css);
+const GIF="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+let poll=0;
+function live(v){return !!(v&&v.srcObject&&v.readyState>=2&&v.videoWidth>0&&!v.paused)}
+function prep(v){
+ if(v.dataset.pp)return;v.dataset.pp="1";
+ v.setAttribute("poster",GIF);v.setAttribute("disablepictureinpicture","");v.setAttribute("controlslist","nodownload nofullscreen noremoteplayback");v.removeAttribute("controls");
+ v.setAttribute("disableremoteplayback","")
+}
+function callTick(){
+ const ui=document.getElementById("callui");
+ if(!ui){clearInterval(poll);poll=0;return}
+ const st=ui.querySelector(".vcall-stage");if(!st)return;
+ st.querySelectorAll("video").forEach(prep);
+ const r=st.querySelector("#cremote"),l=st.querySelector("#clocal");
+ if(r)r.classList.toggle("lv",live(r));
+ if(l)l.classList.toggle("lv",live(l));
+ let ph=st.querySelector(".cph");
+ if(!ph){
+  const h=ui.querySelector("h2"),nm=(h?h.textContent:"").replace(/^@/,"").trim();
+  ph=document.createElement("div");ph.className="cph";
+  const b=document.createElement("b");b.textContent=(nm.charAt(0)||"A").toUpperCase();
+  const s=document.createElement("small");s.textContent=nm?"@"+nm:"";
+  ph.appendChild(b);ph.appendChild(s);st.insertBefore(ph,st.firstChild)}
+ ph.classList.toggle("hide",live(r))
+}
+function watchCall(){
+ if(document.getElementById("callui")&&!poll){callTick();poll=setInterval(callTick,350)}
+}
+const ICON={
+ callbtn:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>',
+ videocallbtn:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7Z"/><rect x="1" y="5" width="15" height="14" rx="2.5"/></svg>',
+ chatmore:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg>'
+};
+function upgradeChat(){
+ Object.keys(ICON).forEach(id=>{
+  const b=document.getElementById(id);if(!b||b.dataset.ic)return;b.dataset.ic="1";
+  b.className="chat-tool hd";b.removeAttribute("style");b.innerHTML=ICON[id]
+ })
+}
+let q=0;
+function run(){q=0;try{upgradeChat();watchCall()}catch(_){}}
+try{new MutationObserver(()=>{if(!q)q=setTimeout(run,40)}).observe(document.body,{childList:true,subtree:true})}catch(_){}
+run();
+
+/* online status keep-alive */
+function presCh(){try{return typeof sb!=="undefined"&&sb.getChannels&&sb.getChannels().find(c=>/aamora-online$/.test(c.topic))}catch(_){return null}}
+function keep(){
+ try{
+  if(localStorage.getItem("aamora-hide-online")==="1")return;
+  if(typeof sb!=="undefined"&&sb.realtime&&sb.realtime.isConnected&&!sb.realtime.isConnected()&&sb.realtime.connect)sb.realtime.connect();
+  const c=presCh();if(c&&c.state==="joined")c.track({at:Date.now()}).catch(()=>{})
+ }catch(_){}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){keep();setTimeout(keep,2500)}});
+window.addEventListener("online",()=>{keep();setTimeout(keep,2500)});
+window.addEventListener("focus",keep);
+window.addEventListener("pageshow",keep);
+setInterval(()=>{if(!document.hidden)keep()},40000);
+})();

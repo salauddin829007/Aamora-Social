@@ -17,9 +17,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Collect webpage files
         run: |
+          set -e
           mkdir -p site
-          cp index.html privacy.html terms.html live.js supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png site/
-          cp creator.jpg site/ 2>/dev/null || echo "creator.jpg not found, skipping"
+          # Publish every web file in the main folder (pages, scripts, images, icons, manifest).
+          # New files such as another .html/.js/.png are picked up automatically.
+          for f in *.html *.js *.css *.png *.jpg *.jpeg *.webp *.svg *.ico *.mp3 *.ogg *.wav *.webmanifest; do
+            [ -f "$f" ] && cp "$f" site/
+          done
+          # The app cannot start without these. Stop with a clear message instead of publishing a broken site.
+          for f in index.html sw.js supabase.js live.js manifest.webmanifest privacy.html terms.html; do
+            [ -f "site/$f" ] || { echo "::error::Missing required file: $f (upload it to the main folder of this branch)"; exit 1; }
+          done
+          echo "Published files:"; ls -1 site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

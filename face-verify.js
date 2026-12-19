@@ -26,15 +26,15 @@ function open(onDone){
  active=true;
  (async()=>{try{
   prompt.textContent="Allow camera access…";
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}},audio:false});
   video.srcObject=stream;await video.play();
   prompt.textContent="Loading face detection…";const detector=await getLandmarker();
-  const tasks=["blink","left","right"];for(let i=tasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tasks[i],tasks[j]]=[tasks[j],tasks[i]]}let step=0,blinkSeen=false,turnFrames=0,lastTime=-1;
+  const tasks=["blink","left","right"];for(let i=tasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tasks[i],tasks[j]]=[tasks[j],tasks[i]]}let step=0,blinkSeen=false,turnFrames=0,lastTime=-1,lastDetectAt=0;
   const names={blink:"Blink both eyes",left:"Turn your head to your left",right:"Turn your head to your right"};
   let baseline=null,started=performance.now();
   const tick=()=>{if(!active||!overlay)return;
    if(performance.now()-started>90000){done({passed:false,timeout:true});return;}
-   if(video.readyState>=2&&video.currentTime!==lastTime){lastTime=video.currentTime;const r=detector.detectForVideo(video,performance.now());const face=r.faceLandmarks&&r.faceLandmarks[0];
+   if(video.readyState>=2&&video.currentTime!==lastTime&&performance.now()-lastDetectAt>=120){lastTime=video.currentTime;lastDetectAt=performance.now();const r=detector.detectForVideo(video,performance.now());const face=r.faceLandmarks&&r.faceLandmarks[0];
     if(face){const blend=r.faceBlendshapes?.[0]?.categories||[];const score=n=>blend.find(x=>x.categoryName===n)?.score||0;const nose=face[1],left=face[33],right=face[263];const width=Math.max(.001,Math.abs(right.x-left.x));const yaw=(nose.x-(left.x+right.x)/2)/width;
      if(baseline===null)baseline=yaw;
      const task=tasks[step];let ok=false;

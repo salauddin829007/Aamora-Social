@@ -381,6 +381,7 @@ window.addEventListener("pagehide",()=>{
 });
 window.livePage=livePage;
 window.liveWatch=liveWatch;
+window.liveDirectory=liveDirectory;
 window.endAamoraLive=endAamoraLive;
 })();
 

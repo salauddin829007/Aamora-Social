@@ -29,19 +29,19 @@ function open(onDone){
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
   video.srcObject=stream;await video.play();
   prompt.textContent="Loading face detection…";const detector=await getLandmarker();
-  const tasks=["blink","left","right"].sort(()=>Math.random()-.5);let step=0,blinkSeen=false,turnFrames=0,lastTime=-1;
+  const tasks=["blink","left","right"];for(let i=tasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tasks[i],tasks[j]]=[tasks[j],tasks[i]]}let step=0,blinkSeen=false,turnFrames=0,lastTime=-1;
   const names={blink:"Blink both eyes",left:"Turn your head to your left",right:"Turn your head to your right"};
   let baseline=null,started=performance.now();
   const tick=()=>{if(!active||!overlay)return;
+   if(performance.now()-started>90000){done({passed:false,timeout:true});return;}
    if(video.readyState>=2&&video.currentTime!==lastTime){lastTime=video.currentTime;const r=detector.detectForVideo(video,performance.now());const face=r.faceLandmarks&&r.faceLandmarks[0];
     if(face){const blend=r.faceBlendshapes?.[0]?.categories||[];const score=n=>blend.find(x=>x.categoryName===n)?.score||0;const nose=face[1],left=face[33],right=face[263];const width=Math.max(.001,Math.abs(right.x-left.x));const yaw=(nose.x-(left.x+right.x)/2)/width;
      if(baseline===null)baseline=yaw;
      const task=tasks[step];let ok=false;
      if(task==="blink"){if(score("eyeBlinkLeft")>.55&&score("eyeBlinkRight")>.55)blinkSeen=true;else if(blinkSeen&&score("eyeBlinkLeft")<.35&&score("eyeBlinkRight")<.35)ok=true}
-     else if(task==="left")ok=yaw-baseline<-.16;
-     else if(task==="right")ok=yaw-baseline>.16;
+     else if(task==="left"||task==="right"){const turned=task==="left"?yaw-baseline<-.16:yaw-baseline>.16;turnFrames=turned?turnFrames+1:0;ok=turnFrames>=3;}
      if(ok){step++;baseline=yaw;blinkSeen=false;turnFrames=0;progress.textContent=step+" of 3 completed";if(step>=3){prompt.textContent="Liveness prompts completed ✓";setTimeout(()=>done({passed:true}),650)}else prompt.textContent=names[tasks[step]]}
-     else if(performance.now()-started>90000){done({passed:false,timeout:true})}
+     
     }else prompt.textContent="Keep your face visible in the frame";
    }
    if(active)raf=requestAnimationFrame(tick);

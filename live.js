@@ -465,3 +465,108 @@ try{new MutationObserver(schedule).observe(document.body,{childList:true,subtree
 run();
 window.AamoraBdGeo={divisions:divs,isBD};
 })();
+
+/* ===== AAMORA WORLD GEO v1: worldwide State -> City -> Area suggestions for Mohalla (every country except Bangladesh) =====
+   Boxes stay free text; the browser just offers suggestions while you type, so any place on Earth can still be written by hand.
+   States / cities: countriesnow.space (free). Areas / localities: photon.komoot.io (OpenStreetMap data, free).
+   If a service is slow or down the boxes simply stay plain text. Bangladesh keeps its own dropdowns (AAMORA BD GEO above).
+   Never throws into the app. */
+(function(){
+"use strict";
+if(window.__aamoraWorldGeo)return;window.__aamoraWorldGeo=1;
+const $=id=>document.getElementById(id);
+const E=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9\u0080-\uffff ]/g,"").trim();
+const isBD=v=>{try{if(window.AamoraBdGeo&&window.AamoraBdGeo.isBD)return !!window.AamoraBdGeo.isBD(v)}catch(_){}return norm(v)==="bangladesh"};
+const ALIAS={usa:"United States",us:"United States","united states of america":"United States",uk:"United Kingdom","great britain":"United Kingdom",czechia:"Czech Republic",turkiye:"Turkey",uae:"United Arab Emirates"};
+const cname=v=>{const t=String(v||"").trim();return ALIAS[norm(t)]||t};
+const mem=new Map(),bad=new Map();
+function timed(url,opt,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||10000);return fetch(url,Object.assign({},opt,{signal:ctl.signal})).finally(()=>clearTimeout(t))}
+async function cn(path,body){
+ const k=path+"|"+JSON.stringify(body);
+ if(mem.has(k))return mem.get(k);
+ if((bad.get(k)||0)>Date.now())return null;
+ try{const r=await timed("https://countriesnow.space/api/v0.1"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json();if(j&&!j.error&&j.data){mem.set(k,j.data);return j.data}}catch(_){}
+ bad.set(k,Date.now()+60000);return null}
+const getStates=async country=>{const d=await cn("/countries/states",{country:cname(country)});return d&&Array.isArray(d.states)?d.states.map(s=>s&&s.name).filter(Boolean):[]};
+const getCities=async(country,state)=>{
+ if(state){const d=await cn("/countries/state/cities",{country:cname(country),state});if(Array.isArray(d)&&d.length)return d}
+ const d=await cn("/countries/cities",{country:cname(country)});return Array.isArray(d)?d:[]};
+const geoMem=new Map(),geoBad=new Map(),centreMem=new Map();
+async function photon(q,extra){
+ const k=q+"|"+(extra||"");
+ if(geoMem.has(k))return geoMem.get(k);
+ if((geoBad.get(k)||0)>Date.now())return null;
+ try{const r=await timed("https://photon.komoot.io/api/?lang=en&q="+encodeURIComponent(q)+(extra||""),{},8000);const j=await r.json();const f=(j&&j.features)||[];geoMem.set(k,f);return f}
+ catch(_){geoBad.set(k,Date.now()+30000);return null}}
+async function centre(ctx){
+ const key=[ctx.country,ctx.region,ctx.city].map(norm).join("|");
+ if(centreMem.has(key))return centreMem.get(key);
+ const q=[ctx.city,ctx.region,ctx.country].filter(Boolean).join(", ");
+ const f=await photon(q,(ctx.city||ctx.region)?"&limit=1":"&limit=1&osm_tag=place:country");
+ const x=f&&f[0],c=x&&x.geometry&&x.geometry.coordinates,p=x&&x.properties||{};
+ if(!c||!p.countrycode)return null;
+ const out={lon:c[0],lat:c[1],cc:String(p.countrycode).toUpperCase()};centreMem.set(key,out);return out}
+async function areas(term,ctx){
+ const ce=await centre(ctx);if(!ce)return[];
+ const f=await photon(term,"&limit=20&lat="+ce.lat+"&lon="+ce.lon+"&location_bias_scale=0.5");if(!f)return[];
+ const out=[],seen=new Set();
+ for(const x of f){const p=x.properties||{},name=String(p.name||"").trim();
+  if(name.length<2||name.length>80)continue;
+  if(p.countrycode&&String(p.countrycode).toUpperCase()!==ce.cc)continue;
+  const sub=[p.district||p.locality||p.city||p.county,p.state].filter(Boolean).join(", "),k=norm(name)+"|"+norm(sub);
+  if(seen.has(k))continue;seen.add(k);out.push({v:name,l:sub})}
+ return out.slice(0,10)}
+const rank=(items,term,max)=>{const t=norm(term);if(!t)return items.slice(0,max);const s=[],c=[];for(const it of items){const n=norm(it);if(n.startsWith(t))s.push(it);else if(n.includes(t))c.push(it);if(s.length>=max)break}return s.concat(c).slice(0,max)};
+function dl(id){let x=$(id);if(!x){x=document.createElement("datalist");x.id=id;document.body.appendChild(x)}return x}
+
+function wire(c,r,d,a,isForm){
+ const tag=isForm?"f":"b",lr=r?dl("wg-r-"+tag):null,ld=dl("wg-c-"+tag),la=dl("wg-a-"+tag);
+ let states=[],cities=[],cityKey="",sseq=0,cseq=0,aseq=0,prev=norm(c.value),t1=null,t2=null,t3=null;
+ const on=()=>{const v=c.value.trim();return !!v&&!isBD(v)};
+ const lists=flag=>{[[r,lr],[d,ld],[a,la]].forEach(p=>{const el=p[0],l=p[1];if(!el||!l)return;if(flag)el.setAttribute("list",l.id);else if(el.getAttribute("list")===l.id)el.removeAttribute("list")})};
+ const defer=f=>setTimeout(f,0);
+ const paintR=()=>{if(r)lr.innerHTML=rank(states,r.value,80).map(x=>'<option value="'+E(x)+'">').join("")};
+ const paintD=()=>{ld.innerHTML=rank(cities,d.value,60).map(x=>'<option value="'+E(x)+'">').join("")};
+ const paintA=items=>{la.innerHTML=items.map(x=>'<option value="'+E(x.v)+'"'+(x.l?' label="'+E(x.l)+'"':"")+'>').join("")};
+ const matchState=v=>{const t=norm(v);return t&&states.find(s=>norm(s)===t)||""};
+ async function loadCities(){
+  const my=++cseq,st=r?matchState(r.value):"",key=norm(c.value)+"|"+norm(st);
+  if(key===cityKey&&cities.length)return;
+  const list=await getCities(c.value,st);
+  if(my!==cseq||!on())return;
+  cityKey=list.length?key:"";cities=list;paintD()}
+ async function loadCountry(){
+  const my=++sseq;states=[];cities=[];cityKey="";paintR();paintD();paintA([]);
+  if(!on()){lists(false);return}
+  lists(true);
+  if(r){const s=await getStates(c.value);if(my!==sseq)return;states=s;paintR()}
+  loadCities()}
+ function onCountry(e){
+  clearTimeout(t1);
+  if(isForm&&e.type==="change"){
+   const now=norm(c.value),known=[].some.call(document.querySelectorAll("#aamora-countries option"),o=>norm(o.value)===now);
+   if(now&&known&&prev&&now!==prev){if(r)r.value="";d.value="";a.value=""}
+   if(now)prev=now}
+  t1=setTimeout(loadCountry,e.type==="change"?0:500);defer(()=>lists(on()))}
+ c.addEventListener("input",onCountry);c.addEventListener("change",onCountry);
+ if(r){const f=()=>{paintR();clearTimeout(t2);t2=setTimeout(loadCities,600);defer(()=>lists(on()))};r.addEventListener("input",f);r.addEventListener("change",f)}
+ d.addEventListener("input",()=>{paintD();defer(()=>lists(on()))});
+ a.addEventListener("input",()=>{
+  defer(()=>lists(on()));clearTimeout(t3);const v=a.value.trim();
+  if(!on()||v.length<3){paintA([]);return}
+  t3=setTimeout(async()=>{const my=++aseq,items=await areas(v,{country:cname(c.value),region:r?r.value.trim():"",city:d.value.trim()});if(my!==aseq||!on())return;paintA(items)},350)});
+ if(on())loadCountry();
+}
+
+let queued=false;
+function run(){
+ queued=false;
+ try{const c=$("mfCountry"),r=$("mfRegion"),d=$("mfDist"),a=$("mfArea");if(c&&r&&d&&a&&!c.dataset.wg){c.dataset.wg="1";wire(c,r,d,a,true)}}catch(_){}
+ try{const c=$("mohCountry"),d=$("mohDist"),a=$("mohArea");if(c&&d&&a&&!c.dataset.wg){c.dataset.wg="1";wire(c,null,d,a,false)}}catch(_){}
+}
+function schedule(){if(queued)return;queued=true;(window.requestAnimationFrame||setTimeout)(run)}
+try{new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true})}catch(_){}
+run();
+})();

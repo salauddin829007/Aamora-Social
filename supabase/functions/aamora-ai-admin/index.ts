@@ -475,10 +475,38 @@ Deno.serve(async (req: Request) => {
         notice: "Scores are model-generated review signals, not verified facts or ground truth. Check sources and review manually. Nothing was saved for training." });
     }
 
+    if (action === "list_dataset_versions") {
+      const { data, error } = await adminClient.from("aamora_ai_dataset_versions")
+        .select("id,dataset_key,version_number,label,status,created_at")
+        .eq("dataset_key", "general").order("version_number", { ascending: false }).limit(50);
+      if (error) return json({ error: "Could not load dataset versions. Apply the dataset quality migration first." }, 503);
+      return json({ success: true, versions: data ?? [] });
+    }
+
+    if (action === "create_dataset_version") {
+      const label = String(body?.label ?? "").trim();
+      if (!label || label.length > 120) return json({ error: "Enter a version label up to 120 characters." }, 400);
+      const { data: latest, error: latestError } = await adminClient.from("aamora_ai_dataset_versions")
+        .select("version_number").eq("dataset_key", "general")
+        .order("version_number", { ascending: false }).limit(1).maybeSingle();
+      if (latestError) return json({ error: "Could not determine the next dataset version." }, 503);
+      const versionNumber = Number(latest?.version_number ?? 0) + 1;
+      const { data, error } = await adminClient.from("aamora_ai_dataset_versions")
+        .insert({ dataset_key: "general", version_number: versionNumber, label, status: "draft", created_by: authData.user.id })
+        .select("id,dataset_key,version_number,label,status,created_at").single();
+      if (error || !data) return json({ error: "Could not create dataset version. Refresh and try again." }, 409);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_dataset_version_created",
+        target_type: "aamora_ai_dataset_version", target_id: data.id,
+        details: { version_number: versionNumber, label },
+      });
+      return json({ success: true, version: data });
+    }
+
     if (action === "list_dataset_examples") {
       const status = String(body?.status ?? "all");
       let query = adminClient.from("aamora_ai_dataset_examples")
-        .select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,updated_at,reviewed_at")
+        .select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,updated_at,reviewed_at,dataset_version_id,split,quality_score,quality_note")
         .order("created_at", { ascending: false }).limit(50);
       if (["draft", "approved", "rejected"].includes(status)) query = query.eq("status", status);
       const { data, error } = await query;
@@ -493,19 +521,40 @@ Deno.serve(async (req: Request) => {
       const sourceModel = String(body?.source_model ?? "").trim();
       const provenanceNote = String(body?.provenance_note ?? "").trim();
       const rightsBasis = String(body?.rights_basis ?? "").trim();
+      const split = String(body?.split ?? "train");
+      const qualityScore = body?.quality_score == null || body?.quality_score === "" ? null : Number(body.quality_score);
+      const qualityNote = String(body?.quality_note ?? "").trim();
+      const versionId = String(body?.dataset_version_id ?? "").trim();
       if (!question || question.length > 4000 || !answer || answer.length > 12000
         || !["manual", "gemini", "claude", "gpt", "custom"].includes(sourceProvider)
         || sourceModel.length > 160 || provenanceNote.length < 10 || provenanceNote.length > 2000
-        || rightsBasis.length < 5 || rightsBasis.length > 1000) {
-        return json({ error: "Check question/answer lengths, source, provenance note (10–2,000 chars), and rights basis (5–1,000 chars)." }, 400);
+        || rightsBasis.length < 5 || rightsBasis.length > 1000
+        || !["train", "validation", "test"].includes(split)
+        || (qualityScore !== null && (!Number.isInteger(qualityScore) || qualityScore < 1 || qualityScore > 5))
+        || qualityNote.length > 1000
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(versionId)) {
+        return json({ error: "Check dataset version, split, optional quality score, question/answer, provenance, and rights fields." }, 400);
       }
+      const { data: version, error: versionError } = await adminClient.from("aamora_ai_dataset_versions")
+        .select("id,status").eq("id", versionId).maybeSingle();
+      if (versionError || !version) return json({ error: "Dataset version was not found." }, 404);
+      if (version.status !== "draft") return json({ error: "Only draft dataset versions can accept new examples." }, 409);
+      const canonical = question.toLocaleLowerCase().replace(/\\s+/g, " ").trim() + "\\n---\\n" +
+        answer.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const fingerprint = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
+      const { data: duplicate, error: duplicateError } = await adminClient.from("aamora_ai_dataset_examples")
+        .select("id").eq("dataset_version_id", versionId).eq("content_fingerprint", fingerprint).maybeSingle();
+      if (duplicateError) return json({ error: "Could not check for duplicate dataset content." }, 503);
+      if (duplicate) return json({ error: "This question and answer already exist in the selected dataset version." }, 409);
       const { data, error } = await adminClient.from("aamora_ai_dataset_examples").insert({
         question, answer, source_provider: sourceProvider, source_model: sourceModel,
         provenance_note: provenanceNote, rights_basis: rightsBasis, status: "draft",
-        created_by: authData.user.id,
-      }).select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at")
+        dataset_version_id: versionId, split, quality_score: qualityScore, quality_note: qualityNote,
+        content_fingerprint: fingerprint, created_by: authData.user.id,
+      }).select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,dataset_version_id,split,quality_score,quality_note")
         .single();
-      if (error || !data) return json({ error: "Could not save the draft. Apply the dataset migration and check database access." }, 503);
+      if (error || !data) return json({ error: "Could not save the draft. Check the dataset quality migration and database access." }, 503);
       await adminClient.from("admin_audit_logs").insert({
         admin_id: authData.user.id, action: "aamora_ai_dataset_example_created",
         target_type: "aamora_ai_dataset_example", target_id: data.id,

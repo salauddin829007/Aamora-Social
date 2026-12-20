@@ -1464,6 +1464,11 @@ function openAamoraAIAdmin(){
   const h=sheet(`<div class="settings-head"><h2>⚙ AAMORA AI Admin</h2><button class="settings-close" id="aamora-ai-admin-close">×</button></div>
   <p class="setting-note">Manage AAMORA AI request limits and user plans. Changes are checked by the secure server.</p>
   <div id="aamora-ai-admin-overview" class="setting-group"><p class="setting-note">Loading usage overview…</p></div>
+  <div class="setting-group"><h4>Model & Server Management</h4>
+    <div id="aamora-ai-model-status" class="setting-row"><span class="st"><b>Checking configuration…</b><small>Private inference settings are checked on the server.</small></span></div>
+    <button class="go alt" id="aamora-ai-model-refresh" type="button">Refresh model status</button>
+    <p class="setting-note">This checks whether server-side settings exist. It does not test live model health, GPU availability or server performance. Secrets are never shown here.</p>
+  </div>
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
@@ -1476,6 +1481,25 @@ function openAamoraAIAdmin(){
   </div>
   <p class="setting-note">Paid subscription verification and automated billing are not connected yet. Assigning Pro here is a manual admin action.</p>`);
   h.querySelector("#aamora-ai-admin-close").onclick=()=>h.remove();
+  const modelStatus=h.querySelector("#aamora-ai-model-status");
+  const refreshModelStatus=async()=>{
+    modelStatus.innerHTML='<span class="st"><b>Checking configuration…</b><small>Contacting secure admin service</small></span>';
+    try{
+      const data=await call({action:"model_status"});
+      const ready=data.status==="configured";
+      const label=ready?"Configured · health check pending":"Not configured";
+      const details=[
+        "Model: "+(data.model||"Not selected"),
+        "Endpoint: "+(data.endpoint_configured?"Present":"Missing"),
+        "HTTPS: "+(data.endpoint_valid?"Valid":"Not verified"),
+        "Server credential: "+(data.credential_configured?"Present":"Missing")
+      ].join(" · ");
+      modelStatus.innerHTML='<span class="st"><b>'+esc(label)+'</b><small>'+esc(details)+'</small></span>';
+    }catch(e){
+      modelStatus.innerHTML='<span class="st"><b>Status unavailable</b><small>'+esc(e.message||"Could not contact admin service")+'</small></span>';
+    }
+  };
+  h.querySelector("#aamora-ai-model-refresh").onclick=refreshModelStatus;
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
   const load=async()=>{

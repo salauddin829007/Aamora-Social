@@ -475,6 +475,66 @@ Deno.serve(async (req: Request) => {
         notice: "Scores are model-generated review signals, not verified facts or ground truth. Check sources and review manually. Nothing was saved for training." });
     }
 
+    if (action === "list_dataset_examples") {
+      const status = String(body?.status ?? "all");
+      let query = adminClient.from("aamora_ai_dataset_examples")
+        .select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,updated_at,reviewed_at")
+        .order("created_at", { ascending: false }).limit(50);
+      if (["draft", "approved", "rejected"].includes(status)) query = query.eq("status", status);
+      const { data, error } = await query;
+      if (error) return json({ error: "Could not load curated dataset examples. Apply the dataset migration first." }, 503);
+      return json({ success: true, examples: data ?? [] });
+    }
+
+    if (action === "save_dataset_example") {
+      const question = String(body?.question ?? "").trim();
+      const answer = String(body?.answer ?? "").trim();
+      const sourceProvider = String(body?.source_provider ?? "manual").trim().toLowerCase();
+      const sourceModel = String(body?.source_model ?? "").trim();
+      const provenanceNote = String(body?.provenance_note ?? "").trim();
+      const rightsBasis = String(body?.rights_basis ?? "").trim();
+      if (!question || question.length > 4000 || !answer || answer.length > 12000
+        || !["manual", "gemini", "claude", "gpt", "custom"].includes(sourceProvider)
+        || sourceModel.length > 160 || provenanceNote.length < 10 || provenanceNote.length > 2000
+        || rightsBasis.length < 5 || rightsBasis.length > 1000) {
+        return json({ error: "Check question/answer lengths, source, provenance note (10–2,000 chars), and rights basis (5–1,000 chars)." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_dataset_examples").insert({
+        question, answer, source_provider: sourceProvider, source_model: sourceModel,
+        provenance_note: provenanceNote, rights_basis: rightsBasis, status: "draft",
+        created_by: authData.user.id,
+      }).select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at")
+        .single();
+      if (error || !data) return json({ error: "Could not save the draft. Apply the dataset migration and check database access." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_dataset_example_created",
+        target_type: "aamora_ai_dataset_example", target_id: data.id,
+        details: { source_provider: sourceProvider, status: "draft" },
+      });
+      return json({ success: true, example: data });
+    }
+
+    if (action === "review_dataset_example") {
+      const id = String(body?.id ?? "").trim();
+      const status = String(body?.status ?? "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+        || !["approved", "rejected"].includes(status)) {
+        return json({ error: "Choose a valid dataset example and approve or reject it." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_dataset_examples")
+        .update({ status, reviewed_by: authData.user.id, reviewed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString() })
+        .eq("id", id).eq("status", "draft")
+        .select("id,status,reviewed_at").maybeSingle();
+      if (error) return json({ error: "Could not update dataset review status. Apply the dataset migration first." }, 503);
+      if (!data) return json({ error: "Draft not found or it has already been reviewed." }, 404);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_dataset_example_reviewed",
+        target_type: "aamora_ai_dataset_example", target_id: id, details: { status },
+      });
+      return json({ success: true, example: data });
+    }
+
     if (action === "model_health_check") {
       // A live, bounded probe of the configured OpenAI-compatible model server.
       // Only the server calls the private endpoint; no URL or credential is returned.

@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
         .select("teacher_key,provider_kind,display_name,model_id,api_key_secret_name,enabled")
         .eq("teacher_key", teacherKey).maybeSingle();
       if (error || !teacher) return json({ error: "Teacher model was not found." }, 404);
-      if (!["gemini", "claude"].includes(teacher.provider_kind)) {
+      if (!["gemini", "claude", "gpt"].includes(teacher.provider_kind)) {
         return json({ success: false, healthy: false, status: "adapter_pending",
           message: "A connection adapter is not available for this teacher provider yet." }, 400);
       }
@@ -207,13 +207,14 @@ Deno.serve(async (req: Request) => {
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
         const isClaude = teacher.provider_kind === "claude";
+        const isGpt = teacher.provider_kind === "gpt";
         const response = isClaude
           ? await fetch("https://api.anthropic.com/v1/messages", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
                 "x-api-key": apiKey,
-                "anthropic-version": "2026-10-21",
+                "anthropic-version": "2026-01-01",
               },
               body: JSON.stringify({
                 model: teacher.model_id,
@@ -223,19 +224,30 @@ Deno.serve(async (req: Request) => {
               }),
               signal: controller.signal,
             })
-          : await fetch(
-              "https://generativelanguage.googleapis.com/v1beta/models/" +
-                encodeURIComponent(teacher.model_id) + ":generateContent",
-              {
+          : isGpt
+            ? await fetch("https://api.openai.com/v1/responses", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
                 body: JSON.stringify({
-                  contents: [{ role: "user", parts: [{ text: "Reply with exactly this text and nothing else: AAMORA_GEMINI_OK" }] }],
-                  generationConfig: { temperature: 0, maxOutputTokens: 24 },
+                  model: teacher.model_id,
+                  input: "Reply with exactly this text and nothing else: AAMORA_GPT_OK",
+                  max_output_tokens: 24,
                 }),
                 signal: controller.signal,
-              },
-            );
+              })
+            : await fetch(
+                "https://generativelanguage.googleapis.com/v1beta/models/" +
+                  encodeURIComponent(teacher.model_id) + ":generateContent",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                  body: JSON.stringify({
+                    contents: [{ role: "user", parts: [{ text: "Reply with exactly this text and nothing else: AAMORA_GEMINI_OK" }] }],
+                    generationConfig: { temperature: 0, maxOutputTokens: 24 },
+                  }),
+                  signal: controller.signal,
+                },
+              );
         const latencyMs = Date.now() - startedAt;
         if (!response.ok) {
           // Do not return provider response bodies; they may contain diagnostic details.
@@ -255,11 +267,17 @@ Deno.serve(async (req: Request) => {
               ? payload.content.filter((part: { type?: string }) => part.type === "text")
                   .map((part: { text?: string }) => part.text ?? "").join("").trim()
               : "")
-          : (Array.isArray(payload?.candidates?.[0]?.content?.parts)
-              ? payload.candidates[0].content.parts.map((part: { text?: string }) => part.text ?? "").join("").trim()
-              : "");
+          : isGpt
+            ? (Array.isArray(payload?.output)
+                ? payload.output.flatMap((item: { content?: Array<{ type?: string; text?: string }> }) =>
+                    Array.isArray(item.content) ? item.content.filter(part => part.type === "output_text").map(part => part.text ?? "") : []
+                  ).join("").trim()
+                : "")
+            : (Array.isArray(payload?.candidates?.[0]?.content?.parts)
+                ? payload.candidates[0].content.parts.map((part: { text?: string }) => part.text ?? "").join("").trim()
+                : "");
         const healthy = Boolean(output);
-        const providerName = isClaude ? "claude" : "gemini";
+        const providerName = isClaude ? "claude" : isGpt ? "gpt" : "gemini";
         await adminClient.from("admin_audit_logs").insert({
           admin_id: authData.user.id, action: "aamora_ai_teacher_connection_tested",
           target_type: "aamora_ai_teacher", target_id: teacherKey,

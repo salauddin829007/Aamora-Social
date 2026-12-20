@@ -1634,7 +1634,7 @@ function openAamoraAIVoice(){
       const {data,error}=await sb.functions.invoke("aamora-ai-speech",{body:{action:"transcribe",path:ticket.path,language:language.value==="bn-BD"?"bn":"en"}});
       if(error)throw error;if(data?.error)throw new Error(data.error);
       const transcript=String(data?.transcript||"").trim();if(!transcript)throw new Error("No speech was detected.");
-      status.textContent="Transcription complete.";await sendQuestion(transcript);
+      status.textContent="Transcription complete.";busy=false;send.disabled=false;setMic();await sendQuestion(transcript);
     }catch(error){let detail=error?.message||"Please try again.";try{if(error?.context){const p=await error.context.clone().json();if(p?.error)detail=p.error}}catch(_){}status.textContent="Speech-to-text unavailable: "+detail}
     finally{busy=false;send.disabled=false;setMic()}
   };

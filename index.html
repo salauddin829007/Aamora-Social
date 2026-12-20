@@ -5852,6 +5852,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if(!content)return result;
     /* sheet() wraps its supplied markup in a child div; sections live inside that wrapper. */
     const groups=[...content.querySelectorAll(":scope > .setting-group")];
+    /* Keep the original settings wrapper hidden; selected groups are moved into the visible panel. */
+    content.classList.add("aamora-settings-source");
     const categories=groups.map((group,index)=>{
       const heading=group.querySelector("h4");
       const title=(heading?.textContent||"").trim()||(group.querySelector("#logout")?"Log out":"Account");
@@ -5859,6 +5861,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     });
     const style=document.createElement("style");
     style.textContent=`
+      .aamora-settings-source{display:none!important}
       .aamora-settings-home{padding:12px 14px 22px}
       .aamora-settings-intro{font-size:13px;color:var(--muted);margin:0 2px 14px}
       .aamora-settings-category{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:15px 13px;margin:8px 0;border:1px solid var(--line);border-radius:15px;background:var(--chip);color:var(--ink);cursor:pointer}
@@ -5904,7 +5907,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       home.append(button);
     });
     const anchor=sh.querySelector(".settings-head");
-    if(anchor)anchor.insertAdjacentElement("afterend",home);else content.prepend(home);
+    if(anchor)anchor.insertAdjacentElement("afterend",home);else sh.insertBefore(home,content);
     sh.appendChild(panel);
     return result;
   };

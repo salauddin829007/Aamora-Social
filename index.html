@@ -1544,21 +1544,24 @@ function openAamoraAIWorkspace(){
     }
     await refreshConversationList();
   };
+  const attachChatCopy=body=>{
+    if(!body?.parentElement||body.parentElement.querySelector("[data-chat-copy]"))return;
+    const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;margin-top:7px";
+    const copy=document.createElement("button");copy.type="button";copy.className="go alt";copy.textContent="Copy";copy.dataset.chatCopy="true";copy.style.cssText="width:auto;padding:5px 10px;font-size:12px";
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(body.textContent);copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy"},1400)}
+      catch(_){const area=document.createElement("textarea");area.value=body.textContent;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();try{document.execCommand("copy");copy.textContent="Copied"}catch(__){toast("Copy is not available in this browser")}area.remove()}
+    };
+    actions.appendChild(copy);body.parentElement.appendChild(actions);
+  };
   const addChatMessage=(role,content)=>{
     const row=document.createElement("div");
     row.style.cssText="margin:8px 0;padding:10px 12px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;"+(role==="user"?"background:var(--accent);color:#fff;margin-left:22px":"background:var(--chip);color:var(--ink);margin-right:22px");
     const label=document.createElement("b");label.textContent=role==="user"?"You":"AAMORA AI";
     const body=document.createElement("div");body.textContent=content;body.style.cssText="margin-top:4px;line-height:1.5";
     row.append(label,body);
-    if(role==="assistant"&&content!=="Thinking…"){
-      const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;margin-top:7px";
-      const copy=document.createElement("button");copy.type="button";copy.className="go alt";copy.textContent="Copy";copy.style.cssText="width:auto;padding:5px 10px;font-size:12px";
-      copy.onclick=async()=>{
-        try{await navigator.clipboard.writeText(body.textContent);copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy"},1400)}
-        catch(_){const area=document.createElement("textarea");area.value=body.textContent;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();try{document.execCommand("copy");copy.textContent="Copied"}catch(__){toast("Copy is not available in this browser")}area.remove()}
-      };
-      actions.appendChild(copy);row.appendChild(actions);
-    }
+    if(role==="assistant"&&content!=="Thinking…")attachChatCopy(body);
+
     chatLog.appendChild(row);chatLog.scrollTop=chatLog.scrollHeight;return body;
   };
   const sendAssistantMessage=async()=>{
@@ -1577,7 +1580,7 @@ function openAamoraAIWorkspace(){
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       const answer=String(data?.answer||"AAMORA AI did not return an answer.");
-      answerNode.textContent=answer;
+      answerNode.textContent=answer;attachChatCopy(answerNode);
       chatHistory.push({role:"assistant",content:answer});
       if(chatHistory.length>40)chatHistory=chatHistory.slice(-40);
       try{await saveConversation();chatStatus.textContent="Reply ready · Conversation saved."}

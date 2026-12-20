@@ -1,0 +1,34 @@
+services:
+  aamora-vllm:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:latest}
+    container_name: aamora-vllm
+    restart: unless-stopped
+    ipc: host
+    ports:
+      # Keep private on the host. Publish through a secured TLS proxy/private network.
+      - "127.0.0.1:8000:8000"
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    command:
+      - "--model"
+      - "${AAMORA_MODEL_ID:?Set AAMORA_MODEL_ID in .env}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--api-key"
+      - "${AAMORA_INFERENCE_API_KEY:?Set AAMORA_INFERENCE_API_KEY in .env}"
+    volumes:
+      - aamora-model-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  aamora-model-cache:

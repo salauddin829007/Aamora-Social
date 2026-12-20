@@ -97,3 +97,21 @@ The next code milestone should be an admin-only teacher registry with provider-n
 ## Not yet live
 
 The migration has not been applied to the Supabase project and the updated Edge Function has not been deployed. Add the actual provider API keys as server-side secrets before enabling a teacher. Provider adapters, connectivity checks, dataset collection, fine-tuning, and model evaluation are future stages. The current UI must not be interpreted as a working teacher integration.
+
+
+## Gemini Teacher API adapter — connection test stage
+
+The admin Edge Function now supports `test_teacher` for registry entries with provider kind `gemini`. It reads the API key from the named Edge Function secret, calls Google's Gemini Developer API server-side using the supported `generateContent` REST method, applies a 12-second timeout, and returns only a safe connection status and latency. The prompt is a fixed connectivity probe; it does not collect training examples, store teacher output, or start fine-tuning.
+
+For a Gemini entry with secret name `AAMORA_TEACHER_GEMINI_API_KEY`, add that exact secret name and its real API key in Supabase Edge Function Secrets. Never put the key in the browser or GitHub. The model ID must be an exact model identifier enabled for the API key's Google AI Studio project. Provider responses and credentials are not returned to the admin UI.
+
+The admin Teacher Models list now has a **Test connection** control. Claude, GPT, and custom provider test actions remain pending their own reviewed adapters. The current Gemini smoke test uses `generateContent`, which remains supported; Google's current documentation recommends the newer Interactions API for new agentic and multi-turn integrations. The adapter should be migrated to that API after confirming API-key authentication and required data-retention behavior for this workflow.
+
+### Live prerequisites
+
+- Apply `20261220130000_aamora_ai_teacher_registry.sql` to the Supabase project.
+- Deploy the updated `aamora-ai-admin` Edge Function.
+- Add the Gemini API key as the named Edge Function secret.
+- Add a Gemini teacher record in Admin, then run **Test connection**.
+
+None of these live setup steps were performed by this commit. No provider key was supplied or used, and no training data was generated.

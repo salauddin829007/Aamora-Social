@@ -2209,12 +2209,12 @@ function openAamoraAIAdmin(){
       const result=await call({action:"export_dataset_split",dataset_version_id:versionId,split});
       const lines=(result.examples||[]).map(example=>JSON.stringify({messages:example.messages}));
       if(!lines.length){toast("No approved examples in this split");return}
-      const blob=new Blob([lines.join("\\n")+"\\n"],{type:"application/x-ndjson;charset=utf-8"});
+      const blob=new Blob([lines.join("\n")+"\n"],{type:"application/x-ndjson;charset=utf-8"});
       const url=URL.createObjectURL(blob);
       const link=document.createElement("a");
       link.href=url;
       link.download="aamora-general-v"+result.version.version_number+"-"+split+".jsonl";
-      document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+      document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
       toast("Exported "+result.count+" approved examples");
     }catch(e){toast(e.message||"Dataset export failed")}
     finally{button.disabled=false}

@@ -1426,7 +1426,19 @@ window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e
 function openAamoraAIWorkspace(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
-  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Ask AAMORA AI to understand your images.</p></div>
+  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Chat with AAMORA AI, then explore image and document tools.</p></div>
+  <div class="setting-group"><h4>Chat with AAMORA AI</h4>
+    <div id="aamora-ai-chat-log" role="log" aria-live="polite" style="height:min(42vh,360px);min-height:190px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--card)">
+      <div class="setting-note" style="text-align:left;padding:8px">Hello! I’m AAMORA AI. Ask me anything.</div>
+    </div>
+    <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:20px">Ready · Your chat is not saved to conversation history.</div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <textarea id="aamora-ai-chat-input" rows="2" maxlength="4000" placeholder="Message AAMORA AI…" style="flex:1;min-width:0;min-height:48px;margin:0"></textarea>
+      <button type="button" class="go" id="aamora-ai-chat-send" style="width:auto;min-height:48px;padding:0 16px">Send</button>
+    </div>
+    <button type="button" class="go alt" id="aamora-ai-chat-clear" style="margin-top:8px">New chat</button>
+    <p class="setting-note">AAMORA AI uses the model configured by AAMORA administrators. Chat requires the AAMORA AI gateway and an active inference model to be deployed and configured.</p>
+  </div>
   <div class="setting-group"><h4>Image attachments</h4>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="go alt" id="aamora-ai-pick-photo" style="flex:1;min-width:105px">🖼️ Choose photos</button>
@@ -1456,6 +1468,52 @@ function openAamoraAIWorkspace(){
   <button class="go alt" id="aamora-ai-workspace-back">Back to AAMORA AI</button>`);
   h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-workspace-back").onclick=()=>{h.remove();openAamoraAIHome()};
+  const chatLog=h.querySelector("#aamora-ai-chat-log"),chatInput=h.querySelector("#aamora-ai-chat-input"),chatSend=h.querySelector("#aamora-ai-chat-send"),chatStatus=h.querySelector("#aamora-ai-chat-status"),chatClear=h.querySelector("#aamora-ai-chat-clear");
+  let chatHistory=[],chatBusy=false;
+  const addChatMessage=(role,content)=>{
+    const row=document.createElement("div");
+    row.style.cssText="margin:8px 0;padding:10px 12px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;"+(role==="user"?"background:var(--accent);color:#fff;margin-left:22px":"background:var(--chip);color:var(--ink);margin-right:22px");
+    const label=document.createElement("b");label.textContent=role==="user"?"You":"AAMORA AI";
+    const body=document.createElement("div");body.textContent=content;body.style.marginTop="4px";
+    row.append(label,body);chatLog.appendChild(row);chatLog.scrollTop=chatLog.scrollHeight;return body;
+  };
+  const sendAssistantMessage=async()=>{
+    const message=chatInput.value.trim();
+    if(!message||chatBusy)return;
+    if(message.length>4000)return toast("Please keep your message under 4,000 characters");
+    chatBusy=true;chatInput.value="";chatSend.disabled=true;chatSend.textContent="…";
+    chatHistory.push({role:"user",content:message});
+    addChatMessage("user",message);
+    const answerNode=addChatMessage("assistant","Thinking…");
+    chatStatus.textContent="AAMORA AI is preparing a reply…";
+    try{
+      const {data,error}=await sb.functions.invoke("aamora-ai-gateway",{body:{messages:chatHistory.slice(-20)}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      const answer=String(data?.answer||"AAMORA AI did not return an answer.");
+      answerNode.textContent=answer;
+      chatHistory.push({role:"assistant",content:answer});
+      if(chatHistory.length>20)chatHistory=chatHistory.slice(-20);
+      chatStatus.textContent="Reply ready.";
+    }catch(error){
+      let detail=error?.message||"AAMORA AI is temporarily unavailable.";
+      try{if(error?.context){const payload=await error.context.clone().json();if(payload?.error)detail=payload.error}}catch(_){}
+      answerNode.textContent=detail;
+      chatHistory.pop();
+      chatStatus.textContent="Unable to get a reply. Check that the AAMORA AI gateway and model are configured.";
+    }finally{
+      chatBusy=false;chatSend.disabled=false;chatSend.textContent="Send";chatInput.focus();chatLog.scrollTop=chatLog.scrollHeight;
+    }
+  };
+  chatSend.onclick=sendAssistantMessage;
+  chatInput.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendAssistantMessage()}});
+  chatClear.onclick=()=>{
+    if(chatBusy)return;
+    chatHistory=[];
+    chatLog.innerHTML='<div class="setting-note" style="text-align:left;padding:8px">New chat started. How can I help?</div>';
+    chatStatus.textContent="Ready · This chat is not saved.";
+    chatInput.focus();
+  };
   const photoInput=h.querySelector("#aamora-ai-photo-input"),cameraInput=h.querySelector("#aamora-ai-camera-input"),list=h.querySelector("#aamora-ai-attachment-list");
   const promptInput=h.querySelector("#aamora-ai-image-prompt"),analyzeButton=h.querySelector("#aamora-ai-analyze"),result=h.querySelector("#aamora-ai-image-result");
   const selected=[];
@@ -1665,7 +1723,7 @@ function openAamoraAIHome(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="aamora-ai-head"><span>AAMORA · INTELLIGENCE</span><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Welcome to AAMORA AI.</h2><p>Your own AI platform — built step by step.</p><small>Our long-term goal is to develop AAMORA-owned AI technology and infrastructure.</small></div>
   <div class="setting-group"><h4>Explore AAMORA AI</h4>
-  <button class="setting-row" id="aamora-ai-assistant-open" type="button"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · In development</small></span><span class="arr">›</span></button>
+  <button class="setting-row" id="aamora-ai-assistant-open" type="button"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · Text chat preview</small></span><span class="arr">›</span></button>
   <button class="setting-row" id="aamora-ai-voice-open" type="button"><span class="si">🎙️</span><span class="st"><b>Voice AI</b><small>Talk naturally with AAMORA · Preview</small></span><span class="arr">›</span></button>
   <div class="setting-row"><span class="si">🖼️</span><span class="st"><b>Image AI</b><small>Create and edit images · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Coding AI</b><small>Build and understand software · In development</small></span><span class="arr">Soon</span></div>

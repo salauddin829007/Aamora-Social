@@ -51,7 +51,7 @@ function meetingHome(){
  const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>👥 Meeting Room</h3><p class="ahub-muted">Create a room and share its code, or enter a code to join. Up to four participants can join a room. Room codes are invitations, not strong authentication; do not use these rooms for confidential meetings.</p><div class="ahub-panel"><button class="go" id="am-create">Create Meeting Room</button><div style="text-align:center;margin:14px 0;color:var(--mute)">— or join a room —</div><input id="am-code" maxlength="8" autocapitalize="characters" placeholder="Enter 8-character room code"><button class="go alt" id="am-join">Join Meeting</button><p class="ahub-muted" id="am-status">Camera and microphone permission are requested only when you enter a room.</p></div></div>';
  back();
  $("#am-create").onclick=()=>enterMeeting(true);
- $("#am-join").onclick=()=>{const code=$("#am-code").value.replace(/\D/g,"").slice(0,6);if(code.length!==6)return say("Enter a valid 6-digit room code.");enterMeeting(false,code)};
+ $("#am-join").onclick=()=>{const code=$("#am-code").value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,"").slice(0,8);if(code.length!==8)return say("Enter a valid 8-character room code.");enterMeeting(false,code,false)}
 }
 async function enterMeeting(host,room,podcastMode){
  if(!window.RTCPeerConnection||typeof sb==="undefined")return say("Meeting is not supported or the realtime service is unavailable.");

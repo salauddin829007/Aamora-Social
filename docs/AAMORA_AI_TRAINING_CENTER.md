@@ -158,3 +158,18 @@ The Admin Control Center includes a prompt box and **Ask all enabled teachers** 
 ## AAMORA AI chat attachments are optional
 
 The normal text chat path remains usable without a file, camera capture, or document upload. Image, camera, document, and voice controls are optional tools that users choose only when relevant. A plain text prompt is sent through the regular chat gateway; no attachment is required to start or continue a conversation.
+
+
+## Teacher Answer Evaluation Engine — first rubric stage
+
+After running a multi-teacher comparison, an admin can request an independent evaluation of the returned answers. Up to three enabled Gemini, Claude, or GPT teacher entries act as evaluators. Each evaluator receives the original question and up to six candidate answers and returns bounded 1–5 rubric scores for:
+
+- **Factual support:** whether claims appear supported and appropriately cautious. This is not external fact verification.
+- **Completeness:** how fully the response addresses the question.
+- **Language quality:** clarity and suitability of the requested language.
+- **Coding quality:** code correctness/readability when code is relevant; otherwise not applicable.
+- **Overall:** the evaluator's summary score, with brief notes.
+
+Evaluation outputs are model-generated review signals. They can disagree, reproduce mistakes, or miss unsupported claims. They are not ground truth, citations, or proof of correctness. Admins must independently verify important facts and code before approving any dataset example. Evaluation does not automatically select a winner, write a training record, or train a model. No evaluation output is persisted as training data by this stage.
+
+The evaluation action is admin-only, uses provider credentials server-side, bounds prompt/answer sizes and request time, and returns only normalized score fields and short notes. Do not submit personal, confidential, or otherwise sensitive content to third-party teacher providers unless the required consent, legal basis, and provider terms have been checked.

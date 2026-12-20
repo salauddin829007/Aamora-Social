@@ -1,6 +1,6 @@
 # AAMORA AI Training Center — Stage 1 Blueprint
 
-Status: design and governance foundation. No teacher provider is connected and no training job is run by this document.
+Status: Stage 1 teacher registry schema, admin API actions, and admin UI are committed. No teacher provider is connected and no training job is run.
 
 ## Goal
 
@@ -84,3 +84,16 @@ A training pipeline is not production-ready until:
 The existing Model Registry manages inference models and currently supports OpenAI-compatible endpoints only. It is not a Teacher Model Registry. The existing model health check is for the configured inference endpoint, not teacher APIs. No Gemini, Claude, or GPT teacher adapter, dataset builder, fine-tuning runner, or evaluation pipeline is implemented yet.
 
 The next code milestone should be an admin-only teacher registry with provider-neutral metadata and server-side secret-name references, followed by one provider adapter only after its terms and current API documentation are checked. Do not label teacher management as available until persistence and server-side tests are complete.
+
+
+## Stage 1 implementation committed
+
+- Migration: `supabase/migrations/20261220130000_aamora_ai_teacher_registry.sql`
+- Admin API actions: `list_teachers`, `save_teacher`, and `set_teacher_enabled` in `supabase/functions/aamora-ai-admin/index.ts`.
+- Admin UI: Teacher Models section in the AAMORA AI Admin Control Center in `index.html`.
+- Provider labels supported as metadata: Gemini, Claude, GPT, and Custom.
+- API key secret values are not stored in the table. Only validated secret variable names are stored.
+
+## Not yet live
+
+The migration has not been applied to the Supabase project and the updated Edge Function has not been deployed. Add the actual provider API keys as server-side secrets before enabling a teacher. Provider adapters, connectivity checks, dataset collection, fine-tuning, and model evaluation are future stages. The current UI must not be interpreted as a working teacher integration.

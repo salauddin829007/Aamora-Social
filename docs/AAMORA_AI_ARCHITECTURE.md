@@ -249,3 +249,19 @@ The first production-capable AAMORA AI version may use Gemini, OpenAI GPT and An
 - Provider outage, quota exhaustion and malformed response behavior are tested.
 
 **Migration principle:** AAMORA owns the product, user experience, accounts, routing, plans, data controls and eventually its inference models. During the initial phase, Gemini/GPT/Claude are behind-the-scenes model suppliers—not services that public users must subscribe to individually.
+
+
+## 11. Model & server management foundation
+
+The administrator endpoint now has a `model_status` action. It reports whether the server-side inference URL, credential and model name are present, validates that the configured endpoint uses HTTPS, and never returns the endpoint or credential value. A configured status means configuration is present; it does **not** prove that a GPU server or model is healthy.
+
+### Management boundaries
+- Store `AAMORA_INFERENCE_URL`, `AAMORA_INFERENCE_API_KEY` and `AAMORA_INFERENCE_MODEL` only as Supabase Edge Function secrets.
+- Never store API keys or private inference URLs in browser storage, public tables or client-visible admin responses.
+- Keep model selection restricted to server-approved aliases. Do not accept arbitrary endpoint URLs from admin UI or public requests.
+- Add a real health-check endpoint on the private inference service before reporting runtime health, GPU availability, memory, latency or model-loaded state.
+- Add model registry/versioning and rollout controls only after the inference service contract is established; registry metadata must not contain credentials.
+- Admin UI must distinguish `Not configured`, `Configured (not health-checked)`, `Healthy` and `Unavailable`. Never display a green/healthy state from secret presence alone.
+
+### Current limitation
+The gateway still requires a separately deployed inference service and server-side secrets. The repository change does not create GPU infrastructure, download model weights, deploy an inference server or activate general-purpose chat. Until those steps are completed, the gateway correctly returns `AI_ENGINE_NOT_CONFIGURED`.

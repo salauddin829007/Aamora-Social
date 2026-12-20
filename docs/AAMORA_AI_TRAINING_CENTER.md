@@ -147,3 +147,14 @@ For a GPT entry with secret name `AAMORA_TEACHER_GPT_API_KEY`, add that exact na
 - Add a GPT teacher record in Admin and run **Test connection**.
 
 The adapter is committed but has not been deployed or live-tested. The three provider adapters (Gemini, Claude, GPT) are separate test integrations; no multi-teacher orchestration, dataset collection, or training pipeline is live yet.
+
+
+## Multi-Teacher Intelligence — first comparison stage
+
+The admin-only `compare_teachers` action sends one admin-supplied prompt concurrently to up to six enabled Gemini, Claude, and GPT registry entries. Provider keys are read server-side from their configured secret names. Each request has a 20-second timeout and bounded output. Results are returned separately with safe status and latency fields; raw provider error bodies and credentials are not exposed.
+
+The Admin Control Center includes a prompt box and **Ask all enabled teachers** action. This is an answer-comparison and human-review tool only. It does not declare a winning answer, verify factual claims, synthesize a final answer, or save outputs as training data. Human reviewers must check facts against trusted sources and applicable rights/privacy rules before any future dataset inclusion.
+
+## AAMORA AI chat attachments are optional
+
+The normal text chat path remains usable without a file, camera capture, or document upload. Image, camera, document, and voice controls are optional tools that users choose only when relevant. A plain text prompt is sent through the regular chat gateway; no attachment is required to start or continue a conversation.

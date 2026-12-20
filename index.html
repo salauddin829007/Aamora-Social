@@ -5815,5 +5815,75 @@ function boot(){obs.observe(document.body,{childList:true,subtree:true,character
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
+
+<script>
+/* Compact category-based Settings navigation; preserves existing setting controls and handlers. */
+(function(){
+  if(typeof window.settings!=="function" || window.__AAMORA_SETTINGS_CATEGORIES__) return;
+  window.__AAMORA_SETTINGS_CATEGORIES__=true;
+  const previousSettings=window.settings;
+  window.settings=function(){
+    const result=previousSettings.apply(this,arguments);
+    const sh=document.querySelector(".sheet");
+    if(!sh || sh.dataset.categorySettings==="1") return result;
+    sh.dataset.categorySettings="1";
+    const hero=sh.querySelector(".control-hero");
+    if(hero) hero.remove();
+    const groups=[...sh.querySelectorAll(":scope > .setting-group")];
+    const bucket={account:[],social:[],privacy:[],more:[]};
+    groups.forEach(group=>{
+      const heading=(group.querySelector("h4")?.textContent||"").trim().toLowerCase();
+      if(/your account/.test(heading) || group.querySelector("#se,#account,#password")) bucket.account.push(group);
+      else if(/social features/.test(heading) || group.querySelector("#blockedusers,#friends,#aamora-live-setting,#groups,#pages")) bucket.social.push(group);
+      else if(/privacy\s*&\s*safety/.test(heading) || group.querySelector("#privacy,#hideadult")) bucket.privacy.push(group);
+      else bucket.more.push(group);
+    });
+    const style=document.createElement("style");
+    style.textContent=`
+      .aamora-settings-home{padding:12px 14px 22px}
+      .aamora-settings-intro{font-size:13px;color:var(--muted);margin:0 2px 14px}
+      .aamora-settings-category{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:15px 13px;margin:8px 0;border:1px solid var(--line);border-radius:15px;background:var(--chip);color:var(--ink);cursor:pointer}
+      .aamora-settings-category .asc-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--bg);font-size:20px;flex:none}
+      .aamora-settings-category .asc-copy{flex:1;min-width:0}
+      .aamora-settings-category b{display:block;font-size:15px}
+      .aamora-settings-category small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+      .aamora-settings-category .asc-arrow{font-size:22px;color:var(--muted)}
+      .aamora-settings-subhead{display:flex;align-items:center;gap:10px;padding:10px 14px 14px}
+      .aamora-settings-back{border:1px solid var(--line);border-radius:11px;background:var(--chip);color:var(--ink);font-size:22px;width:38px;height:38px}
+      .aamora-settings-subhead b{font-size:18px}
+      .aamora-settings-panel[hidden],.aamora-settings-home[hidden]{display:none!important}
+      .aamora-settings-panel{padding:0 12px 18px}
+      .aamora-settings-panel .setting-group{margin-top:8px}
+    `;
+    sh.appendChild(style);
+    const home=document.createElement("div");home.className="aamora-settings-home";
+    home.innerHTML='<p class="aamora-settings-intro">Manage your account, social experience and privacy from one place.</p>';
+    const panel=document.createElement("div");panel.className="aamora-settings-panel";panel.hidden=true;
+    const categories=[
+      ["account","👤","Your Account","Edit profile, account information and sign-in"],
+      ["social","👥","Social Features","Friends, blocked users, Live, Groups and Pages"],
+      ["privacy","🛡️","Privacy & Safety","Profile privacy, 18+ filter and media protection"],
+      ["more","⚙️","More Settings","Appearance, language, notifications, AI and support"]
+    ];
+    categories.forEach(([key,icon,title,description])=>{
+      const button=document.createElement("button");button.type="button";button.className="aamora-settings-category";
+      button.innerHTML='<span class="asc-icon">'+icon+'</span><span class="asc-copy"><b>'+title+'</b><small>'+description+'</small></span><span class="asc-arrow">›</span>';
+      button.addEventListener("click",()=>{
+        home.hidden=true;panel.hidden=false;
+        panel.innerHTML='<div class="aamora-settings-subhead"><button type="button" class="aamora-settings-back" aria-label="Back to settings">‹</button><b>'+title+'</b></div>';
+        panel.querySelector(".aamora-settings-back").addEventListener("click",()=>{panel.hidden=true;home.hidden=false});
+        bucket[key].forEach(group=>panel.appendChild(group));
+        if(!bucket[key].length) panel.insertAdjacentHTML("beforeend",'<p class="setting-note">No settings available in this category yet.</p>');
+      });
+      home.appendChild(button);
+    });
+    const anchor=sh.querySelector(".settings-head");
+    if(anchor) anchor.insertAdjacentElement("afterend",home); else sh.prepend(home);
+    sh.appendChild(panel);
+    return result;
+  };
+})();
+</script>
+
 </body>
 </html>

@@ -117,3 +117,20 @@ Do not register a loopback-only URL: Supabase Edge Functions cannot reach the in
 - No Supabase secrets, migrations or Edge Functions are changed by this stage.
 
 The next infrastructure stage should add a secured health/metrics contract and a controlled admin health check, then benchmark a specific model against the actual available GPU.
+
+
+## AAMORA Admin live health check
+
+The Admin Control Center now has a **Run live model health check** action backed by the authenticated `aamora-ai-admin` Edge Function.
+
+- The function independently verifies the signed-in user and `profiles.is_admin = true`.
+- It resolves the enabled default model and its secret values server-side, or uses the legacy environment configuration only when the registry is empty.
+- It derives the sibling `/v1/models` route from the configured `/v1/chat/completions` endpoint and performs an authenticated GET with an 8-second timeout.
+- The response reports a bounded status, latency, check time and whether the configured served model ID appears in the server's model list.
+- It never returns the private endpoint URL, bearer credential or raw upstream response body.
+
+Health states include healthy, model mismatch, not configured, invalid/unsupported endpoint, timeout, unreachable, HTTP error and invalid response.
+
+**Scope limitation:** this is an inference API/model availability check. It does not measure GPU temperature, GPU utilization, VRAM, disk capacity, token throughput or multi-user load. Those require a separate host-side metrics agent and secured metrics contract. A model appearing in `/v1/models` is a useful readiness signal, but it is not a full load test.
+
+The new action and UI are committed to GitHub only. The `aamora-ai-admin` Edge Function has not been deployed, so the live button will not work in the production app until the updated function is deployed.

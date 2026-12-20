@@ -97,8 +97,12 @@ Deno.serve(async (req: Request) => {
     if (!siteUrl) return text("Payment return URL is not configured.", 503);
     let destination: URL;
     try { destination = new URL(siteUrl); } catch { return text("Payment return URL is invalid.", 503); }
-    const result = gatewayStatus === "VALID" || gatewayStatus === "VALIDATED" ? "processing" :
-      gatewayStatus === "CANCELLED" ? "cancelled" : "failed";
+    const { data: latestOrder } = await admin.from("aamora_ai_payment_orders")
+      .select("status").eq("id", order.id).maybeSingle();
+    const result = latestOrder?.status === "paid" ? "success" :
+      latestOrder?.status === "review" ? "processing" :
+      gatewayStatus === "CANCELLED" ? "cancelled" :
+      gatewayStatus === "VALID" || gatewayStatus === "VALIDATED" ? "processing" : "failed";
     destination.searchParams.set("aamora_billing", result);
     destination.searchParams.set("order", order.id);
     return Response.redirect(destination.toString(), 303);

@@ -8,7 +8,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return json({error:"Method not allowed"},405);
  try{
   const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!key)return json({error:"Server is not configured"},500);
-  const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!jwt)return json({error:"Sign in required"},401);
+  const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!jwt)return json({error:"Sign in required"},401);
   const admin=createClient(url,key,{auth:{persistSession:false}}),{data:auth,error:ae}=await admin.auth.getUser(jwt);if(ae||!auth.user)return json({error:"Invalid session"},401);
   const uid=auth.user.id,body=await req.json().catch(()=>({})),action=String(body.action||"");
   if(action==="create"){

@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
       .eq("tran_id", tranId).maybeSingle();
     if (orderError || !order) return text("Order not found.", 404);
 
-    if (order.status !== "paid" && gatewayStatus !== "VALID" && gatewayStatus !== "VALIDATED") {
+    if (mode === "ipn" && order.status !== "paid" && gatewayStatus !== "VALID" && gatewayStatus !== "VALIDATED") {
       const failedStatus = gatewayStatus === "CANCELLED" ? "cancelled" :
         ["FAILED", "EXPIRED", "UNATTEMPTED"].includes(gatewayStatus) ? "failed" : null;
       if (failedStatus) {

@@ -1486,33 +1486,6 @@ function openAamoraAIWorkspace(){
   h.querySelector("#aamora-ai-open-camera").onclick=()=>cameraInput.click();
   photoInput.onchange=()=>{addFiles(photoInput.files);photoInput.value=""};
   cameraInput.onchange=()=>{addFiles(cameraInput.files);cameraInput.value=""};
-  analyzeButton.onclick=async()=>{
-    const prompt=promptInput.value.trim();
-    if(!selected.length)return toast("Choose at least one image first");
-    if(!prompt)return toast("Write what you want AAMORA AI to analyze");
-    analyzeButton.disabled=true;analyzeButton.textContent="Uploading and analyzing…";
-    result.textContent="Uploading your images securely…";
-    try{
-      const paths=[];
-      for(const file of selected){
-        const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"create_upload",filename:file.name,mime_type:file.type}});
-        if(ticketError)throw ticketError;
-        if(ticket?.error)throw new Error(ticket.error);
-        const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,file,{contentType:file.type});
-        if(uploadError)throw uploadError;
-        paths.push(ticket.path);
-      }
-      result.textContent="Images uploaded. AAMORA AI is analyzing them…";
-      const {data,error}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"analyze_images",paths,prompt}});
-      if(error)throw error;
-      if(data?.error)throw new Error(data.error);
-      result.textContent=data.answer||"AAMORA AI did not return an answer.";
-    }catch(error){
-      result.textContent=error?.message||"Image analysis is not available right now.";
-      toast(result.textContent.slice(0,150));
-    }finally{
-      analyzeButton.disabled=false;analyzeButton.textContent="✦ Analyze with AAMORA AI";
-    }
   const documentInput=h.querySelector("#aamora-ai-document-input"),documentName=h.querySelector("#aamora-ai-document-name");
   const documentPrompt=h.querySelector("#aamora-ai-document-prompt"),documentButton=h.querySelector("#aamora-ai-document-analyze"),documentResult=h.querySelector("#aamora-ai-document-result");
   let selectedDocument=null;
@@ -1564,6 +1537,34 @@ function openAamoraAIWorkspace(){
       documentButton.disabled=false;documentButton.textContent="✦ Analyze document";
     }
   };
+  analyzeButton.onclick=async()=>{
+    const prompt=promptInput.value.trim();
+    if(!selected.length)return toast("Choose at least one image first");
+    if(!prompt)return toast("Write what you want AAMORA AI to analyze");
+    analyzeButton.disabled=true;analyzeButton.textContent="Uploading and analyzing…";
+    result.textContent="Uploading your images securely…";
+    try{
+      const paths=[];
+      for(const file of selected){
+        const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"create_upload",filename:file.name,mime_type:file.type}});
+        if(ticketError)throw ticketError;
+        if(ticket?.error)throw new Error(ticket.error);
+        const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,file,{contentType:file.type});
+        if(uploadError)throw uploadError;
+        paths.push(ticket.path);
+      }
+      result.textContent="Images uploaded. AAMORA AI is analyzing them…";
+      const {data,error}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"analyze_images",paths,prompt}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      result.textContent=data.answer||"AAMORA AI did not return an answer.";
+    }catch(error){
+      result.textContent=error?.message||"Image analysis is not available right now.";
+      toast(result.textContent.slice(0,150));
+    }finally{
+      analyzeButton.disabled=false;analyzeButton.textContent="✦ Analyze with AAMORA AI";
+    }
+
   };
 }
 function openAamoraAIHome(){

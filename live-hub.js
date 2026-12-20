@@ -64,7 +64,7 @@ async function enterMeeting(host,room,podcastMode){
  const peers=new Map(),remoteStreams=new Map(),iceQueues=new Map(),audioSources=new Map();
  const status=$("#am-callstatus"),local=$("#am-local"),tiles=$("#am-tiles");
  const topic="aamora-meeting-"+room;
- const config=(typeof ICE_CFG!=="undefined"&&ICE_CFG)||(typeof ICE!=="undefined"?ICE:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ let config=(typeof ICE_CFG!=="undefined"&&ICE_CFG)||(typeof ICE!=="undefined"?ICE:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
  const send=payload=>ch.send({type:"broadcast",event:"signal",payload:{...payload,from:clientId}});
  const addTile=peerId=>{
   let el=$("#am-peer-"+peerId);if(el)return el;
@@ -117,6 +117,7 @@ async function enterMeeting(host,room,podcastMode){
  };
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
+  try{const turn=await sb.functions.invoke("turn-credentials");if(!turn.error&&Array.isArray(turn.data?.iceServers)&&turn.data.iceServers.length){config={iceServers:turn.data.iceServers};status.textContent="Secure relay credentials ready. Connecting…"}else{console.warn("AAMORA TURN credentials unavailable; using configured fallback ICE servers.",turn.error||turn.data?.error)}}catch(turnError){console.warn("AAMORA TURN request failed; using fallback ICE servers.",turnError)}
   local.srcObject=stream;
   ch=sb.channel(topic,{config:{broadcast:{self:false},presence:{key:clientId}}});
   ch.on("presence",{event:"sync"},syncParticipants);

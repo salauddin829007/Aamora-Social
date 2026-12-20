@@ -1423,6 +1423,22 @@ function diagRecord(kind,message,stack){
 }
 window.addEventListener("error",e=>diagRecord("javascript",e.message||"Script error",e.error&&e.error.stack));
 window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e.reason.message||e.reason||"Unhandled promise rejection",e.reason&&e.reason.stack));
+function openAamoraAIHome(){
+  if(!me)return toast("Please log in first");
+  const h=sheet(`<div class="aamora-ai-head"><span>AAMORA · INTELLIGENCE</span><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Welcome to AAMORA AI.</h2><p>Your own AI platform — built step by step.</p><small>Our long-term goal is to develop AAMORA-owned AI technology and infrastructure.</small></div>
+  <div class="setting-group"><h4>Explore AAMORA AI</h4>
+  <div class="setting-row"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · In development</small></span><span class="arr">Soon</span></div>
+  <div class="setting-row"><span class="si">🎙️</span><span class="st"><b>Voice AI</b><small>Talk naturally with AAMORA · In development</small></span><span class="arr">Soon</span></div>
+  <div class="setting-row"><span class="si">🖼️</span><span class="st"><b>Image AI</b><small>Create and edit images · In development</small></span><span class="arr">Soon</span></div>
+  <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Coding AI</b><small>Build and understand software · In development</small></span><span class="arr">Soon</span></div>
+  <div class="setting-row"><span class="si">🧠</span><span class="st"><b>Personal AI</b><small>Your optional personal assistant · In development</small></span><span class="arr">Soon</span></div>
+  <div class="setting-row"><span class="si">🌐</span><span class="st"><b>Website & App Builder</b><small>Create digital products with AI · In development</small></span><span class="arr">Soon</span></div>
+  </div>
+  <div class="setting-group"><h4>Available now</h4><p class="setting-note">The existing AAMORA AI Support Assistant can help with AAMORA Social questions. It is separate from the future general-purpose AI platform.</p><button class="go" id="aamora-ai-support-open">✦ Open AAMORA Social Support AI</button></div>
+  <button class="go alt" id="aamora-ai-home-close">Close</button>`);
+  h.querySelector("#aamora-ai-home-close").onclick=()=>h.remove();
+  h.querySelector("#aamora-ai-support-open").onclick=()=>{h.remove();openAamoraAIChat()};
+}
 function openAamoraAIChat(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="aamora-ai-head"><span>AAMORA · INTELLIGENCE</span><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Your smart social companion.</h2><p>Ask about login, account, posts, privacy or using AAMORA.</p><small>Never share your password or OTP.</small></div><div class="aamora-ai-prompts" aria-label="Suggested questions"><button type="button" data-ai-prompt="I cannot log in. Please help me.">Login help</button><button type="button" data-ai-prompt="How can I protect my privacy?">Privacy</button><button type="button" data-ai-prompt="How do I create a post or reel?">Create a post</button><button type="button" data-ai-prompt="I found a problem in the app. What should I do?">Report a problem</button></div><div id="aamora-chat-log" class="aamora-ai-log" style="height: min(48vh,380px);min-height:180px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:18px;margin:12px 0;background:var(--card)"><div class="setting-note">Hello! I’m AAMORA AI. How can I help?</div></div><form id="aamora-chat-form" class="aamora-ai-form" style="display:flex;gap:8px"><input id="aamora-chat-input" maxlength="1200" placeholder="Write your question…" autocomplete="off" style="flex:1;min-width:0"><button class="go" id="aamora-chat-send" type="submit" style="width:auto;padding:0 16px">Send</button></form><button class="go alt" id="aamora-chat-close" style="margin-top:10px">Close</button>`);
@@ -2107,6 +2123,9 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <div class="setting-row"><span class="si">💬</span><span class="st"><b>Message sound</b><small>Play a sound for incoming messages</small></span><input id="msgSound" type="checkbox" style="width:20px;height:20px"></div>
 <div class="setting-row"><span class="si">▶</span><span class="st"><b>Reels autoplay</b><small>Automatically play visible reels</small></span><input id="reelAuto" type="checkbox" style="width:20px;height:20px"></div>
 </div>
+<div class="setting-group"><h4>AAMORA AI</h4>
+<button class="setting-row" id="aamora-ai-home"><span class="si">✦</span><span class="st"><b>AAMORA AI</b><small>Your personal AI assistant</small></span><span class="arr">›</span></button>
+</div>
 <div class="setting-group"><h4>Support</h4>
 <button class="setting-row" id="aamora-ai-check"><span class="si">✦</span><span class="st"><b>AI system check</b><small>Analyse recent app and website errors</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="report-problem"><span class="si">⚑</span><span class="st"><b>Report a problem</b><small>Send a bug, safety or privacy report</small></span><span class="arr">›</span></button>
@@ -2140,6 +2159,7 @@ $s("#aamora-live-setting").onclick=()=>{s.remove();if(typeof window.liveDirector
 $s("#groups").onclick=()=>{s.remove();groupsPage()};
 $s("#pages").onclick=()=>{s.remove();pagesPage()};
 // Account deactivation and deletion handlers are attached inside the Account Information sheet above.
+$s("#aamora-ai-home").onclick=()=>{s.remove();openAamoraAIHome()};
 $s("#aamora-ai-check").onclick=runAamoraAI;
 $s("#appupdate").onclick=updateApp;
 $s("#blockedusers").onclick=()=>{s.remove();blockedList()};

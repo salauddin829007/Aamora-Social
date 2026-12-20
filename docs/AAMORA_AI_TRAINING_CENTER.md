@@ -1,0 +1,86 @@
+# AAMORA AI Training Center — Stage 1 Blueprint
+
+Status: design and governance foundation. No teacher provider is connected and no training job is run by this document.
+
+## Goal
+
+Build an AAMORA-owned training and evaluation control plane that can use approved teacher-model APIs (for example Gemini, Claude, GPT, and future providers) to help curate training examples for AAMORA models.
+
+Teacher models are external services. They are not copied, their weights are not extracted, and their hidden reasoning or private prompts are not requested.
+
+## Stage 1: Teacher Model Management
+
+Admin-only capabilities to implement:
+- Add a teacher provider adapter (provider key, display name, model identifier, endpoint mode, secret variable names).
+- Enable/disable a teacher adapter.
+- Validate configuration with a server-side connectivity check.
+- Record supported tasks (chat, coding, vision, structured output) and provider/model version.
+- Store credentials only in server-side secret storage. Database stores secret variable names, never secret values.
+- Keep provider-specific API contracts behind adapters; the client must not call teacher providers directly.
+
+Initial providers to plan for:
+- Google Gemini API
+- Anthropic Claude API
+- OpenAI API
+- AAMORA-hosted models (for evaluation as a candidate/student, not automatically as a teacher)
+
+Provider adapters must only be enabled after checking current provider terms, API documentation, and permitted use for the intended dataset-generation/distillation workflow. Availability of a provider name in the admin UI must not imply an integration is implemented.
+
+## Stage 2: Dataset Builder
+
+Each proposed training example should carry:
+- Stable example ID and dataset version
+- Task category and language
+- Prompt and approved output(s)
+- Provider name, model identifier/version, and collection timestamp
+- Rights/terms review status and reviewer
+- Safety, privacy, factuality, and duplication review status
+- Explicit approval state before export
+
+Never silently use user conversations, uploaded files, or personal data as training data. Require an explicit lawful basis and appropriate consent. Redact secrets and personal data. Exclude content whose provider terms do not permit the intended training use.
+
+## Stage 3: Multi-teacher review
+
+For selected tasks, request independent answers from multiple permitted teachers. Compare outputs using deterministic checks and human review. Do not treat majority vote as proof of truth. Resolve disagreements using trusted references or expert review.
+
+Do not ask teachers for hidden chain-of-thought, private system prompts, or proprietary data. Request concise answers, task outputs, and explanations that the provider permits.
+
+## Stage 4: Evaluation and fine-tuning
+
+- Keep a held-out evaluation set separate from training data.
+- Measure Bengali, Banglish, English, coding, reasoning, instruction following, factuality, safety, latency, and cost.
+- Compare the candidate model with the current baseline and teacher outputs.
+- Version datasets, training configurations, checkpoints, and evaluation reports.
+- Require explicit admin approval before promoting a candidate model to the production model registry.
+- Preserve rollback to the previous model.
+
+## Recommended database entities (to implement after migration workflow is available)
+
+- `aamora_ai_teacher_registry`: provider/model metadata, capabilities, secret names, enabled state.
+- `aamora_ai_training_datasets`: dataset name, version, status, owner, provenance summary.
+- `aamora_ai_training_examples`: prompt/output references, task metadata, review states, provenance.
+- `aamora_ai_evaluation_runs`: candidate model, benchmark version, metrics, result artifact.
+- `aamora_ai_training_jobs`: job config, state, logs/artifact references, approval and timestamps.
+
+All tables should have RLS enabled and no direct anon/authenticated table access. Admin mutations must go through an authenticated server-side function that verifies `profiles.is_admin = true`. Keep service-role credentials server-side.
+
+## Release gates
+
+A teacher adapter is not production-ready until:
+1. Provider terms and intended use are reviewed.
+2. Credentials are stored as server-side secrets.
+3. Request/response handling, timeouts, rate limits, and redaction are tested.
+4. Provider errors and cost controls are handled safely.
+5. Dataset provenance and consent controls are verified.
+
+A training pipeline is not production-ready until:
+1. Data provenance, licensing, and privacy checks pass.
+2. Human review and held-out evaluation exist.
+3. Training artifacts are versioned and access-controlled.
+4. Candidate promotion is explicit and reversible.
+
+## Current repository reality
+
+The existing Model Registry manages inference models and currently supports OpenAI-compatible endpoints only. It is not a Teacher Model Registry. The existing model health check is for the configured inference endpoint, not teacher APIs. No Gemini, Claude, or GPT teacher adapter, dataset builder, fine-tuning runner, or evaluation pipeline is implemented yet.
+
+The next code milestone should be an admin-only teacher registry with provider-neutral metadata and server-side secret-name references, followed by one provider adapter only after its terms and current API documentation are checked. Do not label teacher management as available until persistence and server-side tests are complete.

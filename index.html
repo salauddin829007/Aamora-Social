@@ -1427,11 +1427,15 @@ function openAamoraAIWorkspace(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
   <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Chat with AAMORA AI, then explore image and document tools.</p></div>
+  <div class="setting-group"><h4>Your conversations</h4>
+    <button type="button" class="go" id="aamora-ai-new-chat">＋ New chat</button>
+    <div id="aamora-ai-conversation-list" style="display:grid;gap:7px;margin-top:10px"><div class="setting-note">Loading your conversations…</div></div>
+  </div>
   <div class="setting-group"><h4>Chat with AAMORA AI</h4>
     <div id="aamora-ai-chat-log" role="log" aria-live="polite" style="height:min(42vh,360px);min-height:190px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--card)">
       <div class="setting-note" style="text-align:left;padding:8px">Hello! I’m AAMORA AI. Ask me anything.</div>
     </div>
-    <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:20px">Ready · Your chat is not saved to conversation history.</div>
+    <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:20px">Ready · Your conversations are saved privately to your AAMORA account.</div>
     <div id="aamora-ai-chat-suggestions" style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0">
       <button type="button" class="go alt" data-ai-prompt="Explain a difficult topic in simple words." style="width:auto;padding:7px 10px;font-size:12px">Explain a topic</button>
       <button type="button" class="go alt" data-ai-prompt="Help me write a professional email." style="width:auto;padding:7px 10px;font-size:12px">Write an email</button>
@@ -1474,7 +1478,72 @@ function openAamoraAIWorkspace(){
   h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-workspace-back").onclick=()=>{h.remove();openAamoraAIHome()};
   const chatLog=h.querySelector("#aamora-ai-chat-log"),chatInput=h.querySelector("#aamora-ai-chat-input"),chatSend=h.querySelector("#aamora-ai-chat-send"),chatStatus=h.querySelector("#aamora-ai-chat-status"),chatClear=h.querySelector("#aamora-ai-chat-clear");
-  let chatHistory=[],chatBusy=false;
+  let chatHistory=[],chatBusy=false,activeConversationId=null;
+  const conversationList=h.querySelector("#aamora-ai-conversation-list");
+  const newChatButton=h.querySelector("#aamora-ai-new-chat");
+  const safeMessages=messages=>Array.isArray(messages)?messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-40):[];
+  const refreshConversationList=async()=>{
+    conversationList.innerHTML='<div class="setting-note">Loading your conversations…</div>';
+    try{
+      const {data,error}=await sb.from("aamora_ai_conversations").select("id,title,updated_at").order("updated_at",{ascending:false}).limit(30);
+      if(error)throw error;
+      conversationList.innerHTML="";
+      if(!data?.length){conversationList.innerHTML='<div class="setting-note">No saved conversations yet. Start a new chat below.</div>';return}
+      data.forEach(item=>{
+        const row=document.createElement("div");row.style.cssText="display:flex;gap:7px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px";
+        const open=document.createElement("button");open.type="button";open.className="go alt";open.style.cssText="flex:1;min-width:0;width:auto;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+        open.textContent=item.title||"New conversation";open.title=item.title||"New conversation";
+        open.onclick=()=>loadConversation(item.id);
+        const remove=document.createElement("button");remove.type="button";remove.className="go alt";remove.textContent="Delete";remove.style.cssText="width:auto;padding:7px 9px";
+        remove.setAttribute("aria-label","Delete "+(item.title||"conversation"));
+        remove.onclick=()=>deleteConversation(item.id,item.title);
+        row.append(open,remove);conversationList.appendChild(row);
+      });
+    }catch(error){
+      conversationList.innerHTML='<div class="setting-note">Could not load chat history. Apply the AAMORA conversation migration and check database access.</div>';
+    }
+  };
+  const renderLoadedMessages=()=>{
+    chatLog.innerHTML="";
+    if(!chatHistory.length){chatLog.innerHTML='<div class="setting-note" style="text-align:left;padding:8px">Conversation is empty. Send your first message.</div>';return}
+    chatHistory.forEach(message=>addChatMessage(message.role,message.content));
+  };
+  const loadConversation=async id=>{
+    if(chatBusy)return;
+    chatStatus.textContent="Opening conversation…";
+    try{
+      const {data,error}=await sb.from("aamora_ai_conversations").select("id,title,messages").eq("id",id).single();
+      if(error)throw error;
+      activeConversationId=data.id;chatHistory=safeMessages(data.messages);renderLoadedMessages();
+      chatStatus.textContent=data.title||"Conversation opened.";
+      chatInput.focus();
+    }catch(error){chatStatus.textContent="Could not open this conversation. Please try again."}
+  };
+  const deleteConversation=async(id,title)=>{
+    if(chatBusy)return;
+    if(!confirm('Delete "'+(title||"this conversation")+'"? This cannot be undone.'))return;
+    try{
+      const {error}=await sb.from("aamora_ai_conversations").delete().eq("id",id);
+      if(error)throw error;
+      if(activeConversationId===id){activeConversationId=null;chatHistory=[];renderLoadedMessages();chatStatus.textContent="Conversation deleted."}
+      await refreshConversationList();
+    }catch(error){toast("Could not delete this conversation. Please try again.")}
+  };
+  const saveConversation=async()=>{
+    if(!chatHistory.length)return;
+    const firstUser=chatHistory.find(m=>m.role==="user")?.content||"New conversation";
+    const title=firstUser.replace(/\\s+/g," ").trim().slice(0,64)||"New conversation";
+    const payload={title,messages:chatHistory.slice(-40),updated_at:new Date().toISOString()};
+    if(activeConversationId){
+      const {error}=await sb.from("aamora_ai_conversations").update(payload).eq("id",activeConversationId);
+      if(error)throw error;
+    }else{
+      const {data,error}=await sb.from("aamora_ai_conversations").insert(payload).select("id").single();
+      if(error)throw error;
+      activeConversationId=data.id;
+    }
+    await refreshConversationList();
+  };
   const addChatMessage=(role,content)=>{
     const row=document.createElement("div");
     row.style.cssText="margin:8px 0;padding:10px 12px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;"+(role==="user"?"background:var(--accent);color:#fff;margin-left:22px":"background:var(--chip);color:var(--ink);margin-right:22px");
@@ -1502,14 +1571,17 @@ function openAamoraAIWorkspace(){
     const answerNode=addChatMessage("assistant","Thinking…");
     chatStatus.textContent="AAMORA AI is preparing a reply…";
     try{
+      try{await saveConversation();chatStatus.textContent="Message saved · AAMORA AI is preparing a reply…"}
+      catch(saveError){chatStatus.textContent="Chat history could not be saved. The AI request will still be attempted."}
       const {data,error}=await sb.functions.invoke("aamora-ai-gateway",{body:{messages:chatHistory.slice(-20)}});
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       const answer=String(data?.answer||"AAMORA AI did not return an answer.");
       answerNode.textContent=answer;
       chatHistory.push({role:"assistant",content:answer});
-      if(chatHistory.length>20)chatHistory=chatHistory.slice(-20);
-      chatStatus.textContent="Reply ready.";
+      if(chatHistory.length>40)chatHistory=chatHistory.slice(-40);
+      try{await saveConversation();chatStatus.textContent="Reply ready · Conversation saved."}
+      catch(saveError){chatStatus.textContent="Reply ready, but chat history could not be updated."}
     }catch(error){
       let detail=error?.message||"AAMORA AI is temporarily unavailable.";
       try{if(error?.context){const payload=await error.context.clone().json();if(payload?.error)detail=payload.error}}catch(_){}
@@ -1523,13 +1595,16 @@ function openAamoraAIWorkspace(){
   chatSend.onclick=sendAssistantMessage;
   h.querySelectorAll("[data-ai-prompt]").forEach(button=>button.onclick=()=>{chatInput.value=button.dataset.aiPrompt||"";chatInput.focus()});
   chatInput.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendAssistantMessage()}});
-  chatClear.onclick=()=>{
+  const startNewChat=()=>{
     if(chatBusy)return;
-    chatHistory=[];
+    activeConversationId=null;chatHistory=[];
     chatLog.innerHTML='<div class="setting-note" style="text-align:left;padding:8px">New chat started. How can I help?</div>';
-    chatStatus.textContent="Ready · This chat is not saved.";
+    chatStatus.textContent="Ready · New chat · Your messages are saved when you send them.";
     chatInput.focus();
   };
+  chatClear.onclick=startNewChat;
+  newChatButton.onclick=startNewChat;
+  refreshConversationList();
   const photoInput=h.querySelector("#aamora-ai-photo-input"),cameraInput=h.querySelector("#aamora-ai-camera-input"),list=h.querySelector("#aamora-ai-attachment-list");
   const promptInput=h.querySelector("#aamora-ai-image-prompt"),analyzeButton=h.querySelector("#aamora-ai-analyze"),result=h.querySelector("#aamora-ai-image-result");
   const selected=[];

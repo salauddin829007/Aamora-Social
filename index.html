@@ -1690,8 +1690,10 @@ function openAamoraAIAdmin(){
   <div id="aamora-ai-admin-overview" class="setting-group"><p class="setting-note">Loading usage overview…</p></div>
   <div class="setting-group"><h4>Model & Server Management</h4>
     <div id="aamora-ai-model-status" class="setting-row"><span class="st"><b>Checking configuration…</b><small>Private inference settings are checked on the server.</small></span></div>
-    <button class="go alt" id="aamora-ai-model-refresh" type="button">Refresh model status</button>
-    <p class="setting-note">This checks whether server-side settings exist. It does not test live model health, GPU availability or server performance. Secrets are never shown here.</p>
+    <button class="go alt" id="aamora-ai-model-refresh" type="button">Refresh configuration</button>
+    <button class="go" id="aamora-ai-health-check" type="button">Run live model health check</button>
+    <div id="aamora-ai-live-health" class="setting-row"><span class="st"><b>Not checked</b><small>Run a live check to test endpoint reachability and model availability.</small></span></div>
+    <p class="setting-note">The live check calls the private OpenAI-compatible /v1/models endpoint from the secure server. It does not expose secrets or directly measure GPU temperature/utilization.</p>
   </div>
   <div class="setting-group">
     <h4>Model Registry</h4>
@@ -1737,6 +1739,20 @@ function openAamoraAIAdmin(){
     }
   };
   h.querySelector("#aamora-ai-model-refresh").onclick=refreshModelStatus;
+  const liveHealth=h.querySelector("#aamora-ai-live-health");
+  h.querySelector("#aamora-ai-health-check").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-health-check");
+    button.disabled=true;
+    liveHealth.innerHTML='<span class="st"><b>Checking live model…</b><small>Secure server-side probe, maximum 8 seconds</small></span>';
+    try{
+      const data=await call({action:"model_health_check"});
+      const labels={healthy:"Healthy",model_mismatch:"Server reachable · model mismatch",not_configured:"Not configured",invalid_endpoint:"Invalid endpoint",unsupported_endpoint:"Unsupported endpoint",timeout:"Timed out",unreachable:"Unreachable",http_error:"Server returned an error",invalid_response:"Invalid health response"};
+      const detail=[data.message||"",data.latency_ms!=null?"Latency: "+Number(data.latency_ms)+" ms":"",data.checked_at?"Checked: "+new Date(data.checked_at).toLocaleString():""].filter(Boolean).join(" · ");
+      liveHealth.innerHTML='<span class="st"><b>'+esc(labels[data.health]||"Health check failed")+'</b><small>'+esc(detail)+'</small></span>';
+    }catch(e){
+      liveHealth.innerHTML='<span class="st"><b>Health check unavailable</b><small>'+esc(e.message||"Could not contact admin service")+'</small></span>';
+    }finally{button.disabled=false}
+  };
   const modelList=h.querySelector("#aamora-ai-model-list");
   const loadModels=async()=>{
     modelList.innerHTML='<p class="setting-note">Loading registered models…</p>';

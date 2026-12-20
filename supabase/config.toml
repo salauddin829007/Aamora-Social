@@ -1,0 +1,2 @@
+[functions.aamora-ai-billing]
+verify_jwt = false

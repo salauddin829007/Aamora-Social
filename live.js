@@ -201,13 +201,7 @@ async function livePage(){
    await ch.track({role:"host",user_id:me.id,username:(prof&&prof.username)||"host",client_key:hostKey});
    const upd=await sb.from("live_streams").update({status:"live",started_at:new Date().toISOString(),ended_at:null}).eq("id",id).eq("host_id",me.id);
    if(upd.error)throw upd.error;
-   try{
-    const [f,fr]=await Promise.all([sb.from("follows").select("follower").eq("following",me.id),sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or("sender_id.eq."+me.id+",receiver_id.eq."+me.id)]);
-    const recipients=new Set((f.data||[]).map(x=>x.follower));
-    (fr.data||[]).forEach(x=>recipients.add(x.sender_id===me.id?x.receiver_id:x.sender_id));
-    recipients.delete(me.id);
-    if(recipients.size)await sb.from("notifications").insert([...recipients].map(user_id=>({user_id,actor_id:me.id,type:"live_started",ref_id:id,body:"started a live video",read:false})));
-   }catch(ne){console.warn("Live start notifications:",ne)}
+   /* followers are notified by the notify_followers_live_started database trigger */
    hostSession=state;state.startedAt=Date.now();const durationEl=$l("#live-duration");if(durationEl){durationEl.style.display="block";const tick=()=>{const sec=Math.floor((Date.now()-state.startedAt)/1000);durationEl.textContent="🔴 LIVE · "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")};tick();state.durationTimer=setInterval(tick,1000)}
    if(state.saveReplay&&window.MediaRecorder){
     try{let mime="";for(const m of ["video/webm;codecs=vp8,opus","video/webm"]){if(MediaRecorder.isTypeSupported(m)){mime=m;break}}
@@ -311,7 +305,7 @@ async function endAamoraLive(save){
    if(ask){try{
     const post=await sb.from("posts").insert({user_id:me.id,caption:"Live replay: "+(($l("#live-title")&&$l("#live-title").value.trim())||"AAMORA Live"),media_url:replayUrl,media_type:"video",visibility:"public"}).select("id").single();
     if(post.error)throw post.error;
-    try{const [f,fr]=await Promise.all([sb.from("follows").select("follower").eq("following",me.id),sb.from("friendships").select("sender_id,receiver_id").eq("status","accepted").or("sender_id.eq."+me.id+",receiver_id.eq."+me.id)]);const ids=new Set((f.data||[]).map(x=>x.follower));(fr.data||[]).forEach(x=>ids.add(x.sender_id===me.id?x.receiver_id:x.sender_id));ids.delete(me.id);if(ids.size)await sb.from("notifications").insert([...ids].map(user_id=>({user_id,actor_id:me.id,type:"live_replay",ref_id:post.data.id,body:"shared a live replay",read:false})));}catch(nerr){console.warn("Replay post notifications:",nerr)}
+    /* followers get a "new Reel" notification from the posts trigger */
     liveSay("Your live replay is now published as a video post.");
    }catch(pe){liveSay("Replay saved, but could not publish the post: "+liveErr(pe))}}
   }

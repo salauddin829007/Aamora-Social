@@ -131,3 +131,19 @@ For a Claude entry with secret name `AAMORA_TEACHER_CLAUDE_API_KEY`, add that ex
 - Add a Claude teacher record in Admin and run **Test connection**.
 
 The adapter is committed but has not been deployed or live-tested. It only verifies API connectivity; dataset generation and fine-tuning remain future stages.
+
+
+## OpenAI GPT Teacher API adapter — connection test stage
+
+The admin Edge Function now supports `test_teacher` for registry entries with provider kind `gpt`, using OpenAI's Responses API at `POST https://api.openai.com/v1/responses`. The API key is read from the server-side secret named by the registry record and sent as a Bearer token. The request uses the configured model ID and a small fixed connectivity probe with a bounded output-token budget. The response parser reads output text blocks only; credentials and raw provider response bodies are never returned to the browser. The same 12-second timeout and safe status handling apply.
+
+For a GPT entry with secret name `AAMORA_TEACHER_GPT_API_KEY`, add that exact name and the real OpenAI API key in Supabase Edge Function Secrets. Use a model ID enabled for the API project. This is an API connectivity test only: it does not collect training examples or start fine-tuning.
+
+### Live prerequisites
+
+- Apply the Teacher Registry migration.
+- Deploy the updated `aamora-ai-admin` Edge Function.
+- Add `AAMORA_TEACHER_GPT_API_KEY` as a server-side secret.
+- Add a GPT teacher record in Admin and run **Test connection**.
+
+The adapter is committed but has not been deployed or live-tested. The three provider adapters (Gemini, Claude, GPT) are separate test integrations; no multi-teacher orchestration, dataset collection, or training pipeline is live yet.

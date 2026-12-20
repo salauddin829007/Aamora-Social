@@ -42,6 +42,87 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const action = body?.action;
 
+
+    if (action === "list_models") {
+      const { data: models, error } = await adminClient.from("aamora_ai_model_registry")
+        .select("model_key,display_name,provider_kind,served_model_name,endpoint_secret_name,api_key_secret_name,capabilities,enabled,is_default,created_at,updated_at")
+        .order("created_at", { ascending: true });
+      if (error) return json({ error: "Could not load the model registry." }, 503);
+      return json({ success: true, models: models ?? [] });
+    }
+
+    if (action === "save_model") {
+      const modelKey = String(body?.model_key ?? "").trim().toLowerCase();
+      const displayName = String(body?.display_name ?? "").trim();
+      const servedModelName = String(body?.served_model_name ?? "").trim();
+      const endpointSecretName = String(body?.endpoint_secret_name ?? "").trim();
+      const apiKeySecretName = String(body?.api_key_secret_name ?? "").trim();
+      const capabilities = Array.isArray(body?.capabilities)
+        ? body.capabilities.filter((value: unknown) => typeof value === "string" && /^[a-z_]{2,32}$/.test(value)).slice(0, 12)
+        : ["chat"];
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(modelKey)
+        || !displayName || displayName.length > 80
+        || !servedModelName || servedModelName.length > 160
+        || !/^AAMORA_MODEL_[A-Z0-9_]+_URL$/.test(endpointSecretName)
+        || !/^AAMORA_MODEL_[A-Z0-9_]+_API_KEY$/.test(apiKeySecretName)) {
+        return json({ error: "Use a valid model key, display name, served model name, and AAMORA_MODEL_*_URL / AAMORA_MODEL_*_API_KEY secret names." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_model_registry").upsert({
+        model_key: modelKey,
+        display_name: displayName,
+        provider_kind: "openai_compatible",
+        served_model_name: servedModelName,
+        endpoint_secret_name: endpointSecretName,
+        api_key_secret_name: apiKeySecretName,
+        capabilities: capabilities.length ? capabilities : ["chat"],
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "model_key" })
+        .select("model_key,display_name,provider_kind,served_model_name,endpoint_secret_name,api_key_secret_name,capabilities,enabled,is_default")
+        .single();
+      if (error || !data) return json({ error: "Could not save the model. Check the model key is unique." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_model_saved",
+        target_type: "aamora_ai_model", target_id: modelKey,
+        details: { display_name: displayName, served_model_name: servedModelName },
+      });
+      return json({ success: true, model: data });
+    }
+
+    if (action === "set_model_enabled") {
+      const modelKey = String(body?.model_key ?? "").trim().toLowerCase();
+      const enabled = body?.enabled;
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(modelKey) || typeof enabled !== "boolean") {
+        return json({ error: "Choose a valid model and enabled state." }, 400);
+      }
+      const update: Record<string, unknown> = { enabled, updated_at: new Date().toISOString() };
+      if (!enabled) update.is_default = false;
+      const { data, error } = await adminClient.from("aamora_ai_model_registry")
+        .update(update).eq("model_key", modelKey)
+        .select("model_key,enabled,is_default").maybeSingle();
+      if (error || !data) return json({ error: "Could not update model status." }, 503);
+      return json({ success: true, model: data });
+    }
+
+    if (action === "set_default_model") {
+      const modelKey = String(body?.model_key ?? "").trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(modelKey)) return json({ error: "Choose a valid model." }, 400);
+      const { data: target, error: targetError } = await adminClient.from("aamora_ai_model_registry")
+        .select("model_key,enabled").eq("model_key", modelKey).maybeSingle();
+      if (targetError || !target) return json({ error: "Model not found." }, 404);
+      if (!target.enabled) return json({ error: "Enable this model before making it the default." }, 400);
+      const { error: clearError } = await adminClient.from("aamora_ai_model_registry")
+        .update({ is_default: false, updated_at: new Date().toISOString() }).eq("is_default", true);
+      if (clearError) return json({ error: "Could not update the default model." }, 503);
+      const { error: setError } = await adminClient.from("aamora_ai_model_registry")
+        .update({ is_default: true, updated_at: new Date().toISOString() }).eq("model_key", modelKey);
+      if (setError) return json({ error: "Could not select the default model." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_default_model_changed",
+        target_type: "aamora_ai_model", target_id: modelKey, details: {},
+      });
+      return json({ success: true, default_model_key: modelKey });
+    }
+
     if (action === "model_status") {
       // Report configuration presence only. Never return the private endpoint or API key.
       const inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL") ?? "";

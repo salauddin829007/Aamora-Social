@@ -1,0 +1,44 @@
+services:
+  aamora-inference:
+    image: vllm/vllm-openai:latest
+    container_name: aamora-inference
+    restart: unless-stopped
+    ipc: host
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    command:
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --model
+      - ${MODEL_ID:?Set MODEL_ID in inference-server/.env}
+      - --served-model-name
+      - ${SERVED_MODEL_NAME:-aamora-open-model}
+      - --api-key
+      - ${AAMORA_INFERENCE_API_KEY:?Set a long random AAMORA_INFERENCE_API_KEY}
+      - --max-model-len
+      - ${MAX_MODEL_LEN:-8192}
+      - --gpu-memory-utilization
+      - ${GPU_MEMORY_UTILIZATION:-0.90}
+    ports:
+      # Bind locally. Put a TLS reverse proxy in front for remote access.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - aamora-model-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+
+volumes:
+  aamora-model-cache:

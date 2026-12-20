@@ -503,6 +503,71 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, version: data });
     }
 
+    if (action === "freeze_dataset_version") {
+      const versionId = String(body?.dataset_version_id ?? "").trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(versionId)) {
+        return json({ error: "Choose a valid dataset version." }, 400);
+      }
+      const { data: version, error: versionError } = await adminClient.from("aamora_ai_dataset_versions")
+        .select("id,status,version_number").eq("id", versionId).maybeSingle();
+      if (versionError || !version) return json({ error: "Dataset version was not found." }, 404);
+      if (version.status !== "draft") return json({ error: "Only a draft version can be frozen." }, 409);
+      const { count, error: countError } = await adminClient.from("aamora_ai_dataset_examples")
+        .select("id", { count: "exact", head: true }).eq("dataset_version_id", versionId).eq("status", "approved");
+      if (countError) return json({ error: "Could not count approved examples." }, 503);
+      if (!count) return json({ error: "Add and approve at least one example before freezing this version." }, 409);
+      const { data, error } = await adminClient.from("aamora_ai_dataset_versions")
+        .update({ status: "frozen" }).eq("id", versionId).eq("status", "draft")
+        .select("id,dataset_key,version_number,label,status,created_at").maybeSingle();
+      if (error) return json({ error: "Could not freeze this dataset version." }, 503);
+      if (!data) return json({ error: "This version changed; refresh and try again." }, 409);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_dataset_version_frozen",
+        target_type: "aamora_ai_dataset_version", target_id: versionId,
+        details: { version_number: version.version_number, approved_examples: count },
+      });
+      return json({ success: true, version: data, approved_examples: count });
+    }
+
+    if (action === "export_dataset_split") {
+      const versionId = String(body?.dataset_version_id ?? "").trim();
+      const split = String(body?.split ?? "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(versionId)
+        || !["train", "validation", "test"].includes(split)) {
+        return json({ error: "Choose a valid frozen version and dataset split." }, 400);
+      }
+      const { data: version, error: versionError } = await adminClient.from("aamora_ai_dataset_versions")
+        .select("id,version_number,label,status").eq("id", versionId).maybeSingle();
+      if (versionError || !version) return json({ error: "Dataset version was not found." }, 404);
+      if (version.status !== "frozen") return json({ error: "Freeze this dataset version before exporting it." }, 409);
+      const { data: rows, error } = await adminClient.from("aamora_ai_dataset_examples")
+        .select("id,question,answer,source_provider,source_model,rights_basis,quality_score,content_fingerprint")
+        .eq("dataset_version_id", versionId).eq("status", "approved").eq("split", split)
+        .order("created_at", { ascending: true }).limit(5001);
+      if (error) return json({ error: "Could not read approved dataset examples." }, 503);
+      if ((rows ?? []).length > 5000) return json({ error: "This split exceeds the 5,000-example export limit. Create smaller dataset versions." }, 413);
+      const examples = (rows ?? []).map((row: Record<string, unknown>) => ({
+        id: row.id,
+        messages: [
+          { role: "user", content: row.question },
+          { role: "assistant", content: row.answer },
+        ],
+        metadata: {
+          source_provider: row.source_provider,
+          source_model: row.source_model,
+          rights_basis: row.rights_basis,
+          quality_score: row.quality_score,
+          fingerprint: row.content_fingerprint,
+        },
+      }));
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_dataset_split_exported",
+        target_type: "aamora_ai_dataset_version", target_id: versionId,
+        details: { version_number: version.version_number, split, examples: examples.length, format: "jsonl_chat_messages" },
+      });
+      return json({ success: true, version, split, count: examples.length, examples, format: "jsonl_chat_messages" });
+    }
+
     if (action === "list_dataset_examples") {
       const status = String(body?.status ?? "all");
       let query = adminClient.from("aamora_ai_dataset_examples")
@@ -570,6 +635,12 @@ Deno.serve(async (req: Request) => {
         || !["approved", "rejected"].includes(status)) {
         return json({ error: "Choose a valid dataset example and approve or reject it." }, 400);
       }
+      const { data: draft, error: draftError } = await adminClient.from("aamora_ai_dataset_examples")
+        .select("id,dataset_version_id,dataset_version:aamora_ai_dataset_versions(status)")
+        .eq("id", id).eq("status", "draft").maybeSingle();
+      if (draftError) return json({ error: "Could not verify dataset version status." }, 503);
+      if (!draft) return json({ error: "Draft not found or it has already been reviewed." }, 404);
+      if (draft.dataset_version?.status !== "draft") return json({ error: "This dataset version is frozen; its examples cannot be reviewed or changed." }, 409);
       const { data, error } = await adminClient.from("aamora_ai_dataset_examples")
         .update({ status, reviewed_by: authData.user.id, reviewed_at: new Date().toISOString(),
           updated_at: new Date().toISOString() })

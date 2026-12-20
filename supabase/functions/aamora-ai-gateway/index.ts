@@ -91,6 +91,23 @@ Deno.serve(async (req: Request) => {
       return json({ error: "AAMORA inference endpoint must use HTTPS." }, 503);
     }
 
+    // Quota is enforced atomically in Postgres using the authenticated user ID.
+    // A client cannot submit or override its own plan.
+    const { data: quota, error: quotaError } = await supabase.rpc("aamora_ai_consume_quota");
+    if (quotaError || !quota || typeof quota.allowed !== "boolean") {
+      return json({
+        error: "AAMORA AI usage control is temporarily unavailable. Please try again.",
+        code: "QUOTA_CHECK_UNAVAILABLE",
+      }, 503);
+    }
+    if (!quota.allowed) {
+      return json({
+        error: "Your daily AAMORA AI request limit has been reached. Please try again after the daily reset or check your plan.",
+        code: "DAILY_QUOTA_EXCEEDED",
+        quota,
+      }, 429);
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
 
@@ -141,6 +158,7 @@ Deno.serve(async (req: Request) => {
       request_id: crypto.randomUUID(),
       model: "AAMORA AI",
       answer: answer.trim(),
+      quota,
     });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "AbortError";

@@ -1423,11 +1423,26 @@ function diagRecord(kind,message,stack){
 }
 window.addEventListener("error",e=>diagRecord("javascript",e.message||"Script error",e.error&&e.error.stack));
 window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e.reason.message||e.reason||"Unhandled promise rejection",e.reason&&e.reason.stack));
+function openAamoraAIWorkspace(){
+  if(!me)return toast("Please log in first");
+  const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
+  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Your general-purpose AAMORA AI workspace is being prepared.</p></div>
+  <div class="setting-group"><h4>Model status</h4><div class="setting-row"><span class="si">◉</span><span class="st"><b>AAMORA-owned AI engine</b><small>Model and inference service are not connected yet.</small></span><span class="arr">In development</span></div></div>
+  <div class="setting-group"><h4>What this assistant will help with</h4>
+  <div class="setting-row"><span class="si">✦</span><span class="st"><b>Ask anything</b><small>Learn, plan, explain and brainstorm</small></span></div>
+  <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Write and code</b><small>Create content, websites and software</small></span></div>
+  <div class="setting-row"><span class="si">🌐</span><span class="st"><b>Research and understand</b><small>Work through ideas and complex tasks</small></span></div>
+  </div>
+  <p class="setting-note">The chat composer will be enabled after a secure AAMORA AI backend is connected. This preview does not send your messages to an external AI provider.</p>
+  <button class="go alt" id="aamora-ai-workspace-back">Back to AAMORA AI</button>`);
+  h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
+  h.querySelector("#aamora-ai-workspace-back").onclick=()=>{h.remove();openAamoraAIHome()};
+}
 function openAamoraAIHome(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="aamora-ai-head"><span>AAMORA · INTELLIGENCE</span><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Welcome to AAMORA AI.</h2><p>Your own AI platform — built step by step.</p><small>Our long-term goal is to develop AAMORA-owned AI technology and infrastructure.</small></div>
   <div class="setting-group"><h4>Explore AAMORA AI</h4>
-  <div class="setting-row"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · In development</small></span><span class="arr">Soon</span></div>
+  <button class="setting-row" id="aamora-ai-assistant-open" type="button"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · In development</small></span><span class="arr">›</span></button>
   <div class="setting-row"><span class="si">🎙️</span><span class="st"><b>Voice AI</b><small>Talk naturally with AAMORA · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">🖼️</span><span class="st"><b>Image AI</b><small>Create and edit images · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Coding AI</b><small>Build and understand software · In development</small></span><span class="arr">Soon</span></div>
@@ -1437,6 +1452,7 @@ function openAamoraAIHome(){
   <div class="setting-group"><h4>Available now</h4><p class="setting-note">The existing AAMORA AI Support Assistant can help with AAMORA Social questions. It is separate from the future general-purpose AI platform.</p><button class="go" id="aamora-ai-support-open">✦ Open AAMORA Social Support AI</button></div>
   <button class="go alt" id="aamora-ai-home-close">Close</button>`);
   h.querySelector("#aamora-ai-home-close").onclick=()=>h.remove();
+  h.querySelector("#aamora-ai-assistant-open").onclick=()=>{h.remove();openAamoraAIWorkspace()};
   h.querySelector("#aamora-ai-support-open").onclick=()=>{h.remove();openAamoraAIChat()};
 }
 function openAamoraAIChat(){

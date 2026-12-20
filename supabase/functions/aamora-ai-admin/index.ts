@@ -540,7 +540,7 @@ Deno.serve(async (req: Request) => {
       if (versionError || !version) return json({ error: "Dataset version was not found." }, 404);
       if (version.status !== "draft") return json({ error: "Only draft dataset versions can accept new examples." }, 409);
       const canonical = question.toLocaleLowerCase().replace(/\s+/g, " ").trim() + "\n---\n" +
-        answer.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+        answer.toLocaleLowerCase().replace(/\s+/g, " ").trim();
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
       const fingerprint = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
       const { data: duplicate, error: duplicateError } = await adminClient.from("aamora_ai_dataset_examples")

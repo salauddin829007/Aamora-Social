@@ -1428,15 +1428,54 @@ function openAamoraAIWorkspace(){
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
   <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Your general-purpose AAMORA AI workspace is being prepared.</p></div>
   <div class="setting-group"><h4>Model status</h4><div class="setting-row"><span class="si">◉</span><span class="st"><b>AAMORA-owned AI engine</b><small>Model and inference service are not connected yet.</small></span><span class="arr">In development</span></div></div>
+  <div class="setting-group"><h4>Attachments</h4>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="go alt" id="aamora-ai-pick-file" style="flex:1;min-width:105px">📎 File</button>
+      <button type="button" class="go alt" id="aamora-ai-pick-photo" style="flex:1;min-width:105px">🖼️ Photo</button>
+      <button type="button" class="go alt" id="aamora-ai-open-camera" style="flex:1;min-width:105px">📷 Camera</button>
+    </div>
+    <input id="aamora-ai-file-input" type="file" hidden>
+    <input id="aamora-ai-photo-input" type="file" accept="image/*" multiple hidden>
+    <input id="aamora-ai-camera-input" type="file" accept="image/*" capture="environment" hidden>
+    <div id="aamora-ai-attachment-list" style="display:grid;gap:8px;margin-top:10px"></div>
+    <p class="setting-note" style="margin-top:8px">You can choose files or photos and open your camera. Attachments stay on this device in this preview; AI upload and image/file understanding will be enabled after the secure backend is ready.</p>
+  </div>
   <div class="setting-group"><h4>What this assistant will help with</h4>
   <div class="setting-row"><span class="si">✦</span><span class="st"><b>Ask anything</b><small>Learn, plan, explain and brainstorm</small></span></div>
   <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Write and code</b><small>Create content, websites and software</small></span></div>
   <div class="setting-row"><span class="si">🌐</span><span class="st"><b>Research and understand</b><small>Work through ideas and complex tasks</small></span></div>
   </div>
-  <p class="setting-note">The chat composer will be enabled after a secure AAMORA AI backend is connected. This preview does not send your messages to an external AI provider.</p>
+  <p class="setting-note">The chat composer will be enabled after a secure AAMORA AI backend is connected. This preview does not send your messages or attachments to an external AI provider.</p>
   <button class="go alt" id="aamora-ai-workspace-back">Back to AAMORA AI</button>`);
   h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-workspace-back").onclick=()=>{h.remove();openAamoraAIHome()};
+  const fileInput=h.querySelector("#aamora-ai-file-input"),photoInput=h.querySelector("#aamora-ai-photo-input"),cameraInput=h.querySelector("#aamora-ai-camera-input"),list=h.querySelector("#aamora-ai-attachment-list");
+  const selected=[];
+  const renderAttachments=()=>{
+    list.innerHTML="";
+    selected.forEach((file,index)=>{
+      const row=document.createElement("div");
+      row.style.cssText="display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--border,rgba(127,127,127,.25));border-radius:12px;min-width:0";
+      if(file.type.startsWith("image/")){
+        const img=document.createElement("img");img.src=URL.createObjectURL(file);img.alt=file.name||"Selected photo";img.style.cssText="width:52px;height:52px;object-fit:cover;border-radius:8px";row.appendChild(img);
+      }else{
+        const icon=document.createElement("span");icon.textContent="📄";icon.style.fontSize="24px";row.appendChild(icon);
+      }
+      const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
+      const name=document.createElement("b");name.textContent=file.name||"Camera photo";name.style.cssText="display:block;overflow-wrap:anywhere";
+      const size=document.createElement("small");size.textContent=(file.size/1024/1024).toFixed(2)+" MB";
+      info.append(name,size);row.appendChild(info);
+      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="go alt";remove.style.cssText="width:auto;padding:7px 10px";remove.onclick=()=>{selected.splice(index,1);renderAttachments()};row.appendChild(remove);
+      list.appendChild(row);
+    });
+  };
+  const addFiles=files=>{for(const file of Array.from(files||[])){if(selected.length>=10){toast("You can select up to 10 attachments");break}if(file.size>20*1024*1024){toast("Each file must be 20 MB or smaller");continue}selected.push(file)}renderAttachments()};
+  h.querySelector("#aamora-ai-pick-file").onclick=()=>fileInput.click();
+  h.querySelector("#aamora-ai-pick-photo").onclick=()=>photoInput.click();
+  h.querySelector("#aamora-ai-open-camera").onclick=()=>cameraInput.click();
+  fileInput.onchange=()=>{addFiles(fileInput.files);fileInput.value=""};
+  photoInput.onchange=()=>{addFiles(photoInput.files);photoInput.value=""};
+  cameraInput.onchange=()=>{addFiles(cameraInput.files);cameraInput.value=""};
 }
 function openAamoraAIHome(){
   if(!me)return toast("Please log in first");

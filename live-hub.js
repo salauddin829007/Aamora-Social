@@ -156,6 +156,9 @@ async function enterMeeting(host,room,podcastMode,roomId){
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
   try{const turn=await sb.functions.invoke("turn-credentials");if(!turn.error&&Array.isArray(turn.data?.iceServers)&&turn.data.iceServers.length){config={iceServers:turn.data.iceServers};status.textContent="Secure relay credentials ready. Connecting…"}else{console.warn("AAMORA TURN credentials unavailable; using configured fallback ICE servers.",turn.error||turn.data?.error)}}catch(turnError){console.warn("AAMORA TURN request failed; using fallback ICE servers.",turnError)}
   local.srcObject=stream;
+  const {data:sessionData}=await sb.auth.getSession();
+  if(!sessionData?.session?.access_token)throw new Error("Please sign in again before joining the meeting.");
+  await sb.realtime.setAuth(sessionData.session.access_token);
   ch=sb.channel(topic,{config:{private:true,broadcast:{self:false},presence:{key:clientId}}});
   ch.on("presence",{event:"sync"},syncParticipants);
   ch.on("presence",{event:"join"},syncParticipants);

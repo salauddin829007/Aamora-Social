@@ -1532,7 +1532,7 @@ function openAamoraAIWorkspace(){
   const saveConversation=async()=>{
     if(!chatHistory.length)return;
     const firstUser=chatHistory.find(m=>m.role==="user")?.content||"New conversation";
-    const title=firstUser.replace(/\\s+/g," ").trim().slice(0,64)||"New conversation";
+    const title=firstUser.replace(/\s+/g," ").trim().slice(0,64)||"New conversation";
     const payload={title,messages:chatHistory.slice(-40),updated_at:new Date().toISOString()};
     if(activeConversationId){
       const {error}=await sb.from("aamora_ai_conversations").update(payload).eq("id",activeConversationId);

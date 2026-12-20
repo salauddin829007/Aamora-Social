@@ -852,7 +852,7 @@ Deno.serve(async (req: Request) => {
     if (action === "overview") {
       const today = new Date().toISOString().slice(0, 10);
       const [{ data: plans, error: plansError }, { data: usage, error: usageError }] = await Promise.all([
-        adminClient.from("aamora_ai_plans").select("plan_key,daily_request_limit").order("plan_key"),
+        adminClient.from("aamora_ai_plans").select("plan_key,daily_request_limit,monthly_price_bdt,yearly_price_bdt,is_sellable,display_name").order("plan_key"),
         adminClient.from("aamora_ai_daily_usage").select("request_count").eq("usage_date", today),
       ]);
       if (plansError || usageError) return json({ error: "Could not load AI usage overview." }, 503);
@@ -876,6 +876,37 @@ Deno.serve(async (req: Request) => {
         target_type: "aamora_ai_plan",
         target_id: planKey,
         details: { daily_request_limit: limit },
+      });
+      return json({ success: true, plan: data });
+    }
+
+    if (action === "update_plan_pricing") {
+      const planKey = body?.plan_key;
+      const monthly = Number(body?.monthly_price_bdt);
+      const yearly = Number(body?.yearly_price_bdt);
+      const enabled = body?.is_sellable !== false;
+      if (!["pro", "ultra"].includes(planKey) ||
+          !Number.isFinite(monthly) || !Number.isFinite(yearly) ||
+          monthly < 1 || yearly < 1 || monthly > 1000000 || yearly > 1000000) {
+        return json({ error: "Set valid monthly and yearly BDT prices between 1 and 1,000,000." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_plans")
+        .update({
+          monthly_price_bdt: monthly,
+          yearly_price_bdt: yearly,
+          is_sellable: enabled,
+          currency: "BDT",
+        })
+        .eq("plan_key", planKey)
+        .select("plan_key,monthly_price_bdt,yearly_price_bdt,is_sellable,currency")
+        .maybeSingle();
+      if (error || !data) return json({ error: "Could not update subscription pricing." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id,
+        action: "aamora_ai_subscription_pricing_updated",
+        target_type: "aamora_ai_plan",
+        target_id: planKey,
+        details: { monthly_price_bdt: monthly, yearly_price_bdt: yearly, is_sellable: enabled },
       });
       return json({ success: true, plan: data });
     }

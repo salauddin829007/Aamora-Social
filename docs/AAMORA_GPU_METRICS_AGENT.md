@@ -44,3 +44,19 @@ The compose file is a hardened starting template, but host namespace GPU and dis
   "gpu": {"available": true, "devices": [{"index": 0, "name": "NVIDIA GPU", "utilization_percent": 0, "memory_total_mb": 0, "memory_used_mb": 0, "temperature_c": 0, "power_draw_w": 0}]}
 }
 ```
+
+
+## AAMORA Admin Dashboard integration
+The admin Edge Function action `server_metrics_check` is the only collector client. Configure these secrets on the `aamora-ai-admin` Edge Function:
+- `AAMORA_METRICS_URL`: exact HTTPS URL to the agent's authenticated `/v1/metrics` endpoint, reachable from the Edge Function network.
+- `AAMORA_METRICS_TOKEN`: the same high-entropy token configured on the host agent (32+ characters).
+
+The admin function authenticates the AAMORA administrator first, calls the agent server-side with a 6-second timeout, and returns only an explicit allowlist of CPU, RAM, disk and GPU fields. It does not return the agent URL or token. The AAMORA AI Admin panel has a **Check server metrics** button and renders the latest snapshot on demand; it is not continuous polling or historical monitoring.
+
+Before use:
+1. Deploy the updated `aamora-ai-admin` Edge Function.
+2. Set both secrets in the function's secret store.
+3. Ensure the HTTPS endpoint is reachable from Supabase Edge Functions and protected by the agent token plus proxy-level network restrictions.
+4. Open AAMORA AI Admin as an administrator and run **Check server metrics**.
+
+If no host is provisioned or the agent is offline, the panel reports that metrics are unavailable. It does not fabricate telemetry. The function and UI are committed but not deployed; no live metrics have been verified yet.

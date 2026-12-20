@@ -47,23 +47,56 @@ function podcast(){
  $("#ap-live").onclick=()=>{if(oldLivePage){oldLivePage();setTimeout(()=>{const t=$("#live-title");if(t)t.value="🎙️ "+($("#ap-title")?.value.trim()||"AAMORA Podcast Live")},0)}else say("The existing Live module is unavailable.")};
  $("#ap-group").onclick=()=>enterMeeting(true,null,true);
 }
-function meetingHome(){
- const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>👥 Meeting Room</h3><p class="ahub-muted">Create a room and share its code, or enter a code to join. Up to four participants can join a room. Room codes are invitations, not strong authentication; do not use these rooms for confidential meetings.</p><div class="ahub-panel"><button class="go" id="am-create">Create Meeting Room</button><div style="text-align:center;margin:14px 0;color:var(--mute)">— or join a room —</div><input id="am-code" maxlength="8" autocapitalize="characters" placeholder="Enter 8-character room code"><button class="go alt" id="am-join">Join Meeting</button><p class="ahub-muted" id="am-status">Camera and microphone permission are requested only when you enter a room.</p></div></div>';
- back();
- $("#am-create").onclick=()=>enterMeeting(true);
- $("#am-join").onclick=()=>{const code=$("#am-code").value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,"").slice(0,8);if(code.length!==8)return say("Enter a valid 8-character room code.");enterMeeting(false,code,false)}
+async function meetingApi(payload){
+ const {data,error}=await sb.functions.invoke("meeting-admission",{body:payload});
+ if(error)throw new Error(error.message||"Meeting service request failed.");
+ if(data?.error)throw new Error(data.error);
+ return data||{};
 }
-async function enterMeeting(host,room,podcastMode){
+function waitForAdmission(roomId,code,podcastMode){
+ const v=$("#view");let timer=null,stopped=false,checking=false;
+ v.innerHTML=head()+'<div class="ahub"><h3>⏳ Waiting for host approval</h3><div class="ahub-panel"><p id="am-wait-status" class="ahub-muted">Your request has been sent. The host must approve before you can enter.</p><button class="go alt" id="am-cancel-wait">Cancel request</button></div></div>';
+ back();
+ const stop=()=>{stopped=true;if(timer)clearInterval(timer)};
+ $("#am-cancel-wait").onclick=()=>{stop();meetingHome()};
+ const check=async()=>{
+  if(stopped||checking||!$("#am-wait-status"))return;checking=true;
+  try{
+   const result=await meetingApi({action:"status",room_id:roomId});
+   if(result.status==="approved"){stop();$("#am-wait-status").textContent="Approved! Opening your meeting…";enterMeeting(false,code,podcastMode,roomId);return}
+   if(result.status==="rejected"||result.status==="left"){stop();$("#am-wait-status").textContent="Your request was declined or the room has ended.";return}
+  }catch(e){if(/Not admitted/i.test(e.message)){stop();$("#am-wait-status").textContent="This room is no longer available.";return}}
+  finally{checking=false}
+ };
+ timer=setInterval(check,2500);check();
+}
+function meetingHome(){
+ const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>👥 Meeting Room</h3><p class="ahub-muted">Create a room and share its code, or request to join with a code. The host must approve every guest. Maximum four participants.</p><div class="ahub-panel"><button class="go" id="am-create">Create Meeting Room</button><div style="text-align:center;margin:14px 0;color:var(--mute)">— or request to join —</div><input id="am-code" maxlength="8" autocapitalize="characters" placeholder="Enter 8-character room code"><button class="go alt" id="am-join">Request to Join</button><p class="ahub-muted" id="am-status">Sign in is required. Camera and microphone are requested only after approval.</p></div></div>';
+ back();
+ $("#am-create").onclick=async()=>{
+  const btn=$("#am-create");btn.disabled=true;
+  try{const result=await meetingApi({action:"create"});await enterMeeting(true,result.code,false,result.room_id)}
+  catch(e){say(e.message||"Could not create meeting room.");btn.disabled=false}
+ };
+ $("#am-join").onclick=async()=>{
+  const btn=$("#am-join"),code=$("#am-code").value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,"").slice(0,8);
+  if(code.length!==8)return say("Enter a valid 8-character room code.");
+  btn.disabled=true;$("#am-status").textContent="Sending join request…";
+  try{const result=await meetingApi({action:"request_join",code});if(!result.ok)throw new Error("Room code is invalid or expired.");if(result.status==="approved")await enterMeeting(false,code,false,result.room_id);else waitForAdmission(result.room_id,code,false)}
+  catch(e){say(e.message||"Could not request to join.");btn.disabled=false;$("#am-status").textContent="Check the room code and try again."}
+ };
+}
+async function enterMeeting(host,room,podcastMode,roomId){
  if(!window.RTCPeerConnection||typeof sb==="undefined")return say("Meeting is not supported or the realtime service is unavailable.");
  room=room||Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
  const clientId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
  const v=$("#view");
- v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+room+'</div><p class="ahub-muted" style="text-align:center">Share this 8-character code with up to three guests. Room codes are not strong authentication.</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Connecting to room…</p><div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">The host can record a mixed audio episode locally. Everyone is notified when recording starts.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
+ v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+(host?room:"APPROVED")+'</div><p class="ahub-muted" style="text-align:center">'+(host?"Share this invite code with up to three guests. Each guest must be approved.":"Your request was approved by the host.")+'</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Verifying admission…</p>'+(host?'<div class="ahub-panel"><b>Guest join requests</b><div id="am-join-requests" class="ahub-muted">Checking requests…</div></div>':"")+'<div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">The host can record a mixed audio episode locally. Everyone is notified when recording starts.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
  back();
- let stream,ch,closed=false,muted=false,cameraOff=false,screen=null;
+ let stream,ch,closed=false,muted=false,cameraOff=false,screen=null,requestPoll=null;
  const peers=new Map(),remoteStreams=new Map(),iceQueues=new Map(),audioSources=new Map();
  const status=$("#am-callstatus"),local=$("#am-local"),tiles=$("#am-tiles");
- const topic="aamora-meeting-"+room;
+ const topic="aamora-meeting-"+roomId;
  let config=(typeof ICE_CFG!=="undefined"&&ICE_CFG)||(typeof ICE!=="undefined"?ICE:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
  const send=payload=>ch.send({type:"broadcast",event:"signal",payload:{...payload,from:clientId}});
  const addTile=peerId=>{
@@ -107,16 +140,16 @@ async function enterMeeting(host,room,podcastMode){
  const cleanup=async()=>{
   if(closed)return;closed=true;
   try{
-   if(groupRecorder&&groupRecorder.state==="recording")groupRecorder.stop();
+   if(requestPoll)clearInterval(requestPoll);\n   if(groupRecorder&&groupRecorder.state==="recording")groupRecorder.stop();
    screen?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());
    peers.forEach(pc=>pc.close());peers.clear();
-   if(ch){await ch.untrack();await sb.removeChannel(ch)}
+   if(ch){await ch.untrack();await sb.removeChannel(ch)}\n   if(roomId)await meetingApi({action:"leave",room_id:roomId}).catch(()=>{});
    groupAudioContext?.close();
   }catch(_){}
   if(meeting?.room===room)meeting=null;
  };
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
+  const admission=await meetingApi({action:"status",room_id:roomId});\n  if(admission.status!=="approved")throw new Error("The host has not approved this meeting request.");\n  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
   try{const turn=await sb.functions.invoke("turn-credentials");if(!turn.error&&Array.isArray(turn.data?.iceServers)&&turn.data.iceServers.length){config={iceServers:turn.data.iceServers};status.textContent="Secure relay credentials ready. Connecting…"}else{console.warn("AAMORA TURN credentials unavailable; using configured fallback ICE servers.",turn.error||turn.data?.error)}}catch(turnError){console.warn("AAMORA TURN request failed; using fallback ICE servers.",turnError)}
   local.srcObject=stream;
   ch=sb.channel(topic,{config:{broadcast:{self:false},presence:{key:clientId}}});
@@ -144,7 +177,26 @@ async function enterMeeting(host,room,podcastMode){
   });
   await new Promise((resolve,reject)=>{let done=false;ch.subscribe(s=>{if(s==="SUBSCRIBED"&&!done){done=true;resolve()}else if(["CHANNEL_ERROR","TIMED_OUT"].includes(s)&&!done){done=true;reject(new Error("Could not connect to meeting service."))}})});
   await ch.track({client_id:clientId,user_id:typeof me!=="undefined"&&me?.id||null,role:host?"host":"guest",podcast:!!podcastMode,joined_at:new Date().toISOString()});
-  meeting={room,cleanup};syncParticipants();
+  meeting={room:roomId,cleanup};syncParticipants();
+  if(host){
+   const refreshRequests=async()=>{
+    if(closed)return;const box=$("#am-join-requests");if(!box)return;
+    try{
+     const result=await meetingApi({action:"pending",room_id:roomId}),requests=result.requests||[];
+     if(!requests.length){box.textContent="No pending requests.";return}
+     box.innerHTML=requests.map(item=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>'+esc(item.profile?.full_name||item.profile?.username||("Guest "+String(item.user_id).slice(0,8)))+'</span><span><button class="go" data-guest="'+esc(item.user_id)+'" data-approve="1">Approve</button> <button class="go alt" data-guest="'+esc(item.user_id)+'" data-approve="0">Reject</button></span></div>').join("");
+    }catch(e){box.textContent="Could not load join requests."}
+   };
+   const box=$("#am-join-requests");
+   if(box)box.onclick=async event=>{
+    const btn=event.target.closest("button[data-guest]");if(!btn)return;
+    btn.disabled=true;
+    try{const result=await meetingApi({action:"decide",room_id:roomId,guest_id:btn.dataset.guest,approve:btn.dataset.approve==="1"});if(!result.ok)throw new Error(result.reason==="room_full"?"Room is full.":"Request could not be processed.");await refreshRequestsSafe()}
+    catch(e){say(e.message||"Could not update request.");btn.disabled=false}
+   };
+   const refreshRequestsSafe=refreshRequests;
+   requestPoll=setInterval(refreshRequestsSafe,3000);refreshRequestsSafe();
+  }
   if(podcastMode)status.textContent="Podcast room ready. Share the code and start recording when guests connect.";
   $("#am-mute").onclick=()=>{muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);$("#am-mute").textContent=muted?"Unmute microphone":"Mute microphone"};
   $("#am-camera").onclick=()=>{cameraOff=!cameraOff;stream.getVideoTracks().forEach(t=>t.enabled=!cameraOff);$("#am-camera").textContent=cameraOff?"Turn camera on":"Turn camera off"};

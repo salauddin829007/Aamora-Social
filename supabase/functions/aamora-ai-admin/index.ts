@@ -123,6 +123,64 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, default_model_key: modelKey });
     }
 
+    if (action === "list_teachers") {
+      const { data, error } = await adminClient.from("aamora_ai_teacher_registry")
+        .select("id,teacher_key,provider_kind,display_name,model_id,api_key_secret_name,capabilities,enabled,created_at,updated_at")
+        .order("created_at", { ascending: true });
+      if (error) return json({ error: "Could not load teacher registry. Apply the teacher registry migration first." }, 503);
+      return json({ success: true, teachers: data ?? [] });
+    }
+
+    if (action === "save_teacher") {
+      const teacherKey = String(body?.teacher_key ?? "").trim().toLowerCase();
+      const providerKind = String(body?.provider_kind ?? "").trim().toLowerCase();
+      const displayName = String(body?.display_name ?? "").trim();
+      const modelId = String(body?.model_id ?? "").trim();
+      const secretName = String(body?.api_key_secret_name ?? "").trim();
+      const allowedProviders = ["gemini", "claude", "gpt", "custom"];
+      const capabilities = Array.isArray(body?.capabilities)
+        ? body.capabilities.filter((v: unknown) => typeof v === "string" && /^[a-z_]{2,32}$/.test(v)).slice(0, 12)
+        : ["chat"];
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(teacherKey)
+        || !allowedProviders.includes(providerKind)
+        || !displayName || displayName.length > 80
+        || !modelId || modelId.length > 160
+        || !/^AAMORA_TEACHER_[A-Z0-9_]+_API_KEY$/.test(secretName)) {
+        return json({ error: "Enter a valid teacher key, supported provider, display name, model ID, and AAMORA_TEACHER_*_API_KEY secret name." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_teacher_registry").upsert({
+        teacher_key: teacherKey, provider_kind: providerKind, display_name: displayName,
+        model_id: modelId, api_key_secret_name: secretName,
+        capabilities: capabilities.length ? capabilities : ["chat"], updated_at: new Date().toISOString(),
+      }, { onConflict: "teacher_key" })
+        .select("id,teacher_key,provider_kind,display_name,model_id,api_key_secret_name,capabilities,enabled")
+        .single();
+      if (error || !data) return json({ error: "Could not save teacher. Apply the teacher registry migration and check the key." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_teacher_saved",
+        target_type: "aamora_ai_teacher", target_id: teacherKey,
+        details: { provider_kind: providerKind, model_id: modelId },
+      });
+      return json({ success: true, teacher: data });
+    }
+
+    if (action === "set_teacher_enabled") {
+      const teacherKey = String(body?.teacher_key ?? "").trim().toLowerCase();
+      const enabled = body?.enabled;
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(teacherKey) || typeof enabled !== "boolean") {
+        return json({ error: "Choose a valid teacher and enabled state." }, 400);
+      }
+      const { data, error } = await adminClient.from("aamora_ai_teacher_registry")
+        .update({ enabled, updated_at: new Date().toISOString() }).eq("teacher_key", teacherKey)
+        .select("teacher_key,enabled").maybeSingle();
+      if (error || !data) return json({ error: "Could not update teacher. Check that it exists." }, 503);
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_teacher_status_changed",
+        target_type: "aamora_ai_teacher", target_id: teacherKey, details: { enabled },
+      });
+      return json({ success: true, teacher: data });
+    }
+
     if (action === "model_health_check") {
       // A live, bounded probe of the configured OpenAI-compatible model server.
       // Only the server calls the private endpoint; no URL or credential is returned.

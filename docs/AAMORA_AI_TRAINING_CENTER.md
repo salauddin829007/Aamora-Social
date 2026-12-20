@@ -115,3 +115,19 @@ The admin Teacher Models list now has a **Test connection** control. Claude, GPT
 - Add a Gemini teacher record in Admin, then run **Test connection**.
 
 None of these live setup steps were performed by this commit. No provider key was supplied or used, and no training data was generated.
+
+
+## Claude Teacher API adapter — connection test stage
+
+The admin Edge Function now supports `test_teacher` for registry entries with provider kind `claude`, using Anthropic's Messages API at `POST https://api.anthropic.com/v1/messages`. The key is read only from the server-side secret named by the registry record. Requests send `x-api-key`, `anthropic-version: 2026-10-21`, and a bounded 24-token connectivity prompt. The response parser extracts text blocks only; response bodies and credentials are never returned to the browser. The same 12-second timeout and safe status handling apply.
+
+For a Claude entry with secret name `AAMORA_TEACHER_CLAUDE_API_KEY`, add that exact name and the real Developer API key in Supabase Edge Function Secrets. Use an exact model ID available to the key's workspace. Organization-scoped keys may require a workspace header; this initial adapter does not yet expose workspace selection, so use a workspace-scoped key for this first test. No Claude output is retained as training data.
+
+### Live prerequisites
+
+- Apply the Teacher Registry migration.
+- Deploy the updated `aamora-ai-admin` Edge Function.
+- Add `AAMORA_TEACHER_CLAUDE_API_KEY` as a server-side secret.
+- Add a Claude teacher record in Admin and run **Test connection**.
+
+The adapter is committed but has not been deployed or live-tested. It only verifies API connectivity; dataset generation and fine-tuning remain future stages.

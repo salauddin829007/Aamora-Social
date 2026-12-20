@@ -5848,8 +5848,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if(!sh || sh.dataset.categorySettings==="1") return result;
     sh.dataset.categorySettings="1";
     const hero=sh.querySelector(".control-hero");if(hero)hero.remove();
-    /* sheet() places settings markup directly inside .sheet after the hero is removed. */
-    const content=sh;
+    /* sheet() wraps the supplied Settings markup in the first child div. Keep that wrapper and its header visible. */
+    const content=sh.firstElementChild;
+    if(!content)return result;
     const groups=[...content.querySelectorAll(":scope > .setting-group")];
     if(!groups.length)return result;
     /* Move original groups into a hidden holder; category clicks move live DOM nodes into the panel. */

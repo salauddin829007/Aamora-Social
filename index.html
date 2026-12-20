@@ -1866,6 +1866,19 @@ function openAamoraAIAdmin(){
     <button class="go" id="aamora-ai-model-save" type="button">Save model</button>
     <p class="setting-note">Supported in this first registry version: OpenAI-compatible endpoints only (such as vLLM). Provider-specific Gemini, GPT and Claude adapters are not connected yet.</p>
   </div>
+  <div class="setting-group">
+    <h4>AAMORA AI Training Center · Teacher Models</h4>
+    <p class="setting-note">Register approved teacher-model accounts for future dataset curation. This registry does not call providers or start training yet. Store key values only in server-side Edge Function secrets.</p>
+    <div id="aamora-ai-teacher-list"><p class="setting-note">Loading teacher models…</p></div>
+    <label class="setting-note" for="aamora-teacher-key">Teacher key (unique)</label><input id="aamora-teacher-key" maxlength="48" placeholder="gemini-main" autocomplete="off">
+    <label class="setting-note" for="aamora-teacher-provider">Provider</label>
+    <select id="aamora-teacher-provider"><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option><option value="gpt">OpenAI GPT</option><option value="custom">Custom provider</option></select>
+    <label class="setting-note" for="aamora-teacher-display">Display name</label><input id="aamora-teacher-display" maxlength="80" placeholder="Gemini Teacher">
+    <label class="setting-note" for="aamora-teacher-model">Provider model ID</label><input id="aamora-teacher-model" maxlength="160" placeholder="Exact API model identifier">
+    <label class="setting-note" for="aamora-teacher-secret">API key secret name</label><input id="aamora-teacher-secret" maxlength="100" value="AAMORA_TEACHER_GEMINI_API_KEY">
+    <button class="go" id="aamora-ai-teacher-save" type="button">Save teacher model</button>
+    <p class="setting-note">Supported provider labels are metadata only. Gemini, Claude and GPT API adapters, connectivity checks, dataset generation and model training are not connected yet.</p>
+  </div>
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
@@ -1980,6 +1993,38 @@ function openAamoraAIAdmin(){
     }catch(e){toast(e.message||"Could not save model")}
     finally{button.disabled=false}
   };
+  const teacherList=h.querySelector("#aamora-ai-teacher-list");
+  const loadTeachers=async()=>{
+    teacherList.innerHTML='<p class="setting-note">Loading teacher models…</p>';
+    try{
+      const data=await call({action:"list_teachers"});
+      const teachers=Array.isArray(data.teachers)?data.teachers:[];
+      if(!teachers.length){teacherList.innerHTML='<p class="setting-note">No teacher models registered yet.</p>';return}
+      teacherList.innerHTML="";
+      teachers.forEach(teacher=>{
+        const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:10px 0";
+        const title=document.createElement("b");title.textContent=teacher.display_name+(teacher.enabled?" · ENABLED":" · DISABLED");
+        const detail=document.createElement("small");detail.textContent=teacher.provider_kind+" · "+teacher.model_id+" · "+teacher.teacher_key+" · "+teacher.api_key_secret_name;detail.style.display="block";
+        const toggle=document.createElement("button");toggle.type="button";toggle.className="go alt";toggle.style.marginTop="8px";toggle.textContent=teacher.enabled?"Disable":"Enable";
+        toggle.onclick=async()=>{toggle.disabled=true;try{await call({action:"set_teacher_enabled",teacher_key:teacher.teacher_key,enabled:!teacher.enabled});await loadTeachers()}catch(e){toast(e.message||"Could not update teacher")}finally{toggle.disabled=false}};
+        card.append(title,detail,toggle);teacherList.append(card);
+      });
+    }catch(e){teacherList.innerHTML='<p class="setting-note">Could not load teacher models: '+esc(e.message||"Admin service unavailable")+'</p>'}
+  };
+  h.querySelector("#aamora-teacher-provider").onchange=e=>{
+    const provider=e.target.value.toUpperCase();
+    h.querySelector("#aamora-teacher-secret").value="AAMORA_TEACHER_"+provider+"_API_KEY";
+  };
+  h.querySelector("#aamora-ai-teacher-save").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-teacher-save");button.disabled=true;
+    const value=id=>h.querySelector(id).value.trim();
+    try{
+      await call({action:"save_teacher",teacher_key:value("#aamora-teacher-key"),provider_kind:value("#aamora-teacher-provider"),display_name:value("#aamora-teacher-display"),model_id:value("#aamora-teacher-model"),api_key_secret_name:value("#aamora-teacher-secret"),capabilities:["chat"]});
+      toast("Teacher model saved. Add its API key as a server-side secret before enabling.");
+      await loadTeachers();
+    }catch(e){toast(e.message||"Could not save teacher model")}
+    finally{button.disabled=false}
+  };
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
   const load=async()=>{
@@ -2016,6 +2061,7 @@ function openAamoraAIAdmin(){
   load();
   refreshModelStatus();
   loadModels();
+  loadTeachers();
 }
 function openAamoraAIChat(){
   if(!me)return toast("Please log in first");

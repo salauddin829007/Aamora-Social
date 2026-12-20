@@ -1929,14 +1929,15 @@ function openAamoraAIAdmin(){
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
+    <label class="setting-note" for="aamora-ai-ultra-limit">Ultra plan requests per day</label><input id="aamora-ai-ultra-limit" type="number" min="1" max="100000" value="500">
     <button class="go" id="aamora-ai-save-limits">Save plan limits</button>
   </div>
   <div class="setting-group"><h4>Assign a user plan</h4>
     <input id="aamora-ai-user-id" placeholder="User UUID" autocomplete="off">
-    <select id="aamora-ai-user-plan"><option value="free">Free</option><option value="pro">Pro</option></select>
+    <select id="aamora-ai-user-plan"><option value="free">Free</option><option value="pro">Pro</option><option value="ultra">Ultra</option></select>
     <button class="go alt" id="aamora-ai-assign-plan">Assign plan</button>
   </div>
-  <p class="setting-note">Paid subscription verification and automated billing are not connected yet. Assigning Pro here is a manual admin action.</p>`);
+  <p class="setting-note">Plan limits are daily request quotas, not chat minutes. Paid subscription verification and automated billing are not connected yet. Assigning a paid plan here is a manual admin action.</p>`);
   h.querySelector("#aamora-ai-admin-close").onclick=()=>h.remove();
   const modelStatus=h.querySelector("#aamora-ai-model-status");
   const refreshModelStatus=async()=>{
@@ -2242,7 +2243,7 @@ function openAamoraAIAdmin(){
   h.querySelector("#aamora-ai-save-limits").onclick=async()=>{
     const button=h.querySelector("#aamora-ai-save-limits");button.disabled=true;
     try{
-      for(const plan of [{plan_key:"free",id:"#aamora-ai-free-limit"},{plan_key:"pro",id:"#aamora-ai-pro-limit"}]){
+      for(const plan of [{plan_key:"free",id:"#aamora-ai-free-limit"},{plan_key:"pro",id:"#aamora-ai-pro-limit"},{plan_key:"ultra",id:"#aamora-ai-ultra-limit"}]){
         const value=Number(h.querySelector(plan.id).value);
         if(!Number.isInteger(value)||value<1||value>100000)throw new Error("Daily limit must be from 1 to 100,000.");
         await call({action:"update_plan",plan_key:plan.plan_key,daily_request_limit:value});

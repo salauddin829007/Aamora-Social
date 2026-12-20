@@ -863,7 +863,7 @@ Deno.serve(async (req: Request) => {
     if (action === "update_plan") {
       const planKey = body?.plan_key;
       const limit = body?.daily_request_limit;
-      if (!["free", "pro"].includes(planKey) || !Number.isInteger(limit) || limit < 1 || limit > 100000) {
+      if (!["free", "pro", "ultra"].includes(planKey) || !Number.isInteger(limit) || limit < 1 || limit > 100000) {
         return json({ error: "Choose a supported plan and a daily limit from 1 to 100,000." }, 400);
       }
       const { data, error } = await adminClient.from("aamora_ai_plans")
@@ -885,7 +885,7 @@ Deno.serve(async (req: Request) => {
       const planKey = body?.plan_key;
       if (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)
         || !["free", "pro"].includes(planKey)) {
-        return json({ error: "Enter a valid user ID and choose Free or Pro." }, 400);
+        return json({ error: "Enter a valid user ID and choose Free, Pro, or Ultra." }, 400);
       }
       const { data: target, error: targetError } = await adminClient.auth.admin.getUserById(userId);
       if (targetError || !target.user) return json({ error: "User account not found." }, 404);

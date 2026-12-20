@@ -1566,13 +1566,88 @@ function openAamoraAIWorkspace(){
     }
 
   };
+
+}
+function openAamoraAIVoice(){
+  if(!me)return toast("Please log in first");
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">Voice AI</h2></div><button class="settings-close" id="aamora-voice-close" aria-label="Close">×</button></div>
+  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Speak. Listen. Create.</h2><p>Talk with AAMORA AI in your language.</p></div>
+  <div style="display:flex;gap:8px;align-items:center;margin:12px 0"><label for="aamora-voice-language" class="setting-note" style="flex:1">Speech language</label><select id="aamora-voice-language" style="width:auto;min-width:125px"><option value="bn-BD">বাংলা</option><option value="en-US">English</option></select></div>
+  <div id="aamora-voice-log" class="aamora-ai-log" aria-live="polite" style="height:min(40vh,330px);min-height:160px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:18px;margin:12px 0;background:var(--card)"><div class="setting-note">Hello! Tap the microphone and speak to AAMORA AI.</div></div>
+  <div id="aamora-voice-status" class="setting-note" role="status" style="min-height:22px;margin:8px 2px">Ready when you are.</div>
+  <button type="button" class="go" id="aamora-voice-mic" style="min-height:52px">${SR?"🎙️ Start speaking":"🎙️ Voice input unavailable"}</button>
+  <div style="display:flex;gap:8px;margin-top:10px"><input id="aamora-voice-text" maxlength="4000" placeholder="Or type your message…" autocomplete="off" style="flex:1;min-width:0"><button type="button" class="go alt" id="aamora-voice-send" style="width:auto;padding:0 15px">Send</button></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="go alt" id="aamora-voice-read" style="flex:1">🔊 Read latest answer</button><button type="button" class="go alt" id="aamora-voice-stop" style="flex:1">■ Stop audio</button></div>
+  <p class="setting-note" style="margin-top:12px">Speech recognition is provided by your browser/device and may send audio to its speech service. Availability and Bengali recognition quality vary by device. Spoken replies use voices installed on your device. You can always type instead.</p>
+  <button class="go alt" id="aamora-voice-back" style="margin-top:8px">Back to AAMORA AI</button>`);
+  const log=h.querySelector("#aamora-voice-log"),status=h.querySelector("#aamora-voice-status"),mic=h.querySelector("#aamora-voice-mic"),input=h.querySelector("#aamora-voice-text"),send=h.querySelector("#aamora-voice-send"),language=h.querySelector("#aamora-voice-language");
+  const history=[];let recognition=null,listening=false,shouldSend=false,finalTranscript="",latestAnswer="",busy=false;
+  const add=(who,msg)=>{const row=document.createElement("div");row.style.cssText="margin:8px 0;padding:9px 11px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;"+(who==="You"?"background:var(--accent);color:white;margin-left:24px":"background:var(--bg);margin-right:24px");const b=document.createElement("b");b.textContent=who+" ";const span=document.createElement("span");span.textContent=msg;row.append(b,span);log.append(row);log.scrollTop=log.scrollHeight;return row};
+  const stopSpeaking=()=>{try{if("speechSynthesis" in window)window.speechSynthesis.cancel()}catch(_){}};
+  const speak=text=>{if(!("speechSynthesis" in window))return toast("Text-to-speech is not supported on this device");stopSpeaking();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=language.value;const voices=window.speechSynthesis.getVoices();const match=voices.find(v=>v.lang.toLowerCase()===language.value.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(language.value.slice(0,2).toLowerCase()));if(match)utterance.voice=match;window.speechSynthesis.speak(utterance)};
+  const setMic=()=>{mic.textContent=listening?"■ Stop listening":(SR?"🎙️ Start speaking":"🎙️ Voice input unavailable");mic.disabled=busy||!SR};
+  const sendQuestion=async question=>{
+    question=String(question||"").trim();if(!question||busy)return;
+    if(question.length>4000)return toast("Please keep your message under 4,000 characters");
+    stopSpeaking();busy=true;input.value="";add("You",question);history.push({role:"user",content:question});
+    const wait=add("AAMORA AI","Thinking…");status.textContent="AAMORA AI is preparing a reply…";setMic();send.disabled=true;
+    try{
+      const {data,error}=await sb.functions.invoke("aamora-ai-gateway",{body:{messages:history.slice(-20)}});
+      if(error)throw error;if(data?.error)throw new Error(data.error);
+      latestAnswer=String(data?.answer||"AAMORA AI did not return an answer.");
+      wait.querySelector("span").textContent=latestAnswer;history.push({role:"assistant",content:latestAnswer});
+      if(history.length>20)history.splice(0,history.length-20);
+      status.textContent="Reply ready. Tap “Read latest answer” to hear it.";
+      speak(latestAnswer);
+    }catch(error){
+      let detail=error?.message||"Please try again later.";
+      try{if(error?.context){const payload=await error.context.clone().json();if(payload?.error)detail=payload.error}}catch(_){}
+      wait.querySelector("span").textContent="Voice AI error: "+detail;status.textContent=detail;
+      history.pop();
+    }finally{busy=false;send.disabled=false;setMic();log.scrollTop=log.scrollHeight}
+  };
+  const stopListening=submit=>{
+    if(!recognition)return;
+    shouldSend=!!submit;listening=false;setMic();
+    try{recognition.stop()}catch(_){if(shouldSend&&finalTranscript.trim())sendQuestion(finalTranscript.trim())}
+  };
+  if(SR){
+    mic.onclick=()=>{
+      if(busy)return;
+      if(listening){stopListening(true);status.textContent="Finishing your voice message…";return}
+      stopSpeaking();finalTranscript="";shouldSend=false;
+      try{
+        recognition=new SR();recognition.lang=language.value;recognition.continuous=false;recognition.interimResults=true;
+        recognition.onstart=()=>{listening=true;status.textContent="Listening… speak now, then tap Stop listening.";setMic()};
+        recognition.onresult=e=>{
+          let interim="";
+          for(let i=e.resultIndex;i<e.results.length;i++){const part=e.results[i][0]?.transcript||"";if(e.results[i].isFinal)finalTranscript+=(finalTranscript?" ":"")+part;else interim+=part}
+          status.textContent=(finalTranscript+" "+interim).trim()||"Listening…";
+        };
+        recognition.onerror=e=>{listening=false;shouldSend=false;status.textContent=e.error==="not-allowed"?"Microphone permission was denied.":("Speech recognition error: "+e.error);setMic()};
+        recognition.onend=()=>{listening=false;setMic();if(shouldSend&&finalTranscript.trim()){const text=finalTranscript.trim();shouldSend=false;sendQuestion(text)}else if(!busy&&status.textContent==="Listening…")status.textContent="No speech detected. Try again or type below."};
+        recognition.start();
+      }catch(error){listening=false;status.textContent="Could not start the microphone. Check browser permission.";setMic()}
+    };
+  }else{
+    mic.disabled=true;mic.title="Speech recognition is not available in this browser. You can type a message and use spoken replies if your device supports them.";
+  }
+  send.onclick=()=>sendQuestion(input.value);
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendQuestion(input.value)}});
+  h.querySelector("#aamora-voice-read").onclick=()=>{if(latestAnswer)speak(latestAnswer);else toast("There is no answer to read yet")};
+  h.querySelector("#aamora-voice-stop").onclick=stopSpeaking;
+  language.onchange=()=>{if(listening)stopListening(false);stopSpeaking()};
+  const close=()=>{shouldSend=false;listening=false;try{recognition?.abort()}catch(_){}stopSpeaking();h.remove()};
+  h.querySelector("#aamora-voice-close").onclick=close;
+  h.querySelector("#aamora-voice-back").onclick=()=>{close();openAamoraAIHome()};
 }
 function openAamoraAIHome(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="aamora-ai-head"><span>AAMORA · INTELLIGENCE</span><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Welcome to AAMORA AI.</h2><p>Your own AI platform — built step by step.</p><small>Our long-term goal is to develop AAMORA-owned AI technology and infrastructure.</small></div>
   <div class="setting-group"><h4>Explore AAMORA AI</h4>
   <button class="setting-row" id="aamora-ai-assistant-open" type="button"><span class="si">✦</span><span class="st"><b>AI Assistant</b><small>General-purpose conversations · In development</small></span><span class="arr">›</span></button>
-  <div class="setting-row"><span class="si">🎙️</span><span class="st"><b>Voice AI</b><small>Talk naturally with AAMORA · In development</small></span><span class="arr">Soon</span></div>
+  <button class="setting-row" id="aamora-ai-voice-open" type="button"><span class="si">🎙️</span><span class="st"><b>Voice AI</b><small>Talk naturally with AAMORA · Preview</small></span><span class="arr">›</span></button>
   <div class="setting-row"><span class="si">🖼️</span><span class="st"><b>Image AI</b><small>Create and edit images · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Coding AI</b><small>Build and understand software · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">🧠</span><span class="st"><b>Personal AI</b><small>Your optional personal assistant · In development</small></span><span class="arr">Soon</span></div>
@@ -1586,6 +1661,7 @@ function openAamoraAIHome(){
   }
   h.querySelector("#aamora-ai-home-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-assistant-open").onclick=()=>{h.remove();openAamoraAIWorkspace()};
+  h.querySelector("#aamora-ai-voice-open").onclick=()=>{h.remove();openAamoraAIVoice()};
   h.querySelector("#aamora-ai-support-open").onclick=()=>{h.remove();openAamoraAIChat()};
 }
 function openAamoraAIAdmin(){

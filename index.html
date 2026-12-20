@@ -1887,6 +1887,25 @@ function openAamoraAIAdmin(){
     <button class="go alt" id="aamora-teacher-evaluate-run" type="button" disabled>Evaluate these answers</button>
     <div id="aamora-teacher-compare-results" aria-live="polite"></div>
   </div>
+  <div class="setting-group">
+    <h4>AAMORA AI Dataset Builder · Human-reviewed examples</h4>
+    <p class="setting-note">Only add content you have the right to use. New examples are saved as drafts. Approval is a separate, explicit admin decision; nothing is automatically added from teacher comparisons or evaluations.</p>
+    <label class="setting-note" for="aamora-dataset-question">Question / prompt</label>
+    <textarea id="aamora-dataset-question" rows="3" maxlength="4000" placeholder="Enter the original question"></textarea>
+    <label class="setting-note" for="aamora-dataset-answer">Reviewed answer</label>
+    <textarea id="aamora-dataset-answer" rows="5" maxlength="12000" placeholder="Paste the answer after checking it"></textarea>
+    <label class="setting-note" for="aamora-dataset-provider">Answer source</label>
+    <select id="aamora-dataset-provider"><option value="manual">Manual / AAMORA author</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="gpt">GPT</option><option value="custom">Other / custom</option></select>
+    <label class="setting-note" for="aamora-dataset-model">Source model (optional)</label>
+    <input id="aamora-dataset-model" maxlength="160" placeholder="Exact model ID if known">
+    <label class="setting-note" for="aamora-dataset-provenance">Provenance / verification notes</label>
+    <textarea id="aamora-dataset-provenance" rows="2" maxlength="2000" placeholder="Where did this come from? What did you verify?"></textarea>
+    <label class="setting-note" for="aamora-dataset-rights">Rights / permission basis</label>
+    <textarea id="aamora-dataset-rights" rows="2" maxlength="1000" placeholder="Explain why AAMORA is allowed to retain and use this example"></textarea>
+    <button class="go" id="aamora-dataset-save" type="button">Save as draft</button>
+    <div id="aamora-dataset-list" aria-live="polite"><p class="setting-note">Dataset drafts will appear here.</p></div>
+    <button class="go alt" id="aamora-dataset-refresh" type="button">Refresh dataset examples</button>
+  </div>
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
@@ -2080,6 +2099,55 @@ function openAamoraAIAdmin(){
     }catch(e){results.textContent=e.message||"Answer evaluation failed"}
     finally{button.disabled=false}
   };
+  const datasetList=h.querySelector("#aamora-dataset-list");
+  const loadDatasetExamples=async()=>{
+    datasetList.textContent="Loading dataset examples…";
+    try{
+      const data=await call({action:"list_dataset_examples",status:"all"});
+      datasetList.innerHTML="";
+      if(!data.examples?.length){datasetList.textContent="No curated examples yet.";return}
+      data.examples.forEach(example=>{
+        const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:12px 0";
+        const title=document.createElement("b");title.textContent=example.status.toUpperCase()+" · "+example.source_provider+(example.source_model?" · "+example.source_model:"");
+        const question=document.createElement("p");question.style.whiteSpace="pre-wrap";question.textContent="Q: "+example.question;
+        const answer=document.createElement("p");answer.style.cssText="white-space:pre-wrap";answer.textContent="A: "+example.answer;
+        const provenance=document.createElement("small");provenance.className="setting-note";provenance.textContent="Provenance: "+example.provenance_note+" · Rights: "+example.rights_basis;
+        card.append(title,question,answer,provenance);
+        if(example.status==="draft"){
+          const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;margin-top:10px";
+          const approve=document.createElement("button");approve.className="go";approve.type="button";approve.textContent="Approve";
+          const reject=document.createElement("button");reject.className="go alt";reject.type="button";reject.textContent="Reject";
+          approve.onclick=()=>reviewDatasetExample(example.id,"approved",approve,reject);
+          reject.onclick=()=>reviewDatasetExample(example.id,"rejected",approve,reject);
+          actions.append(approve,reject);card.append(actions);
+        }
+        datasetList.append(card);
+      });
+    }catch(e){datasetList.textContent=e.message||"Could not load dataset examples. Apply the dataset migration first."}
+  };
+  const reviewDatasetExample=async(id,status,approve,reject)=>{
+    approve.disabled=true;reject.disabled=true;
+    try{await call({action:"review_dataset_example",id,status});toast(status==="approved"?"Dataset example approved":"Dataset example rejected");await loadDatasetExamples()}
+    catch(e){toast(e.message||"Could not review example");approve.disabled=false;reject.disabled=false}
+  };
+  h.querySelector("#aamora-dataset-save").onclick=async()=>{
+    const button=h.querySelector("#aamora-dataset-save");button.disabled=true;
+    try{
+      await call({action:"save_dataset_example",
+        question:h.querySelector("#aamora-dataset-question").value,
+        answer:h.querySelector("#aamora-dataset-answer").value,
+        source_provider:h.querySelector("#aamora-dataset-provider").value,
+        source_model:h.querySelector("#aamora-dataset-model").value,
+        provenance_note:h.querySelector("#aamora-dataset-provenance").value,
+        rights_basis:h.querySelector("#aamora-dataset-rights").value});
+      toast("Dataset example saved as draft");
+      ["#aamora-dataset-question","#aamora-dataset-answer","#aamora-dataset-model","#aamora-dataset-provenance","#aamora-dataset-rights"].forEach(id=>h.querySelector(id).value="");
+      await loadDatasetExamples();
+    }catch(e){toast(e.message||"Could not save dataset draft")}
+    finally{button.disabled=false}
+  };
+  h.querySelector("#aamora-dataset-refresh").onclick=loadDatasetExamples;
+  loadDatasetExamples();
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
   const load=async()=>{

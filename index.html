@@ -1879,6 +1879,13 @@ function openAamoraAIAdmin(){
     <button class="go" id="aamora-ai-teacher-save" type="button">Save teacher model</button>
     <p class="setting-note">Supported provider labels are metadata only. Gemini, Claude and GPT API adapters, connectivity checks, dataset generation and model training are not connected yet.</p>
   </div>
+  <div class="setting-group">
+    <h4>Multi-Teacher Intelligence · Compare Answers</h4>
+    <p class="setting-note">Send one prompt to enabled Gemini, Claude and GPT teachers in parallel. Their answers are returned separately for human review; no answer is automatically trusted or added to training data.</p>
+    <textarea id="aamora-teacher-compare-prompt" rows="3" maxlength="4000" placeholder="Enter a question for the enabled teacher models"></textarea>
+    <button class="go" id="aamora-teacher-compare-run" type="button">Ask all enabled teachers</button>
+    <div id="aamora-teacher-compare-results" aria-live="polite"></div>
+  </div>
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
@@ -2026,6 +2033,25 @@ function openAamoraAIAdmin(){
       toast("Teacher model saved. Add its API key as a server-side secret before enabling.");
       await loadTeachers();
     }catch(e){toast(e.message||"Could not save teacher model")}
+    finally{button.disabled=false}
+  };
+  h.querySelector("#aamora-teacher-compare-run").onclick=async()=>{
+    const button=h.querySelector("#aamora-teacher-compare-run");
+    const prompt=h.querySelector("#aamora-teacher-compare-prompt").value.trim();
+    const results=h.querySelector("#aamora-teacher-compare-results");
+    if(!prompt){toast("Enter a question first");return}
+    button.disabled=true;results.textContent="Asking enabled teacher models…";
+    try{
+      const data=await call({action:"compare_teachers",prompt});
+      results.innerHTML="";
+      (data.results||[]).forEach(item=>{
+        const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:12px 0";
+        const heading=document.createElement("b");heading.textContent=item.display_name+" · "+item.status+(item.latency_ms!=null?" · "+item.latency_ms+" ms":"");
+        const answer=document.createElement("p");answer.style.cssText="white-space:pre-wrap;margin:8px 0 0";answer.textContent=item.answer||"No answer returned.";
+        card.append(heading,answer);results.append(card);
+      });
+      const note=document.createElement("p");note.className="setting-note";note.textContent=data.notice||"Review answers independently. No training data was saved.";results.append(note);
+    }catch(e){results.textContent=e.message||"Teacher comparison failed"}
     finally{button.disabled=false}
   };
   const overview=h.querySelector("#aamora-ai-admin-overview");

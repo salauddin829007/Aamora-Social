@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
         !validText(body.customer_postcode, 20)) {
       return json({ error: "Enter your name, phone, address, city and postcode." }, 400);
     }
-    if (!user.email) return json({ error: "A verified email address is required for checkout." }, 400);
+    if (!user.email || !user.email_confirmed_at) return json({ error: "Please verify your email address before checkout." }, 400);
 
     const { data: plan, error: planError } = await admin.from("aamora_ai_plans")
       .select("plan_key,display_name,monthly_price_bdt,yearly_price_bdt,is_sellable,currency")

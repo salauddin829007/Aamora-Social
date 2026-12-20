@@ -121,7 +121,7 @@ async function enterMeeting(host,room,podcastMode){
   ch=sb.channel(topic,{config:{broadcast:{self:false},presence:{key:clientId}}});
   ch.on("presence",{event:"sync"},syncParticipants);
   ch.on("presence",{event:"join"},syncParticipants);
-  ch.on("presence",{event:"leave"},({leftPresences})=>{for(const p of leftPresences||[])if(p.client_id)removePeer(p.client_id);syncParticipants()});
+  ch.on("presence",{event:"leave"},({leftPresences})=>{const left=Array.isArray(leftPresences)?leftPresences:Object.values(leftPresences||{}).flat();for(const p of left)if(p.client_id)removePeer(p.client_id);syncParticipants()});
   ch.on("broadcast",{event:"signal"},async({payload:p})=>{
    if(closed||!p||p.to!==clientId||!p.from)return;
    try{

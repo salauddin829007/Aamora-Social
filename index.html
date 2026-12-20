@@ -1640,6 +1640,7 @@ function openAamoraAIVoice(){
   language.onchange=()=>{if(listening)stopListening(false);stopSpeaking()};
   const close=()=>{shouldSend=false;listening=false;try{recognition?.abort()}catch(_){}stopSpeaking();h.remove()};
   h.querySelector("#aamora-voice-close").onclick=close;
+  h.addEventListener("click",e=>{if(e.target===h)close()});
   h.querySelector("#aamora-voice-back").onclick=()=>{close();openAamoraAIHome()};
 }
 function openAamoraAIHome(){

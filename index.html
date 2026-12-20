@@ -1451,9 +1451,65 @@ function openAamoraAIHome(){
   </div>
   <div class="setting-group"><h4>Available now</h4><p class="setting-note">The existing AAMORA AI Support Assistant can help with AAMORA Social questions. It is separate from the future general-purpose AI platform.</p><button class="go" id="aamora-ai-support-open">✦ Open AAMORA Social Support AI</button></div>
   <button class="go alt" id="aamora-ai-home-close">Close</button>`);
+  if(prof?.is_admin===true){
+    h.querySelector("#aamora-ai-home-close").insertAdjacentHTML("beforebegin",'<button class="go alt" id="aamora-ai-admin-open" style="margin-bottom:10px">⚙ AAMORA AI Admin Control Center</button>');
+    h.querySelector("#aamora-ai-admin-open").onclick=()=>{h.remove();openAamoraAIAdmin()};
+  }
   h.querySelector("#aamora-ai-home-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-assistant-open").onclick=()=>{h.remove();openAamoraAIWorkspace()};
   h.querySelector("#aamora-ai-support-open").onclick=()=>{h.remove();openAamoraAIChat()};
+}
+function openAamoraAIAdmin(){
+  if(!me||prof?.is_admin!==true)return toast("Administrator access required");
+  const h=sheet(`<div class="settings-head"><h2>⚙ AAMORA AI Admin</h2><button class="settings-close" id="aamora-ai-admin-close">×</button></div>
+  <p class="setting-note">Manage AAMORA AI request limits and user plans. Changes are checked by the secure server.</p>
+  <div id="aamora-ai-admin-overview" class="setting-group"><p class="setting-note">Loading usage overview…</p></div>
+  <div class="setting-group"><h4>Daily request limits</h4>
+    <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
+    <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
+    <button class="go" id="aamora-ai-save-limits">Save plan limits</button>
+  </div>
+  <div class="setting-group"><h4>Assign a user plan</h4>
+    <input id="aamora-ai-user-id" placeholder="User UUID" autocomplete="off">
+    <select id="aamora-ai-user-plan"><option value="free">Free</option><option value="pro">Pro</option></select>
+    <button class="go alt" id="aamora-ai-assign-plan">Assign plan</button>
+  </div>
+  <p class="setting-note">Paid subscription verification and automated billing are not connected yet. Assigning Pro here is a manual admin action.</p>`);
+  h.querySelector("#aamora-ai-admin-close").onclick=()=>h.remove();
+  const overview=h.querySelector("#aamora-ai-admin-overview");
+  const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
+  const load=async()=>{
+    overview.innerHTML='<p class="setting-note">Loading usage overview…</p>';
+    try{
+      const data=await call({action:"overview"});
+      overview.innerHTML='<h4>Today’s usage (UTC)</h4><div class="setting-row"><span class="st"><b>'+Number(data.requests_today||0).toLocaleString()+' requests</b><small>'+Number(data.active_users_today||0).toLocaleString()+' users used AAMORA AI today</small></span></div>';
+      for(const plan of data.plans||[]){
+        const input=h.querySelector(plan.plan_key==="free"?"#aamora-ai-free-limit":"#aamora-ai-pro-limit");
+        if(input)input.value=plan.daily_request_limit;
+      }
+    }catch(e){overview.innerHTML='<p class="setting-note">Could not load: '+esc(e.message||"Admin service unavailable")+'</p>'}
+  };
+  h.querySelector("#aamora-ai-save-limits").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-save-limits");button.disabled=true;
+    try{
+      for(const plan of [{plan_key:"free",id:"#aamora-ai-free-limit"},{plan_key:"pro",id:"#aamora-ai-pro-limit"}]){
+        const value=Number(h.querySelector(plan.id).value);
+        if(!Number.isInteger(value)||value<1||value>100000)throw new Error("Daily limit must be from 1 to 100,000.");
+        await call({action:"update_plan",plan_key:plan.plan_key,daily_request_limit:value});
+      }
+      toast("AAMORA AI plan limits updated");await load();
+    }catch(e){toast(e.message||"Could not save limits")}
+    finally{button.disabled=false}
+  };
+  h.querySelector("#aamora-ai-assign-plan").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-assign-plan"),userId=h.querySelector("#aamora-ai-user-id").value.trim(),planKey=h.querySelector("#aamora-ai-user-plan").value;
+    if(!userId)return toast("Enter the user's UUID");
+    button.disabled=true;
+    try{await call({action:"assign_plan",user_id:userId,plan_key:planKey});toast("User plan assigned")}
+    catch(e){toast(e.message||"Could not assign plan")}
+    finally{button.disabled=false}
+  };
+  load();
 }
 function openAamoraAIChat(){
   if(!me)return toast("Please log in first");

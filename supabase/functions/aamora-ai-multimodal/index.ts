@@ -135,6 +135,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not securely read the uploaded images." }, 500);
     }
 
+    // Remove private temporary uploads after reading them into memory.
+    await admin.storage.from(BUCKET).remove(paths);
+
     const { data: quota, error: quotaError } = await userClient.rpc("aamora_ai_consume_quota");
     if (quotaError || !quota || typeof quota.allowed !== "boolean") return json({ error: "AAMORA AI usage control is temporarily unavailable." }, 503);
     if (!quota.allowed) return json({ error: "Your daily AAMORA AI request limit has been reached.", code: "DAILY_QUOTA_EXCEEDED", quota }, 429);

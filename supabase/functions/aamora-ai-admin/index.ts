@@ -221,6 +221,56 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "server_metrics_check") {
+      // Server-side collector: browser never receives the metrics-agent URL or token.
+      const metricsUrl = Deno.env.get("AAMORA_METRICS_URL") ?? "";
+      const metricsToken = Deno.env.get("AAMORA_METRICS_TOKEN") ?? "";
+      if (!metricsUrl || metricsToken.length < 32) {
+        return json({ success: true, configured: false, message: "Host metrics agent is not configured. Set AAMORA_METRICS_URL and a 32+ character AAMORA_METRICS_TOKEN." });
+      }
+      let endpoint: URL;
+      try { endpoint = new URL(metricsUrl); } catch {
+        return json({ success: true, configured: true, healthy: false, message: "Metrics agent URL is invalid." });
+      }
+      if (endpoint.protocol !== "https:") {
+        return json({ success: true, configured: true, healthy: false, message: "Metrics agent URL must use HTTPS." });
+      }
+      endpoint.search = "";
+      endpoint.hash = "";
+      const controller = new AbortController();
+      const started = Date.now();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      let upstream: Response;
+      try {
+        upstream = await fetch(endpoint, { headers: { Authorization: `Bearer ${metricsToken}`, Accept: "application/json" }, signal: controller.signal });
+      } catch (error) {
+        const timedOut = error instanceof DOMException && error.name === "AbortError";
+        return json({ success: true, configured: true, healthy: false, latency_ms: Date.now() - started,
+          message: timedOut ? "Metrics agent timed out after 6 seconds." : "Could not reach the metrics agent." });
+      } finally { clearTimeout(timeout); }
+      const latencyMs = Date.now() - started;
+      if (!upstream.ok) return json({ success: true, configured: true, healthy: false, latency_ms: latencyMs,
+        message: upstream.status === 401 || upstream.status === 403 ? "Metrics agent authentication failed." : "Metrics agent returned an HTTP error." });
+      const raw = await upstream.json().catch(() => null);
+      if (!raw || raw.schema_version !== 1 || !raw.disk_root || !raw.gpu || !Array.isArray(raw.gpu.devices)) {
+        return json({ success: true, configured: true, healthy: false, latency_ms: latencyMs, message: "Metrics agent returned an unsupported payload." });
+      }
+      // Explicit allowlist: no arbitrary host-provided fields are forwarded to the admin UI.
+      const finite = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
+      const memory = raw.memory && typeof raw.memory === "object" ? raw.memory : {};
+      const disk = raw.disk_root;
+      const devices = raw.gpu.devices.slice(0, 16).map((g: Record<string, unknown>) => ({
+        index: finite(g.index), name: typeof g.name === "string" ? g.name.slice(0, 100) : "GPU",
+        utilization_percent: finite(g.utilization_percent), memory_total_mb: finite(g.memory_total_mb),
+        memory_used_mb: finite(g.memory_used_mb), temperature_c: finite(g.temperature_c), power_draw_w: finite(g.power_draw_w),
+      }));
+      return json({ success: true, configured: true, healthy: true, latency_ms: latencyMs,
+        timestamp: finite(raw.timestamp), uptime_seconds: finite(raw.uptime_seconds), cpu_count: finite(raw.cpu_count),
+        memory: { total_bytes: finite(memory.total_bytes), used_bytes: finite(memory.used_bytes), available_bytes: finite(memory.available_bytes), used_percent: finite(memory.used_percent) },
+        disk_root: { total_bytes: finite(disk.total_bytes), used_bytes: finite(disk.used_bytes), free_bytes: finite(disk.free_bytes), used_percent: finite(disk.used_percent) },
+        gpu: { available: raw.gpu.available === true, devices } });
+    }
+
     if (action === "model_status") {
       // Report configuration presence only. Never return the private endpoint or API key.
       const inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL") ?? "";

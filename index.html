@@ -1890,6 +1890,17 @@ function openAamoraAIAdmin(){
   <div class="setting-group">
     <h4>AAMORA AI Dataset Builder · Human-reviewed examples</h4>
     <p class="setting-note">Only add content you have the right to use. New examples are saved as drafts. Approval is a separate, explicit admin decision; nothing is automatically added from teacher comparisons or evaluations.</p>
+    <label class="setting-note" for="aamora-dataset-version">Dataset version</label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select id="aamora-dataset-version" style="flex:1;min-width:180px"><option value="">Loading versions…</option></select>
+      <button class="go alt" id="aamora-dataset-version-create" type="button">Create version</button>
+    </div>
+    <label class="setting-note" for="aamora-dataset-split">Dataset split</label>
+    <select id="aamora-dataset-split"><option value="train">Training</option><option value="validation">Validation</option><option value="test">Test</option></select>
+    <label class="setting-note" for="aamora-dataset-quality-score">Manual quality score (optional)</label>
+    <select id="aamora-dataset-quality-score"><option value="">Not scored</option><option value="1">1 · Poor</option><option value="2">2 · Needs work</option><option value="3">3 · Acceptable</option><option value="4">4 · Good</option><option value="5">5 · Excellent</option></select>
+    <label class="setting-note" for="aamora-dataset-quality-note">Quality review note (optional)</label>
+    <textarea id="aamora-dataset-quality-note" rows="2" maxlength="1000" placeholder="Why is this example suitable for the dataset?"></textarea>
     <label class="setting-note" for="aamora-dataset-question">Question / prompt</label>
     <textarea id="aamora-dataset-question" rows="3" maxlength="4000" placeholder="Enter the original question"></textarea>
     <label class="setting-note" for="aamora-dataset-answer">Reviewed answer</label>
@@ -2108,7 +2119,7 @@ function openAamoraAIAdmin(){
       if(!data.examples?.length){datasetList.textContent="No curated examples yet.";return}
       data.examples.forEach(example=>{
         const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:12px 0";
-        const title=document.createElement("b");title.textContent=example.status.toUpperCase()+" · "+example.source_provider+(example.source_model?" · "+example.source_model:"");
+        const title=document.createElement("b");title.textContent=example.status.toUpperCase()+" · v"+(example.version_number||"—")+" · "+String(example.split||"train").toUpperCase()+" · "+example.source_provider+(example.source_model?" · "+example.source_model:"")+(example.quality_score?" · Quality "+example.quality_score+"/5":"");
         const question=document.createElement("p");question.style.whiteSpace="pre-wrap";question.textContent="Q: "+example.question;
         const answer=document.createElement("p");answer.style.cssText="white-space:pre-wrap";answer.textContent="A: "+example.answer;
         const provenance=document.createElement("small");provenance.className="setting-note";provenance.textContent="Provenance: "+example.provenance_note+" · Rights: "+example.rights_basis;
@@ -2139,7 +2150,11 @@ function openAamoraAIAdmin(){
         source_provider:h.querySelector("#aamora-dataset-provider").value,
         source_model:h.querySelector("#aamora-dataset-model").value,
         provenance_note:h.querySelector("#aamora-dataset-provenance").value,
-        rights_basis:h.querySelector("#aamora-dataset-rights").value});
+        rights_basis:h.querySelector("#aamora-dataset-rights").value,
+        dataset_version_id:datasetVersionSelect.value,
+        split:h.querySelector("#aamora-dataset-split").value,
+        quality_score:h.querySelector("#aamora-dataset-quality-score").value||null,
+        quality_note:h.querySelector("#aamora-dataset-quality-note").value});
       toast("Dataset example saved as draft");
       ["#aamora-dataset-question","#aamora-dataset-answer","#aamora-dataset-model","#aamora-dataset-provenance","#aamora-dataset-rights"].forEach(id=>h.querySelector(id).value="");
       await loadDatasetExamples();
@@ -2150,6 +2165,31 @@ function openAamoraAIAdmin(){
   loadDatasetExamples();
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
+  const datasetVersionSelect=h.querySelector("#aamora-dataset-version");
+  const loadDatasetVersions=async()=>{
+    try{
+      const data=await call({action:"list_dataset_versions"});
+      datasetVersionSelect.innerHTML="";
+      (data.versions||[]).forEach(version=>{
+        const option=document.createElement("option");
+        option.value=version.id;
+        option.textContent="v"+version.version_number+" · "+version.label+" ("+version.status+")";
+        datasetVersionSelect.append(option);
+      });
+      if(!datasetVersionSelect.options.length){
+        const option=document.createElement("option");option.value="";option.textContent="No dataset version";datasetVersionSelect.append(option);
+      }
+    }catch(e){datasetVersionSelect.innerHTML="<option value=''>Version service unavailable</option>";toast(e.message||"Could not load dataset versions")}
+  };
+  h.querySelector("#aamora-dataset-version-create").onclick=async()=>{
+    const label=window.prompt("Name this dataset version:");
+    if(!label||!label.trim())return;
+    const button=h.querySelector("#aamora-dataset-version-create");button.disabled=true;
+    try{await call({action:"create_dataset_version",label:label.trim()});await loadDatasetVersions();toast("New dataset version created")}
+    catch(e){toast(e.message||"Could not create dataset version")}
+    finally{button.disabled=false}
+  };
+
   const load=async()=>{
     overview.innerHTML='<p class="setting-note">Loading usage overview…</p>';
     try{
@@ -2181,6 +2221,7 @@ function openAamoraAIAdmin(){
     catch(e){toast(e.message||"Could not assign plan")}
     finally{button.disabled=false}
   };
+  loadDatasetVersions();
   load();
   refreshModelStatus();
   loadModels();

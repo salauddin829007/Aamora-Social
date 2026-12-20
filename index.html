@@ -5007,7 +5007,7 @@ async function paintStrip(){
  a2.insertAdjacentElement("afterend",sec);tick()}
 let obT=null;
 const ob=new MutationObserver(()=>{clearTimeout(obT);obT=setTimeout(paintStrip,120)});
-function startOb(){const v=document.getElementById("view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(startOb,500)}
+function startOb(){const v=document.getElementById("app");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(startOb,500)}
 startOb();
 
 /* ===== quick date chips in the composer ===== */
@@ -5385,7 +5385,7 @@ function paintStrip(){
  anchor.insertAdjacentElement("afterend",sec);
 }
 let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});
-(function start(){const v=q("#view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})();
+(function start(){const v=document.getElementById("app");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})(); /* observe stable #app: #view is rebuilt by start(), which silently detached the old observer */
 })();
 </script>
 <script>
@@ -5568,7 +5568,7 @@ function paintStrip(){
   anchor.insertAdjacentElement("afterend",sec);
 }
 let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});
-(function start(){const v=q("#view");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})();
+(function start(){const v=document.getElementById("app");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})(); /* observe stable #app: #view is rebuilt by start(), which silently detached the old observer */
 window.AamoraDeck={open,pick,load};
 })();
 </script>

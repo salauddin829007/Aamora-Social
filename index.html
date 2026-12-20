@@ -1824,6 +1824,7 @@ function openAamoraAIHome(){
   <div class="setting-row"><span class="si">🧠</span><span class="st"><b>Personal AI</b><small>Your optional personal assistant · In development</small></span><span class="arr">Soon</span></div>
   <div class="setting-row"><span class="si">🌐</span><span class="st"><b>Website & App Builder</b><small>Create digital products with AI · In development</small></span><span class="arr">Soon</span></div>
   </div>
+  <div class="setting-group"><h4>Plans & Subscription</h4><p class="setting-note">Choose a monthly or yearly plan and pay securely through supported payment channels.</p><button class="go" id="aamora-ai-subscription-open" type="button">View Plans & Upgrade</button></div>
   <div class="setting-group"><h4>Available now</h4><p class="setting-note">The existing AAMORA AI Support Assistant can help with AAMORA Social questions. It is separate from the future general-purpose AI platform.</p><button class="go" id="aamora-ai-support-open">✦ Open AAMORA Social Support AI</button></div>
   <button class="go alt" id="aamora-ai-home-close">Close</button>`);
   if(prof?.is_admin===true){
@@ -1831,10 +1832,76 @@ function openAamoraAIHome(){
     h.querySelector("#aamora-ai-admin-open").onclick=()=>{h.remove();openAamoraAIAdmin()};
   }
   h.querySelector("#aamora-ai-home-close").onclick=()=>h.remove();
+  h.querySelector("#aamora-ai-subscription-open").onclick=()=>{h.remove();openAamoraAISubscription()};
   h.querySelector("#aamora-ai-assistant-open").onclick=()=>{h.remove();openAamoraAIWorkspace()};
   h.querySelector("#aamora-ai-voice-open").onclick=()=>{h.remove();openAamoraAIVoice()};
   h.querySelector("#aamora-ai-support-open").onclick=()=>{h.remove();openAamoraAIChat()};
 }
+
+async function openAamoraAISubscription(){
+  if(!me)return toast("Please log in first");
+  const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · BILLING</span><h2 style="margin:5px 0 0">Plans & Subscription</h2></div><button class="settings-close" id="aamora-billing-close" aria-label="Close">×</button></div>
+  <div id="aamora-billing-current" class="setting-group"><p class="setting-note">Loading your current plan…</p></div>
+  <div class="setting-group"><h4>Choose your plan</h4>
+    <label class="setting-note" for="aamora-billing-plan">Plan</label>
+    <select id="aamora-billing-plan"><option value="pro">Pro</option><option value="ultra">Ultra</option></select>
+    <label class="setting-note" for="aamora-billing-period">Billing period</label>
+    <select id="aamora-billing-period"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+    <div id="aamora-billing-price" class="setting-row"><span class="st"><b>Loading price…</b><small>BDT</small></span></div>
+  </div>
+  <div class="setting-group"><h4>Billing details</h4>
+    <label class="setting-note" for="aamora-billing-name">Full name</label><input id="aamora-billing-name" maxlength="100" autocomplete="name" placeholder="Your full name" required>
+    <label class="setting-note" for="aamora-billing-phone">Mobile number</label><input id="aamora-billing-phone" maxlength="30" autocomplete="tel" placeholder="01XXXXXXXXX" required>
+    <label class="setting-note" for="aamora-billing-address">Address</label><input id="aamora-billing-address" maxlength="180" autocomplete="street-address" placeholder="Street / area" required>
+    <label class="setting-note" for="aamora-billing-city">City</label><input id="aamora-billing-city" maxlength="80" autocomplete="address-level2" placeholder="City" required>
+    <label class="setting-note" for="aamora-billing-postcode">Postcode</label><input id="aamora-billing-postcode" maxlength="20" autocomplete="postal-code" placeholder="Postcode" required>
+  </div>
+  <div class="setting-group"><h4>Payment methods</h4><p class="setting-note">SSLCOMMERZ hosted checkout · bKash · Nagad · Visa · Mastercard and other channels enabled on the merchant account.</p></div>
+  <button class="go" id="aamora-billing-pay" type="button" disabled>Continue to secure payment</button>
+  <p id="aamora-billing-message" class="setting-note" aria-live="polite">Loading available plans…</p>
+  <button class="go alt" id="aamora-billing-back" type="button">Back</button>`);
+  h.querySelector("#aamora-billing-close").onclick=()=>h.remove();
+  h.querySelector("#aamora-billing-back").onclick=()=>{h.remove();openAamoraAIHome()};
+  const message=h.querySelector("#aamora-billing-message"),pay=h.querySelector("#aamora-billing-pay"),price=h.querySelector("#aamora-billing-price");
+  let plans=[];
+  const billingCall=async(body)=>{
+    const {data,error}=await sb.functions.invoke("aamora-ai-billing",{body});
+    if(error)throw new Error(error.message||"Billing service unavailable");
+    if(data?.error)throw new Error(data.error);
+    return data;
+  };
+  const renderPrice=()=>{
+    const key=h.querySelector("#aamora-billing-plan").value,period=h.querySelector("#aamora-billing-period").value;
+    const plan=plans.find(p=>p.plan_key===key),amount=plan?(period==="monthly"?plan.monthly_price_bdt:plan.yearly_price_bdt):null;
+    const enabled=!!plan?.is_sellable&&Number(amount)>0;
+    price.innerHTML='<span class="st"><b>'+ (enabled?'৳'+Number(amount).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price not available yet') +'</b><small>'+ (period==='monthly'?'Billed monthly':'Billed yearly') +'</small></span>';
+    pay.disabled=!enabled;
+    if(!enabled)message.textContent="Subscription prices are not configured yet. Checkout will open after AAMORA enables the plan.";
+    else message.textContent="You will be redirected to SSLCOMMERZ secure checkout. Your plan activates only after server-side payment verification.";
+  };
+  h.querySelector("#aamora-billing-plan").onchange=renderPrice;
+  h.querySelector("#aamora-billing-period").onchange=renderPrice;
+  try{
+    const [planData,subscriptionData]=await Promise.all([billingCall({action:"list_plans"}),billingCall({action:"get_subscription"})]);
+    plans=planData.plans||[];
+    const current=subscriptionData.subscription||{plan_key:"free",status:"active"};
+    h.querySelector("#aamora-billing-current").innerHTML='<h4>Your current plan</h4><div class="setting-row"><span class="st"><b>'+esc(String(current.plan_key||"free").toUpperCase())+'</b><small>'+ (current.valid_until?'Valid until '+esc(new Date(current.valid_until).toLocaleString()):'No paid expiry') +'</small></span></div>';
+    renderPrice();
+  }catch(e){message.textContent=e.message||"Could not load subscription information";}
+  pay.onclick=async()=>{
+    const planKey=h.querySelector("#aamora-billing-plan").value,period=h.querySelector("#aamora-billing-period").value;
+    const customer_name=h.querySelector("#aamora-billing-name").value.trim(),customer_phone=h.querySelector("#aamora-billing-phone").value.trim(),customer_address=h.querySelector("#aamora-billing-address").value.trim(),customer_city=h.querySelector("#aamora-billing-city").value.trim(),customer_postcode=h.querySelector("#aamora-billing-postcode").value.trim();
+    if(!customer_name||!customer_phone||!customer_address||!customer_city||!customer_postcode){message.textContent="Please complete all billing details.";return}
+    pay.disabled=true;pay.textContent="Creating secure checkout…";
+    try{
+      const result=await billingCall({action:"create_checkout",plan_key:planKey,billing_period:period,customer_name,customer_phone,customer_address,customer_city,customer_postcode});
+      if(!result.gateway_url)throw new Error("Payment gateway did not return a checkout link.");
+      message.textContent="Opening secure payment page…";
+      location.assign(result.gateway_url);
+    }catch(e){message.textContent=e.message||"Could not start payment.";pay.disabled=false;pay.textContent="Continue to secure payment"}
+  };
+}
+
 function openAamoraAIAdmin(){
   if(!me||prof?.is_admin!==true)return toast("Administrator access required");
   const h=sheet(`<div class="settings-head"><h2>⚙ AAMORA AI Admin</h2><button class="settings-close" id="aamora-ai-admin-close">×</button></div>

@@ -123,6 +123,104 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, default_model_key: modelKey });
     }
 
+    if (action === "model_health_check") {
+      // A live, bounded probe of the configured OpenAI-compatible model server.
+      // Only the server calls the private endpoint; no URL or credential is returned.
+      const [{ data: defaultModel, error: registryError }, { data: registryRows, error: rowsError }] = await Promise.all([
+        adminClient.from("aamora_ai_model_registry")
+          .select("model_key,display_name,served_model_name,endpoint_secret_name,api_key_secret_name")
+          .eq("enabled", true).eq("is_default", true).maybeSingle(),
+        adminClient.from("aamora_ai_model_registry").select("model_key").limit(1),
+      ]);
+      if (registryError || rowsError) return json({ error: "Could not read the private model registry." }, 503);
+      const registryHasEntries = Boolean(registryRows?.length);
+      const inferenceUrl = defaultModel
+        ? (Deno.env.get(defaultModel.endpoint_secret_name) ?? "")
+        : registryHasEntries ? "" : (Deno.env.get("AAMORA_INFERENCE_URL") ?? "");
+      const inferenceKey = defaultModel
+        ? (Deno.env.get(defaultModel.api_key_secret_name) ?? "")
+        : registryHasEntries ? "" : (Deno.env.get("AAMORA_INFERENCE_API_KEY") ?? "");
+      const servedModel = defaultModel
+        ? defaultModel.served_model_name
+        : registryHasEntries ? "" : (Deno.env.get("AAMORA_INFERENCE_MODEL") ?? "");
+      if (!inferenceUrl || !inferenceKey || !servedModel) {
+        return json({ success: true, health: "not_configured", healthy: false, checked_at: new Date().toISOString(),
+          message: "No enabled default model and complete server-side credentials are configured." });
+      }
+
+      let endpoint: URL;
+      try {
+        endpoint = new URL(inferenceUrl);
+      } catch {
+        return json({ success: true, health: "invalid_endpoint", healthy: false, checked_at: new Date().toISOString(),
+          message: "The configured inference endpoint is not a valid URL." });
+      }
+      if (endpoint.protocol !== "https:") {
+        return json({ success: true, health: "invalid_endpoint", healthy: false, checked_at: new Date().toISOString(),
+          message: "The configured inference endpoint must use HTTPS." });
+      }
+
+      // The gateway endpoint is /v1/chat/completions. Probe its sibling /v1/models route.
+      endpoint.search = "";
+      endpoint.hash = "";
+      if (/\/chat\/completions\/?$/.test(endpoint.pathname)) {
+        endpoint.pathname = endpoint.pathname.replace(/\/chat\/completions\/?$/, "/models");
+      } else if (/\/v1\/?$/.test(endpoint.pathname)) {
+        endpoint.pathname = endpoint.pathname.replace(/\/?$/, "/models");
+      } else {
+        return json({ success: true, health: "unsupported_endpoint", healthy: false, checked_at: new Date().toISOString(),
+          message: "Use an OpenAI-compatible /v1/chat/completions endpoint to enable model health checks." });
+      }
+
+      const controller = new AbortController();
+      const started = Date.now();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      let upstream: Response;
+      try {
+        upstream = await fetch(endpoint, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${inferenceKey}`, Accept: "application/json" },
+          signal: controller.signal,
+        });
+      } catch (error) {
+        const timedOut = error instanceof DOMException && error.name === "AbortError";
+        return json({ success: true, health: timedOut ? "timeout" : "unreachable", healthy: false,
+          latency_ms: Date.now() - started, checked_at: new Date().toISOString(),
+          message: timedOut ? "Inference server did not respond within 8 seconds." : "Could not reach the inference server." });
+      } finally {
+        clearTimeout(timeout);
+      }
+      const latencyMs = Date.now() - started;
+      if (!upstream.ok) {
+        return json({ success: true, health: "http_error", healthy: false, http_status: upstream.status,
+          latency_ms: latencyMs, checked_at: new Date().toISOString(),
+          message: upstream.status === 401 || upstream.status === 403
+            ? "The inference server rejected its configured credential."
+            : "The inference server health endpoint returned an error." });
+      }
+      const payload = await upstream.json().catch(() => null);
+      const modelIds = Array.isArray(payload?.data)
+        ? payload.data.map((entry: Record<string, unknown>) => String(entry?.id ?? ""))
+        : [];
+      if (!modelIds.length) {
+        return json({ success: true, health: "invalid_response", healthy: false, latency_ms: latencyMs,
+          checked_at: new Date().toISOString(), message: "The model server responded, but did not return a valid model list." });
+      }
+      const modelLoaded = modelIds.includes(servedModel);
+      return json({
+        success: true,
+        health: modelLoaded ? "healthy" : "model_mismatch",
+        healthy: modelLoaded,
+        model_loaded: modelLoaded,
+        model: defaultModel?.display_name ?? servedModel,
+        latency_ms: latencyMs,
+        checked_at: new Date().toISOString(),
+        message: modelLoaded
+          ? "Inference endpoint responded and the configured model is listed as available."
+          : "The server is reachable, but the configured served model was not found in its model list.",
+      });
+    }
+
     if (action === "model_status") {
       // Report configuration presence only. Never return the private endpoint or API key.
       const inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL") ?? "";

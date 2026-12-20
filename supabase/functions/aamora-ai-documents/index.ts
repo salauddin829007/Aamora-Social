@@ -79,6 +79,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
 
+    if (body.action === "delete_upload") {
+      const path = body.path;
+      if (typeof path !== "string" || !path.startsWith(authData.user.id + "/") || path.includes("..")) return json({ error: "Invalid document path." }, 400);
+      const { error } = await admin.storage.from(BUCKET).remove([path]);
+      if (error) return json({ error: "Could not remove the temporary document." }, 503);
+      return json({ success: true });
+    }
+
     if (body.action === "create_upload") {
       const mime = String(body.mime_type ?? "").toLowerCase();
       if (!ALLOWED.has(mime)) return json({ error: "Choose a PDF, DOCX or TXT file." }, 415);

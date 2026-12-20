@@ -297,6 +297,86 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (action === "compare_teachers") {
+      const prompt = String(body?.prompt ?? "").trim();
+      if (!prompt || prompt.length > 4000) {
+        return json({ error: "Enter a question between 1 and 4,000 characters." }, 400);
+      }
+      const { data: teachers, error } = await adminClient.from("aamora_ai_teacher_registry")
+        .select("teacher_key,provider_kind,display_name,model_id,api_key_secret_name")
+        .eq("enabled", true).in("provider_kind", ["gemini", "claude", "gpt"]).limit(6);
+      if (error) return json({ error: "Could not load teacher registry." }, 503);
+      if (!teachers?.length) return json({ error: "No enabled supported teacher models are configured." }, 409);
+
+      const askTeacher = async (teacher: {
+        teacher_key: string; provider_kind: string; display_name: string;
+        model_id: string; api_key_secret_name: string;
+      }) => {
+        const apiKey = Deno.env.get(teacher.api_key_secret_name) ?? "";
+        if (!apiKey) return { teacher_key: teacher.teacher_key, display_name: teacher.display_name,
+          status: "not_configured", answer: null };
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        const started = Date.now();
+        try {
+          let response: Response;
+          if (teacher.provider_kind === "gemini") {
+            response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
+              encodeURIComponent(teacher.model_id) + ":generateContent", {
+              method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: { maxOutputTokens: 1200 } }), signal: controller.signal,
+            });
+          } else if (teacher.provider_kind === "claude") {
+            response = await fetch("https://api.anthropic.com/v1/messages", {
+              method: "POST", headers: { "Content-Type": "application/json", "x-api-key": apiKey,
+                "anthropic-version": "2026-01-01" },
+              body: JSON.stringify({ model: teacher.model_id, max_tokens: 1200,
+                messages: [{ role: "user", content: prompt }] }), signal: controller.signal,
+            });
+          } else {
+            response = await fetch("https://api.openai.com/v1/responses", {
+              method: "POST", headers: { "Content-Type": "application/json",
+                "Authorization": "Bearer " + apiKey },
+              body: JSON.stringify({ model: teacher.model_id, input: prompt, max_output_tokens: 1200 }),
+              signal: controller.signal,
+            });
+          }
+          if (!response.ok) return { teacher_key: teacher.teacher_key, display_name: teacher.display_name,
+            status: response.status === 429 ? "rate_limited" : response.status === 401 || response.status === 403
+              ? "authentication_error" : "provider_error", answer: null, latency_ms: Date.now() - started };
+          const payload = await response.json();
+          let answer = "";
+          if (teacher.provider_kind === "gemini") {
+            answer = Array.isArray(payload?.candidates?.[0]?.content?.parts)
+              ? payload.candidates[0].content.parts.map((p: { text?: string }) => p.text ?? "").join("") : "";
+          } else if (teacher.provider_kind === "claude") {
+            answer = Array.isArray(payload?.content)
+              ? payload.content.filter((p: { type?: string }) => p.type === "text").map((p: { text?: string }) => p.text ?? "").join("") : "";
+          } else {
+            answer = Array.isArray(payload?.output) ? payload.output.flatMap((item: {
+              content?: Array<{ type?: string; text?: string }>;
+            }) => Array.isArray(item.content) ? item.content.filter(p => p.type === "output_text").map(p => p.text ?? "") : []).join("") : "";
+          }
+          return { teacher_key: teacher.teacher_key, display_name: teacher.display_name,
+            status: answer.trim() ? "answered" : "empty_response",
+            answer: answer.trim().slice(0, 12000), latency_ms: Date.now() - started };
+        } catch (err) {
+          return { teacher_key: teacher.teacher_key, display_name: teacher.display_name,
+            status: err instanceof DOMException && err.name === "AbortError" ? "timeout" : "unreachable",
+            answer: null, latency_ms: Date.now() - started };
+        } finally { clearTimeout(timeout); }
+      };
+      const results = await Promise.all(teachers.map(askTeacher));
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_teacher_comparison_run",
+        target_type: "aamora_ai_teacher", target_id: "enabled-teachers",
+        details: { teacher_count: teachers.length, answered: results.filter(r => r.status === "answered").length },
+      });
+      return json({ success: true, results,
+        notice: "Teacher answers are separate suggestions, not verified facts. No answers were saved as training data." });
+    }
+
     if (action === "model_health_check") {
       // A live, bounded probe of the configured OpenAI-compatible model server.
       // Only the server calls the private endpoint; no URL or credential is returned.

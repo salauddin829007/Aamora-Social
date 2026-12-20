@@ -5832,7 +5832,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const groups=[...sh.querySelectorAll(":scope > .setting-group")];
     const categories=groups.map((group,index)=>{
       const heading=(group.querySelector("h4")?.textContent||"").trim();
-      return {key:"section-"+index,title:heading||"Account actions",group};
+      return {key:"section-"+index,title:heading||(group.querySelector("#logout")?"Log out":"Account actions"),group};
     });
     const style=document.createElement("style");
     style.textContent=`

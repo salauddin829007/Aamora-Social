@@ -151,3 +151,55 @@ Streaming can be added after the non-streaming path is tested end to end.
 5. Test abuse limits, provider failures, privacy behavior and mobile usability before public release.
 
 **Important:** this document records the architecture and staged plan. It does not claim that a public AI service, quotas, database schema, or model hosting have already been deployed.
+
+
+## 9. AAMORA AI App & Website Builder
+
+AAMORA AI is also intended to become a first-party software creation platform. This capability must be implemented as a product module, not merely described as chat assistance.
+
+### Builder capabilities
+- Natural-language project brief to requirements, page map and implementation plan.
+- Website generation: responsive frontend, reusable components, themes and accessibility checks.
+- App generation: cross-platform mobile app projects, navigation, screens, state and device integration where supported.
+- Backend generation: database schema, authentication flows, server endpoints and storage rules.
+- Code workspace: file tree, editor, diffs, version history, project preview and test results.
+- Iterative changes: users request edits in plain language; the system proposes a scoped change, shows a diff and runs checks.
+- Export: downloadable source project and documented build instructions.
+- Deployment: optional AAMORA-hosted deployment after the user reviews and confirms the release.
+
+### Builder architecture
+```text
+User brief
+   |
+Project Planner
+   |
+Requirements + task graph
+   |
+Code Generation / Patch Engine
+   |
+Isolated Build & Test Sandbox
+   |
+Preview + diagnostics + user approval
+   |
+Export or controlled deployment
+```
+
+### Safety and reliability requirements
+- Run generated code only in isolated, resource-limited sandboxes; never on the main app server.
+- Do not expose secrets, service-role keys or environment variables to generated projects or model context.
+- Require explicit approval before deployment, database migrations, external messages, purchases or destructive actions.
+- Scan dependencies and generated artifacts; pin dependencies and produce a software bill of materials where practical.
+- Apply CPU, memory, runtime, network and storage quotas to each build.
+- Use project-scoped access controls and prevent one user's project or files from being visible to another.
+- Keep generated source exportable so users are not locked into AAMORA hosting.
+
+### Model independence
+The builder must call the AAMORA Model Router, not a provider SDK from the browser. The initial implementation can use a self-hosted open-weight coding model where hardware allows, with an adapter interface for future AAMORA-trained models. If the product requirement is strictly zero third-party inference APIs, that must be enforced in deployment configuration: no external provider fallback, and the service must report unavailable rather than silently routing outside AAMORA.
+
+### Additional delivery stages
+- **Builder MVP:** generate a simple static website from a prompt, preview it in a sandbox, edit it conversationally and export source.
+- **Full-stack builder:** add backend templates, database schema planning, auth and automated tests.
+- **Mobile builder:** generate cross-platform app source and provide reproducible build/export workflows.
+- **AAMORA model stack:** benchmark and host open-weight coding/instruct models, then curate licensed data and fine-tune AAMORA model variants.
+
+The app/website builder is a planned capability; it is not implemented or deployed by this architecture document.

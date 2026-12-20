@@ -1570,23 +1570,35 @@ function openAamoraAIWorkspace(){
 }
 function openAamoraAIVoice(){
   if(!me)return toast("Please log in first");
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">Voice AI</h2></div><button class="settings-close" id="aamora-voice-close" aria-label="Close">×</button></div>
   <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Speak. Listen. Create.</h2><p>Talk with AAMORA AI in your language.</p></div>
   <div style="display:flex;gap:8px;align-items:center;margin:12px 0"><label for="aamora-voice-language" class="setting-note" style="flex:1">Speech language</label><select id="aamora-voice-language" style="width:auto;min-width:125px"><option value="bn-BD">বাংলা</option><option value="en-US">English</option></select></div>
   <div id="aamora-voice-log" class="aamora-ai-log" aria-live="polite" style="height:min(40vh,330px);min-height:160px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:18px;margin:12px 0;background:var(--card)"><div class="setting-note">Hello! Tap the microphone and speak to AAMORA AI.</div></div>
   <div id="aamora-voice-status" class="setting-note" role="status" style="min-height:22px;margin:8px 2px">Ready when you are.</div>
-  <button type="button" class="go" id="aamora-voice-mic" style="min-height:52px">${SR?"🎙️ Start speaking":"🎙️ Voice input unavailable"}</button>
+  <button type="button" class="go" id="aamora-voice-mic" style="min-height:52px">🎙️ Start recording</button>
   <div style="display:flex;gap:8px;margin-top:10px"><input id="aamora-voice-text" maxlength="4000" placeholder="Or type your message…" autocomplete="off" style="flex:1;min-width:0"><button type="button" class="go alt" id="aamora-voice-send" style="width:auto;padding:0 15px">Send</button></div>
   <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="go alt" id="aamora-voice-read" style="flex:1">🔊 Read latest answer</button><button type="button" class="go alt" id="aamora-voice-stop" style="flex:1">■ Stop audio</button></div>
-  <p class="setting-note" style="margin-top:12px">Speech recognition is provided by your browser/device and may send audio to its speech service. Availability and Bengali recognition quality vary by device. Spoken replies use voices installed on your device. You can always type instead.</p>
+  <p class="setting-note" style="margin-top:12px">Voice recordings are sent securely to AAMORA's configured speech service for transcription and then deleted from temporary storage. Spoken replies use the configured AAMORA voice service when available; otherwise your device voice may be used. Voice service must be deployed and configured by AAMORA administrators.</p>
   <button class="go alt" id="aamora-voice-back" style="margin-top:8px">Back to AAMORA AI</button>`);
   const log=h.querySelector("#aamora-voice-log"),status=h.querySelector("#aamora-voice-status"),mic=h.querySelector("#aamora-voice-mic"),input=h.querySelector("#aamora-voice-text"),send=h.querySelector("#aamora-voice-send"),language=h.querySelector("#aamora-voice-language");
-  const history=[];let recognition=null,listening=false,shouldSend=false,finalTranscript="",latestAnswer="",busy=false;
+  const history=[];let recorder=null,stream=null,chunks=[],busy=false,recording=false,recordTimer=null,latestAnswer="",audioPlayer=null,objectUrl=null,closed=false;
   const add=(who,msg)=>{const row=document.createElement("div");row.style.cssText="margin:8px 0;padding:9px 11px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;"+(who==="You"?"background:var(--accent);color:white;margin-left:24px":"background:var(--bg);margin-right:24px");const b=document.createElement("b");b.textContent=who+" ";const span=document.createElement("span");span.textContent=msg;row.append(b,span);log.append(row);log.scrollTop=log.scrollHeight;return row};
-  const stopSpeaking=()=>{try{if("speechSynthesis" in window)window.speechSynthesis.cancel()}catch(_){}};
-  const speak=text=>{if(!("speechSynthesis" in window))return toast("Text-to-speech is not supported on this device");stopSpeaking();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=language.value;const voices=window.speechSynthesis.getVoices();const match=voices.find(v=>v.lang.toLowerCase()===language.value.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(language.value.slice(0,2).toLowerCase()));if(match)utterance.voice=match;window.speechSynthesis.speak(utterance)};
-  const setMic=()=>{mic.textContent=listening?"■ Stop listening":(SR?"🎙️ Start speaking":"🎙️ Voice input unavailable");mic.disabled=busy||!SR};
+  const stopTracks=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
+  const stopSpeaking=()=>{try{audioPlayer?.pause();if(audioPlayer)audioPlayer.src=""}catch(_){}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}try{if("speechSynthesis" in window)window.speechSynthesis.cancel()}catch(_){}};
+  const speakFallback=text=>{if(!("speechSynthesis" in window))return toast("Text-to-speech is unavailable on this device");const u=new SpeechSynthesisUtterance(text);u.lang=language.value;window.speechSynthesis.speak(u)};
+  const speak=async text=>{
+    stopSpeaking();status.textContent="Preparing spoken reply…";
+    try{
+      const {data,error}=await sb.functions.invoke("aamora-ai-speech",{body:{action:"speak",text,language:language.value==="bn-BD"?"bn":"en"}});
+      if(error)throw error;if(data?.error)throw new Error(data.error);
+      const raw=atob(data.audio_base64||"");const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      objectUrl=URL.createObjectURL(new Blob([bytes],{type:data.mime||"audio/mpeg"}));audioPlayer=new Audio(objectUrl);
+      audioPlayer.onended=()=>{if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}status.textContent="Reply finished."};
+      audioPlayer.onerror=()=>{status.textContent="AAMORA audio could not be played.";stopSpeaking()};
+      await audioPlayer.play();status.textContent="Speaking…";
+    }catch(error){const detail=error?.message||"";if(/not configured|Function not found|Failed to send a request/i.test(detail)){status.textContent="AAMORA voice service is not configured; using device speech.";speakFallback(text)}else{status.textContent="Voice playback unavailable: "+detail;speakFallback(text)}}
+  };
+  const setMic=()=>{mic.disabled=busy||(!recording&&(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder));mic.textContent=recording?"■ Stop recording":"🎙️ Start recording"};
   const sendQuestion=async question=>{
     question=String(question||"").trim();if(!question||busy)return;
     if(question.length>4000)return toast("Please keep your message under 4,000 characters");
@@ -1598,50 +1610,56 @@ function openAamoraAIVoice(){
       latestAnswer=String(data?.answer||"AAMORA AI did not return an answer.");
       wait.querySelector("span").textContent=latestAnswer;history.push({role:"assistant",content:latestAnswer});
       if(history.length>20)history.splice(0,history.length-20);
-      status.textContent="Reply ready. Tap “Read latest answer” to hear it.";
-      speak(latestAnswer);
+      status.textContent="Reply ready. Preparing audio…";await speak(latestAnswer);
     }catch(error){
       let detail=error?.message||"Please try again later.";
       try{if(error?.context){const payload=await error.context.clone().json();if(payload?.error)detail=payload.error}}catch(_){}
-      wait.querySelector("span").textContent="Voice AI error: "+detail;status.textContent=detail;
-      history.pop();
+      wait.querySelector("span").textContent="Voice AI error: "+detail;status.textContent=detail;history.pop();
     }finally{busy=false;send.disabled=false;setMic();log.scrollTop=log.scrollHeight}
   };
-  const stopListening=submit=>{
-    if(!recognition)return;
-    shouldSend=!!submit;listening=false;setMic();
-    try{recognition.stop()}catch(_){if(shouldSend&&finalTranscript.trim())sendQuestion(finalTranscript.trim())}
+  const stopRecording=async()=>{
+    if(!recorder||recorder.state!=="recording")return;
+    recording=false;if(recordTimer)clearTimeout(recordTimer);recordTimer=null;mic.textContent="Processing audio…";mic.disabled=true;
+    await new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});stopTracks();
+    const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});chunks=[];
+    if(!blob.size){status.textContent="No audio was captured. Try again.";setMic();return}
+    busy=true;send.disabled=true;status.textContent="Uploading audio securely for transcription…";
+    try{
+      const mime=(blob.type.split(";")[0]||"audio/webm").toLowerCase();
+      const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-speech",{body:{action:"create_upload",mime}});
+      if(ticketError)throw ticketError;if(ticket?.error)throw new Error(ticket.error);
+      const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,blob,{contentType:mime});
+      if(uploadError)throw uploadError;
+      status.textContent="AAMORA Speech Engine is transcribing…";
+      const {data,error}=await sb.functions.invoke("aamora-ai-speech",{body:{action:"transcribe",path:ticket.path,language:language.value==="bn-BD"?"bn":"en"}});
+      if(error)throw error;if(data?.error)throw new Error(data.error);
+      const transcript=String(data?.transcript||"").trim();if(!transcript)throw new Error("No speech was detected.");
+      status.textContent="Transcription complete.";await sendQuestion(transcript);
+    }catch(error){let detail=error?.message||"Please try again.";try{if(error?.context){const p=await error.context.clone().json();if(p?.error)detail=p.error}}catch(_){}status.textContent="Speech-to-text unavailable: "+detail}
+    finally{busy=false;send.disabled=false;setMic()}
   };
-  if(SR){
-    mic.onclick=()=>{
-      if(busy)return;
-      if(listening){stopListening(true);status.textContent="Finishing your voice message…";return}
-      stopSpeaking();finalTranscript="";shouldSend=false;
-      try{
-        recognition=new SR();recognition.lang=language.value;recognition.continuous=false;recognition.interimResults=true;
-        recognition.onstart=()=>{listening=true;status.textContent="Listening… speak now, then tap Stop listening.";setMic()};
-        recognition.onresult=e=>{
-          let interim="";
-          for(let i=e.resultIndex;i<e.results.length;i++){const part=e.results[i][0]?.transcript||"";if(e.results[i].isFinal)finalTranscript+=(finalTranscript?" ":"")+part;else interim+=part}
-          status.textContent=(finalTranscript+" "+interim).trim()||"Listening…";
-        };
-        recognition.onerror=e=>{listening=false;shouldSend=false;status.textContent=e.error==="not-allowed"?"Microphone permission was denied.":("Speech recognition error: "+e.error);setMic()};
-        recognition.onend=()=>{listening=false;setMic();if(shouldSend&&finalTranscript.trim()){const text=finalTranscript.trim();shouldSend=false;sendQuestion(text)}else if(!busy&&status.textContent==="Listening…")status.textContent="No speech detected. Try again or type below."};
-        recognition.start();
-      }catch(error){listening=false;status.textContent="Could not start the microphone. Check browser permission.";setMic()}
-    };
-  }else{
-    mic.disabled=true;mic.title="Speech recognition is not available in this browser. You can type a message and use spoken replies if your device supports them.";
-  }
+  mic.onclick=async()=>{
+    if(recording){await stopRecording();return}
+    if(busy)return;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const candidates=["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"];
+      const mime=candidates.find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+      recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);chunks=[];
+      recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+      recorder.start();recording=true;setMic();status.textContent="Recording… tap Stop recording when finished (maximum 60 seconds).";
+      recordTimer=setTimeout(()=>{if(recording)stopRecording()},60000);
+    }catch(error){stopTracks();status.textContent=error?.name==="NotAllowedError"?"Microphone permission was denied.":"Could not start microphone: "+(error?.message||"unsupported device");setMic()}
+  };
   send.onclick=()=>sendQuestion(input.value);
   input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendQuestion(input.value)}});
   h.querySelector("#aamora-voice-read").onclick=()=>{if(latestAnswer)speak(latestAnswer);else toast("There is no answer to read yet")};
   h.querySelector("#aamora-voice-stop").onclick=stopSpeaking;
-  language.onchange=()=>{if(listening)stopListening(false);stopSpeaking()};
-  const close=()=>{shouldSend=false;listening=false;try{recognition?.abort()}catch(_){}stopSpeaking();h.remove()};
+  const close=()=>{closed=true;if(recordTimer)clearTimeout(recordTimer);if(recorder&&recorder.state==="recording"){try{recorder.stop()}catch(_){}}stopTracks();stopSpeaking();h.remove()};
   h.querySelector("#aamora-voice-close").onclick=close;
   h.addEventListener("click",e=>{if(e.target===h)close()});
   h.querySelector("#aamora-voice-back").onclick=()=>{close();openAamoraAIHome()};
+  setMic();
 }
 function openAamoraAIHome(){
   if(!me)return toast("Please log in first");

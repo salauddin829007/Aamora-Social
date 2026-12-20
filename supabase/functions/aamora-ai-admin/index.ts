@@ -181,6 +181,80 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, teacher: data });
     }
 
+    if (action === "test_teacher") {
+      const teacherKey = String(body?.teacher_key ?? "").trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(teacherKey)) {
+        return json({ error: "Choose a valid teacher model." }, 400);
+      }
+      const { data: teacher, error } = await adminClient.from("aamora_ai_teacher_registry")
+        .select("teacher_key,provider_kind,display_name,model_id,api_key_secret_name,enabled")
+        .eq("teacher_key", teacherKey).maybeSingle();
+      if (error || !teacher) return json({ error: "Teacher model was not found." }, 404);
+      if (teacher.provider_kind !== "gemini") {
+        return json({ success: false, healthy: false, status: "adapter_pending",
+          message: "The Gemini adapter currently supports Gemini teachers only." }, 400);
+      }
+      const apiKey = Deno.env.get(teacher.api_key_secret_name) ?? "";
+      if (!apiKey) return json({ success: true, healthy: false, status: "not_configured",
+        message: "Add the provider API key as a server-side Edge Function secret first." });
+      if (!/^[A-Za-z0-9._-]{1,160}$/.test(teacher.model_id)) {
+        return json({ success: true, healthy: false, status: "invalid_model_id",
+          message: "The configured Gemini model ID contains unsupported characters." });
+      }
+
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" +
+            encodeURIComponent(teacher.model_id) + ":generateContent",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: "Reply with exactly this text and nothing else: AAMORA_GEMINI_OK" }] }],
+              generationConfig: { temperature: 0, maxOutputTokens: 24 },
+            }),
+            signal: controller.signal,
+          },
+        );
+        const latencyMs = Date.now() - startedAt;
+        if (!response.ok) {
+          // Do not return provider response bodies; they may contain diagnostic details.
+          const status = response.status === 401 || response.status === 403 ? "authentication_error"
+            : response.status === 404 ? "model_not_found"
+            : response.status === 429 ? "rate_limited" : "provider_error";
+          return json({ success: true, healthy: false, status, latency_ms: latencyMs,
+            checked_at: new Date().toISOString(),
+            message: status === "authentication_error" ? "Gemini rejected the API key."
+              : status === "model_not_found" ? "Gemini could not find this model ID."
+              : status === "rate_limited" ? "Gemini rate limit reached. Try again later."
+              : "Gemini returned an error. Check the model ID and provider project." });
+        }
+        const payload = await response.json();
+        const output = Array.isArray(payload?.candidates?.[0]?.content?.parts)
+          ? payload.candidates[0].content.parts.map((part: { text?: string }) => part.text ?? "").join("").trim()
+          : "";
+        const healthy = Boolean(output);
+        await adminClient.from("admin_audit_logs").insert({
+          admin_id: authData.user.id, action: "aamora_ai_teacher_connection_tested",
+          target_type: "aamora_ai_teacher", target_id: teacherKey,
+          details: { provider_kind: "gemini", healthy, latency_ms: latencyMs },
+        });
+        return json({ success: true, healthy, status: healthy ? "connected" : "empty_response",
+          latency_ms: latencyMs, checked_at: new Date().toISOString(),
+          message: healthy ? "Gemini connection test succeeded." : "Gemini responded without text output." });
+      } catch (error) {
+        const timedOut = error instanceof DOMException && error.name === "AbortError";
+        return json({ success: true, healthy: false, status: timedOut ? "timeout" : "unreachable",
+          checked_at: new Date().toISOString(),
+          message: timedOut ? "Gemini connection timed out after 12 seconds." : "Could not reach the Gemini API." });
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
     if (action === "model_health_check") {
       // A live, bounded probe of the configured OpenAI-compatible model server.
       // Only the server calls the private endpoint; no URL or credential is returned.

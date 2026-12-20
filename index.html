@@ -5848,12 +5848,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if(!sh || sh.dataset.categorySettings==="1") return result;
     sh.dataset.categorySettings="1";
     const hero=sh.querySelector(".control-hero");if(hero)hero.remove();
-    const content=sh.firstElementChild;
-    if(!content)return result;
-    /* sheet() wraps its supplied markup in a child div; sections live inside that wrapper. */
+    /* sheet() places settings markup directly inside .sheet after the hero is removed. */
+    const content=sh;
     const groups=[...content.querySelectorAll(":scope > .setting-group")];
-    /* Keep the original settings wrapper hidden; selected groups are moved into the visible panel. */
-    content.classList.add("aamora-settings-source");
+    if(!groups.length)return result;
+    /* Move original groups into a hidden holder; category clicks move live DOM nodes into the panel. */
+    const source=document.createElement("div");
+    source.className="aamora-settings-source";
+    groups.forEach(group=>source.appendChild(group));
+    sh.appendChild(source);
     const categories=groups.map((group,index)=>{
       const heading=group.querySelector("h4");
       const title=(heading?.textContent||"").trim()||(group.querySelector("#logout")?"Log out":"Account");
@@ -5907,7 +5910,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       home.append(button);
     });
     const anchor=sh.querySelector(".settings-head");
-    if(anchor)anchor.insertAdjacentElement("afterend",home);else sh.insertBefore(home,content);
+    if(anchor)anchor.insertAdjacentElement("afterend",home);else sh.insertBefore(home,source);
     sh.appendChild(panel);
     return result;
   };

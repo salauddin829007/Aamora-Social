@@ -45,7 +45,7 @@ function podcast(){
   }catch(e){status.textContent=e.message||"Could not start recording."}
  };
  $("#ap-live").onclick=()=>{if(oldLivePage){oldLivePage();setTimeout(()=>{const t=$("#live-title");if(t)t.value="🎙️ "+($("#ap-title")?.value.trim()||"AAMORA Podcast Live")},0)}else say("The existing Live module is unavailable.")};
- $("#ap-group").onclick=()=>enterMeeting(true,null,true);
+ $("#ap-group").onclick=async()=>{try{const r=await meetingApi({action:"create"});await enterMeeting(true,r.code,true,r.room_id)}catch(e){say(e.message||"Could not create guest podcast room.")}};
 }
 async function meetingApi(payload){
  const {data,error}=await sb.functions.invoke("meeting-admission",{body:payload});
@@ -88,7 +88,7 @@ function meetingHome(){
 }
 async function enterMeeting(host,room,podcastMode,roomId){
  if(!window.RTCPeerConnection||typeof sb==="undefined")return say("Meeting is not supported or the realtime service is unavailable.");
- room=room||Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
+ if(!roomId)return say("Meeting admission is required before entering this room.");
  const clientId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
  const v=$("#view");
  v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+(host?room:"APPROVED")+'</div><p class="ahub-muted" style="text-align:center">'+(host?"Share this invite code with up to three guests. Each guest must be approved.":"Your request was approved by the host.")+'</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Verifying admission…</p>'+(host?'<div class="ahub-panel"><b>Guest join requests</b><div id="am-join-requests" class="ahub-muted">Checking requests…</div></div>':"")+'<div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">The host can record a mixed audio episode locally. Everyone is notified when recording starts.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
@@ -146,13 +146,13 @@ async function enterMeeting(host,room,podcastMode,roomId){
    if(ch){await ch.untrack();await sb.removeChannel(ch)}\n   if(roomId)await meetingApi({action:"leave",room_id:roomId}).catch(()=>{});
    groupAudioContext?.close();
   }catch(_){}
-  if(meeting?.room===room)meeting=null;
+  if(meeting?.room===roomId)meeting=null;
  };
  try{
   const admission=await meetingApi({action:"status",room_id:roomId});\n  if(admission.status!=="approved")throw new Error("The host has not approved this meeting request.");\n  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
   try{const turn=await sb.functions.invoke("turn-credentials");if(!turn.error&&Array.isArray(turn.data?.iceServers)&&turn.data.iceServers.length){config={iceServers:turn.data.iceServers};status.textContent="Secure relay credentials ready. Connecting…"}else{console.warn("AAMORA TURN credentials unavailable; using configured fallback ICE servers.",turn.error||turn.data?.error)}}catch(turnError){console.warn("AAMORA TURN request failed; using fallback ICE servers.",turnError)}
   local.srcObject=stream;
-  ch=sb.channel(topic,{config:{broadcast:{self:false},presence:{key:clientId}}});
+  ch=sb.channel(topic,{config:{private:true,broadcast:{self:false},presence:{key:clientId}}});
   ch.on("presence",{event:"sync"},syncParticipants);
   ch.on("presence",{event:"join"},syncParticipants);
   ch.on("presence",{event:"leave"},({leftPresences})=>{const left=Array.isArray(leftPresences)?leftPresences:Object.values(leftPresences||{}).flat();for(const p of left)if(p.client_id)removePeer(p.client_id);syncParticipants()});

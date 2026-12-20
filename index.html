@@ -1884,6 +1884,7 @@ function openAamoraAIAdmin(){
     <p class="setting-note">Send one prompt to enabled Gemini, Claude and GPT teachers in parallel. Their answers are returned separately for human review; no answer is automatically trusted or added to training data.</p>
     <textarea id="aamora-teacher-compare-prompt" rows="3" maxlength="4000" placeholder="Enter a question for the enabled teacher models"></textarea>
     <button class="go" id="aamora-teacher-compare-run" type="button">Ask all enabled teachers</button>
+    <button class="go alt" id="aamora-teacher-evaluate-run" type="button" disabled>Evaluate these answers</button>
     <div id="aamora-teacher-compare-results" aria-live="polite"></div>
   </div>
   <div class="setting-group"><h4>Daily request limits</h4>
@@ -2035,6 +2036,7 @@ function openAamoraAIAdmin(){
     }catch(e){toast(e.message||"Could not save teacher model")}
     finally{button.disabled=false}
   };
+  let latestTeacherComparison=null;
   h.querySelector("#aamora-teacher-compare-run").onclick=async()=>{
     const button=h.querySelector("#aamora-teacher-compare-run");
     const prompt=h.querySelector("#aamora-teacher-compare-prompt").value.trim();
@@ -2043,6 +2045,8 @@ function openAamoraAIAdmin(){
     button.disabled=true;results.textContent="Asking enabled teacher models…";
     try{
       const data=await call({action:"compare_teachers",prompt});
+      latestTeacherComparison={question:prompt,answers:(data.results||[]).filter(item=>item.status==="answered"&&item.answer)};
+      h.querySelector("#aamora-teacher-evaluate-run").disabled=!latestTeacherComparison.answers.length;
       results.innerHTML="";
       (data.results||[]).forEach(item=>{
         const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:12px 0";
@@ -2052,6 +2056,28 @@ function openAamoraAIAdmin(){
       });
       const note=document.createElement("p");note.className="setting-note";note.textContent=data.notice||"Review answers independently. No training data was saved.";results.append(note);
     }catch(e){results.textContent=e.message||"Teacher comparison failed"}
+    finally{button.disabled=false}
+  };
+  h.querySelector("#aamora-teacher-evaluate-run").onclick=async()=>{
+    if(!latestTeacherComparison?.answers?.length)return;
+    const button=h.querySelector("#aamora-teacher-evaluate-run");
+    const results=h.querySelector("#aamora-teacher-compare-results");
+    button.disabled=true;results.textContent="Independent teacher evaluators are reviewing the answers…";
+    try{
+      const data=await call({action:"evaluate_teacher_answers",question:latestTeacherComparison.question,answers:latestTeacherComparison.answers});
+      results.innerHTML="";
+      (data.results||[]).forEach(judge=>{
+        const section=document.createElement("div");section.className="setting-row";section.style.cssText="display:block;padding:12px 0";
+        const heading=document.createElement("b");heading.textContent=judge.evaluator+" · "+judge.status+(judge.latency_ms!=null?" · "+judge.latency_ms+" ms":"");section.append(heading);
+        (judge.evaluations||[]).forEach(score=>{
+          const item=document.createElement("p");item.style.cssText="white-space:pre-wrap;margin:8px 0";
+          item.textContent=score.candidate+" — Overall "+(score.overall??"—")+"/5; factual support "+(score.factual_support??"—")+"/5; completeness "+(score.completeness??"—")+"/5; language "+(score.language_quality??"—")+"/5; coding "+(score.coding_quality??"N/A")+"/5. "+(score.notes||"");
+          section.append(item);
+        });
+        results.append(section);
+      });
+      const note=document.createElement("p");note.className="setting-note";note.textContent=data.notice||"Model-generated review only; verify claims manually.";results.append(note);
+    }catch(e){results.textContent=e.message||"Answer evaluation failed"}
     finally{button.disabled=false}
   };
   const overview=h.querySelector("#aamora-ai-admin-overview");

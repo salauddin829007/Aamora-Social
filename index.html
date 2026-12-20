@@ -1508,6 +1508,18 @@ function openAamoraAIAdmin(){
     <button class="go alt" id="aamora-ai-model-refresh" type="button">Refresh model status</button>
     <p class="setting-note">This checks whether server-side settings exist. It does not test live model health, GPU availability or server performance. Secrets are never shown here.</p>
   </div>
+  <div class="setting-group">
+    <h4>Model Registry</h4>
+    <p class="setting-note">Register an approved OpenAI-compatible inference model. Secret values must be added separately in Supabase Edge Function secrets; this panel stores secret names only.</p>
+    <div id="aamora-ai-model-list"><p class="setting-note">Loading registered models…</p></div>
+    <label class="setting-note" for="aamora-model-key">Model key (unique)</label><input id="aamora-model-key" maxlength="48" placeholder="aamora-main" autocomplete="off">
+    <label class="setting-note" for="aamora-model-display">Display name</label><input id="aamora-model-display" maxlength="80" placeholder="AAMORA Hosted Model">
+    <label class="setting-note" for="aamora-model-served">Served model name</label><input id="aamora-model-served" maxlength="160" placeholder="your-model-id">
+    <label class="setting-note" for="aamora-model-url-secret">Endpoint secret name</label><input id="aamora-model-url-secret" value="AAMORA_MODEL_MAIN_URL" maxlength="100">
+    <label class="setting-note" for="aamora-model-key-secret">API key secret name</label><input id="aamora-model-key-secret" value="AAMORA_MODEL_MAIN_API_KEY" maxlength="100">
+    <button class="go" id="aamora-ai-model-save" type="button">Save model</button>
+    <p class="setting-note">Supported in this first registry version: OpenAI-compatible endpoints only (such as vLLM). Provider-specific Gemini, GPT and Claude adapters are not connected yet.</p>
+  </div>
   <div class="setting-group"><h4>Daily request limits</h4>
     <label class="setting-note" for="aamora-ai-free-limit">Free plan requests per day</label><input id="aamora-ai-free-limit" type="number" min="1" max="100000" value="20">
     <label class="setting-note" for="aamora-ai-pro-limit">Pro plan requests per day</label><input id="aamora-ai-pro-limit" type="number" min="1" max="100000" value="200">
@@ -1539,6 +1551,42 @@ function openAamoraAIAdmin(){
     }
   };
   h.querySelector("#aamora-ai-model-refresh").onclick=refreshModelStatus;
+  const modelList=h.querySelector("#aamora-ai-model-list");
+  const loadModels=async()=>{
+    modelList.innerHTML='<p class="setting-note">Loading registered models…</p>';
+    try{
+      const data=await call({action:"list_models"});
+      const models=Array.isArray(data.models)?data.models:[];
+      if(!models.length){modelList.innerHTML='<p class="setting-note">No models registered yet.</p>';return}
+      modelList.innerHTML="";
+      models.forEach(model=>{
+        const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:10px 0";
+        const title=document.createElement("b");title.textContent=model.display_name+(model.is_default?" · DEFAULT":"");
+        const detail=document.createElement("small");detail.textContent=model.model_key+" · "+model.served_model_name+" · "+(model.enabled?"Enabled":"Disabled")+" · "+model.provider_kind;
+        detail.style.display="block";
+        const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+        const toggle=document.createElement("button");toggle.type="button";toggle.className="go alt";toggle.textContent=model.enabled?"Disable":"Enable";
+        toggle.onclick=async()=>{toggle.disabled=true;try{await call({action:"set_model_enabled",model_key:model.model_key,enabled:!model.enabled});await loadModels();await refreshModelStatus()}catch(e){toast(e.message||"Could not update model")}finally{toggle.disabled=false}};
+        actions.append(toggle);
+        if(model.enabled&&!model.is_default){
+          const makeDefault=document.createElement("button");makeDefault.type="button";makeDefault.className="go";makeDefault.textContent="Make default";
+          makeDefault.onclick=async()=>{makeDefault.disabled=true;try{await call({action:"set_default_model",model_key:model.model_key});toast("Default model updated");await loadModels();await refreshModelStatus()}catch(e){toast(e.message||"Could not select default model")}finally{makeDefault.disabled=false}};
+          actions.append(makeDefault);
+        }
+        card.append(title,detail,actions);modelList.append(card);
+      });
+    }catch(e){modelList.innerHTML='<p class="setting-note">Could not load models: '+esc(e.message||"Admin service unavailable")+'</p>'}
+  };
+  h.querySelector("#aamora-ai-model-save").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-model-save");button.disabled=true;
+    const value=id=>h.querySelector(id).value.trim();
+    try{
+      await call({action:"save_model",model_key:value("#aamora-model-key"),display_name:value("#aamora-model-display"),served_model_name:value("#aamora-model-served"),endpoint_secret_name:value("#aamora-model-url-secret"),api_key_secret_name:value("#aamora-model-key-secret"),capabilities:["chat"]});
+      toast("Model saved. Add its secret values in Supabase, then enable it.");
+      await loadModels();
+    }catch(e){toast(e.message||"Could not save model")}
+    finally{button.disabled=false}
+  };
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
   const load=async()=>{
@@ -1574,6 +1622,7 @@ function openAamoraAIAdmin(){
   };
   load();
   refreshModelStatus();
+  loadModels();
 }
 function openAamoraAIChat(){
   if(!me)return toast("Please log in first");

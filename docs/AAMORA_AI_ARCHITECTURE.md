@@ -265,3 +265,12 @@ The administrator endpoint now has a `model_status` action. It reports whether t
 
 ### Current limitation
 The gateway still requires a separately deployed inference service and server-side secrets. The repository change does not create GPU infrastructure, download model weights, deploy an inference server or activate general-purpose chat. Until those steps are completed, the gateway correctly returns `AI_ENGINE_NOT_CONFIGURED`.
+
+
+## 12. Private model registry (foundation)
+
+The model registry stores approved model aliases, display names, served model IDs, capability labels, enabled/default state, and the names of server-side secret variables. It never stores endpoint URLs or API-key values. Browser roles have no table privileges; only trusted Edge Functions using the service role access it.
+
+The first adapter type is deliberately limited to `openai_compatible` inference endpoints (for example, a self-hosted vLLM server). Each registry entry references two Supabase Edge Function secrets, named with the enforced prefixes `AAMORA_MODEL_*_URL` and `AAMORA_MODEL_*_API_KEY`. Add those secret values separately in Supabase before enabling the model. The gateway resolves only the enabled default model on the server. If no registry entries exist, it retains the existing single-model environment-variable fallback for compatibility.
+
+This is registry/control-plane groundwork, not a multi-provider integration or proof of live model health. Gemini, GPT and Claude require their own adapters and provider-specific secret contracts before they can be selected here. The registry migration and Edge Function changes must be applied/deployed separately; GitHub commits alone do not change the live Supabase project.

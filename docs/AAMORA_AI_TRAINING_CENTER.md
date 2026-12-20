@@ -215,3 +215,26 @@ The quality score is a human-entered curation signal, not an automated factualit
 - Use Admin Control Center to create/select a draft version and curate examples.
 
 The migration and code are committed but have not been applied/deployed or live-tested. No training job was run.
+
+
+## Dataset Freeze & JSONL Export — first pipeline stage
+
+The Admin Control Center now supports a controlled export path for fine-tuning preparation:
+
+1. Curate examples and explicitly approve them while their dataset version is in `draft`.
+2. Freeze the version. A version can be frozen only when it contains at least one approved example.
+3. Export the `train`, `validation`, or `test` split separately as JSONL.
+4. Each JSONL record contains a user/assistant `messages` array. The browser download is named by dataset version and split.
+
+The backend export action requires an administrator, a frozen version, and an explicit split. It includes approved examples only, with a maximum of 5,000 records per split per export. Draft/rejected examples and other splits are excluded. Once frozen, a version cannot accept new examples or have its draft examples reviewed; create a new version for further curation.
+
+The JSONL message structure follows the common chat fine-tuning shape documented by Hugging Face. This is an export format only: it does not guarantee compatibility with every trainer or model. No tokenizer, training job, model artifact, benchmark, or deployment is created by this stage. Keep test data held out from training and use validation for development checks. [Dataset file/split conventions](https://huggingface.co/docs/datasets/repository_structure) and [validation/test split guidance](https://huggingface.co/docs/course/en/chapter5/3).
+
+### Live prerequisites and limitations
+
+- Apply the dataset builder, dataset quality/versioning migrations.
+- Deploy the latest `aamora-ai-admin` Edge Function.
+- Ensure the dataset examples table has the version, split, status, and fingerprint columns.
+- Export is initiated by an administrator from the Admin Control Center; the JSONL file is downloaded in the browser.
+
+The code is committed but has not been deployed or live-tested. This is dataset preparation, not model training.

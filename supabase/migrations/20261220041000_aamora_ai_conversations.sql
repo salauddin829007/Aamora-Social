@@ -6,7 +6,7 @@ create table if not exists public.aamora_ai_conversations (
   title text not null default 'New conversation'
     check (char_length(title) between 1 and 64),
   messages jsonb not null default '[]'::jsonb
-    check (jsonb_typeof(messages) = 'array' and jsonb_array_length(messages) <= 40),
+    check (case when jsonb_typeof(messages) = 'array' then jsonb_array_length(messages) <= 40 else false end),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

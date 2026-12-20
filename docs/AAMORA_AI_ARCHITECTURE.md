@@ -203,3 +203,49 @@ The builder must call the AAMORA Model Router, not a provider SDK from the brows
 - **AAMORA model stack:** benchmark and host open-weight coding/instruct models, then curate licensed data and fine-tune AAMORA model variants.
 
 The app/website builder is a planned capability; it is not implemented or deployed by this architecture document.
+
+## 10. Initial multi-provider strategy and migration path
+
+### Product decision
+The first production-capable AAMORA AI version may use Gemini, OpenAI GPT and Anthropic Claude through AAMORA-controlled server-side integrations. Public users must interact only with AAMORA's interface and gateway; they must not need their own provider accounts or API keys.
+
+### Provider adapter design
+- Implement one adapter per provider behind a shared internal interface: generate, optional stream, usage metadata, timeout and normalized errors.
+- Keep provider credentials in server-side environment secrets only. Never ship keys or provider SDK credentials to browser code.
+- The client sends a capability/task request and an allowed AAMORA model alias, not a provider URL, provider key or arbitrary model identifier.
+- The server-side router selects an approved provider/model according to task, quality, availability, configured plan entitlement and cost policy.
+- Keep provider-specific request/response formats inside adapters. The public AAMORA API contract and conversation format remain provider-neutral.
+- Make routing policy configurable by the admin, with safe allowlists and auditable changes. Do not let end users override spend controls or access restricted models by editing requests.
+- Show a clear AAMORA model/service label and disclose that initial inference may be processed by third-party providers. Publish a privacy notice describing provider processing and retention.
+
+### Capability routing (initial proposal)
+- General assistant and multilingual reasoning: route among approved Gemini, GPT and Claude models after evaluation.
+- Coding and app/website builder: select coding-capable models based on repository/task benchmarks, context limits and cost.
+- Image generation and image understanding: use separately configured image-capable provider adapters; do not assume every text model supports image generation.
+- Voice: use dedicated speech-to-text and text-to-speech adapters; text-model access alone does not provide voice synthesis.
+- Personal AI: AAMORA-owned memory, consent, retrieval and access-control layer; model providers receive only the minimum context required for a request.
+
+### Free and paid plans
+- Free and paid tiers are AAMORA subscription products, not separate provider accounts.
+- Enforce per-plan request, token, image, audio, storage, concurrency and daily/monthly budget limits on the server.
+- Set per-user and global spend ceilings, provider timeouts, circuit breakers and abuse controls.
+- Do not promise unlimited use. Display plan limits and handle exhausted quotas clearly.
+- Calculate plan prices only after measuring real provider usage, infrastructure costs, payment fees and a sustainable margin.
+
+### Migration to AAMORA-hosted models
+1. Keep the provider-neutral adapter contract stable while integrating external APIs.
+2. Add an AAMORA-hosted model adapter using an open-weight model and private inference infrastructure.
+3. Benchmark hosted models per task and language against quality, safety, latency and cost targets.
+4. Route eligible tasks to AAMORA-hosted models only when they meet acceptance thresholds; retain approved external providers for tasks not yet covered.
+5. Add curated, rights-cleared and consented training data, evaluation sets, fine-tuning and model versioning.
+6. Gradually increase AAMORA-hosted coverage. When the product is ready for an API-independent mode, disable external providers through server configuration and fail clearly if AAMORA-hosted inference is unavailable.
+
+### Release gates
+- Provider keys are server-only and can be rotated without client changes.
+- No client can select arbitrary providers, inject system prompts or bypass plan quotas.
+- Logs capture request IDs, provider/model aliases, latency, token/usage metadata and error classes without routinely storing raw user content.
+- Privacy disclosure, provider data-processing review, retention settings and user-facing terms are completed before public launch.
+- Free and paid usage has been load-tested and cost-tested with hard budget ceilings.
+- Provider outage, quota exhaustion and malformed response behavior are tested.
+
+**Migration principle:** AAMORA owns the product, user experience, accounts, routing, plans, data controls and eventually its inference models. During the initial phase, Gemini/GPT/Claude are behind-the-scenes model suppliers—not services that public users must subscribe to individually.

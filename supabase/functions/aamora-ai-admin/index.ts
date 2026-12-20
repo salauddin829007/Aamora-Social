@@ -54,19 +54,34 @@ Deno.serve(async (req: Request) => {
       } catch {
         endpointValid = false;
       }
-      const configured = Boolean(inferenceUrl && inferenceKey && model && endpointValid);
+      const { data: defaultModel, error: registryError } = await adminClient
+        .from("aamora_ai_model_registry")
+        .select("model_key,display_name,served_model_name,endpoint_secret_name,api_key_secret_name")
+        .eq("enabled", true).eq("is_default", true).maybeSingle();
+      if (registryError) return json({ error: "Could not read the private model registry." }, 503);
+      const registryConfigured = Boolean(defaultModel);
+      const activeUrl = defaultModel ? (Deno.env.get(defaultModel.endpoint_secret_name) ?? "") : inferenceUrl;
+      const activeKey = defaultModel ? (Deno.env.get(defaultModel.api_key_secret_name) ?? "") : inferenceKey;
+      const activeModel = defaultModel ? defaultModel.served_model_name : model;
+      let activeEndpointValid = false;
+      try { activeEndpointValid = new URL(activeUrl).protocol === "https:"; } catch { activeEndpointValid = false; }
+      const configured = Boolean(activeUrl && activeKey && activeModel && activeEndpointValid);
       return json({
         success: true,
         engine: "AAMORA-managed inference gateway",
         status: configured ? "configured" : "not_configured",
-        model: model || null,
-        endpoint_configured: Boolean(inferenceUrl),
-        endpoint_valid: endpointValid,
-        credential_configured: Boolean(inferenceKey),
+        model: defaultModel?.display_name ?? activeModel ?? null,
+        model_key: defaultModel?.model_key ?? null,
+        registry_default: registryConfigured,
+        endpoint_configured: Boolean(activeUrl),
+        endpoint_valid: activeEndpointValid,
+        credential_configured: Boolean(activeKey),
         inference_ready: configured,
         note: configured
           ? "Server-side inference settings are present. A live model health check has not been run."
-          : "Set AAMORA_INFERENCE_URL, AAMORA_INFERENCE_API_KEY and AAMORA_INFERENCE_MODEL as server-side secrets. No model or GPU server is currently confirmed.",
+          : registryConfigured
+            ? "The default model is selected, but one or more referenced server-side secrets are missing or invalid."
+            : "No enabled default registry model is selected. Add a model and its server-side secrets, then make it the default. Legacy inference secrets remain supported when the registry is empty.",
       });
     }
 

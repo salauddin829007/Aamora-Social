@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { Buffer } from "node:buffer";
-import mammoth from "npm:mammoth@1.9.0";
-import * as pdfjs from "npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs";
+import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
+import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
 
 const BUCKET = "aamora-ai-documents";
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -36,23 +35,39 @@ async function extractDocument(bytes: Uint8Array, mime: string): Promise<{ text:
     return { text };
   }
   if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
-    const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
-    return { text: result.value };
+    return { text: extractDocxText(bytes) };
   }
-  const task = pdfjs.getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false, disableFontFace: true });
-  const pdf = await task.promise;
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
   try {
     if (pdf.numPages > 50) throw new Error("This PDF has more than 50 pages. Please upload a shorter document.");
-    const pages: string[] = [];
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      pages.push(content.items.map((item: any) => typeof item.str === "string" ? item.str : "").filter(Boolean).join(" "));
-    }
+    const { text } = await extractText(pdf, { mergePages: false });
+    const pages = Array.isArray(text) ? text : [String(text)];
     return { text: pages.join("\n\n"), pages: pdf.numPages };
   } finally {
     await pdf.destroy();
   }
+}
+
+// DOCX is a zip file; the readable text lives in word/document.xml. Reading it directly keeps this function small
+// (the old mammoth + pdfjs-dist packages made the deploy bundle 32 MB, which Supabase rejects).
+function extractDocxText(bytes: Uint8Array): string {
+  const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+  const xmlBytes = files["word/document.xml"];
+  if (!xmlBytes) throw new Error("This DOCX file has no readable text.");
+  if (xmlBytes.length > 30 * 1024 * 1024) throw new Error("This DOCX file is too large to read.");
+  const xml = strFromU8(xmlBytes);
+  const decode = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&amp;/g, "&");
+  const withBreaks = xml
+    .replace(/<w:(?:instrText|delText)\b[^>]*>[^<]*<\/w:(?:instrText|delText)>/g, "")
+    .replace(/<w:tab\b[^>]*\/>/g, "\t")
+    .replace(/<w:(?:br|cr)\b[^>]*\/>/g, "\n")
+    .replace(/<\/w:p>/g, "\n")
+    .replace(/<\/w:tc>/g, "\t");
+  const out = withBreaks.replace(/<w:t\b[^>]*>([^<]*)<\/w:t>|<[^>]+>/g, (m, t) => (t === undefined ? (m === "\n" ? m : "") : decode(t)));
+  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 Deno.serve(async (req: Request) => {

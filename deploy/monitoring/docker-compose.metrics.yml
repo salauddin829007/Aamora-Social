@@ -1,0 +1,22 @@
+services:
+  aamora-metrics-agent:
+    image: python:3.12-slim
+    container_name: aamora-metrics-agent
+    restart: unless-stopped
+    network_mode: host
+    command: ["python", "/opt/aamora/metrics_agent.py"]
+    environment:
+      AAMORA_METRICS_BIND: "127.0.0.1"
+      AAMORA_METRICS_PORT: "9108"
+      AAMORA_METRICS_TOKEN: ${AAMORA_METRICS_TOKEN:?Set a long random token in the host environment}
+    volumes:
+      - ./metrics_agent.py:/opt/aamora/metrics_agent.py:ro
+      - /proc:/host/proc:ro
+      - /:/host-root:ro
+    # GPU telemetry requires NVIDIA tooling in the host namespace. For production,
+    # install/run this agent directly on the host with nvidia-smi available.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true

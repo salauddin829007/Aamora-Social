@@ -58,7 +58,7 @@ async function enterMeeting(host,room,podcastMode){
  room=room||Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
  const clientId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
  const v=$("#view");
- v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+room+'</div><p class="ahub-muted" style="text-align:center">Share this 8-character code with up to three guests. Room codes are not strong authentication.</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Connecting to room…</p><div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">Record the audio mix of your microphone and connected guests. The file is saved on this device.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
+ v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+room+'</div><p class="ahub-muted" style="text-align:center">Share this 8-character code with up to three guests. Room codes are not strong authentication.</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Connecting to room…</p><div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">The host can record a mixed audio episode locally. Everyone is notified when recording starts.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
  back();
  let stream,ch,closed=false,muted=false,cameraOff=false,screen=null;
  const peers=new Map(),remoteStreams=new Map(),iceQueues=new Map(),audioSources=new Map();
@@ -132,6 +132,8 @@ async function enterMeeting(host,room,podcastMode){
     }else if(p.type==="answer"){
      const pc=peers.get(p.from);if(!pc)return;await pc.setRemoteDescription(p.sdp);
      const queued=iceQueues.get(p.from)||[];for(const c of queued)await pc.addIceCandidate(c).catch(()=>{});iceQueues.delete(p.from);
+    }else if(p.type==="recording"){
+     $("#am-record-status").textContent=p.state==="started"?"🔴 The host is recording this meeting.": "The host has stopped recording.";
     }else if(p.type==="ice"){
      const pc=peers.get(p.from);if(!pc)return;
      if(pc.remoteDescription)await pc.addIceCandidate(p.candidate).catch(()=>{});
@@ -153,9 +155,12 @@ async function enterMeeting(host,room,podcastMode){
     screen.getVideoTracks()[0].onended=async()=>{const cam=stream.getVideoTracks()[0];for(const pc of peers.values()){const sender=pc.getSenders().find(x=>x.track&&x.track.kind==="video");if(sender&&cam)await sender.replaceTrack(cam).catch(()=>{})}};
    }catch(e){say(e.message||"Could not share screen.")}
   };
+  if(!host){$("#am-record").disabled=true;$("#am-record").textContent="Host controls recording";}
   $("#am-record").onclick=async()=>{
+   if(!host)return;
    const btn=$("#am-record"),recStatus=$("#am-record-status");
    if(groupRecorder&&groupRecorder.state==="recording"){groupRecorder.stop();btn.textContent="● Start Recording";return}
+   if(!window.confirm("Start recording the audio of everyone in this room? Make sure all participants agree."))return;
    try{
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!window.MediaRecorder)throw new Error("Audio recording is not supported in this browser.");
     groupAudioContext=new AC();groupDestination=groupAudioContext.createMediaStreamDestination();
@@ -164,12 +169,13 @@ async function enterMeeting(host,room,podcastMode){
     await groupAudioContext.resume();groupChunks=[];groupRecorder=new MediaRecorder(groupDestination.stream);
     groupRecorder.ondataavailable=e=>{if(e.data&&e.data.size)groupChunks.push(e.data)};
     groupRecorder.onstop=()=>{
+     send({type:"recording",state:"stopped"});
      const blob=new Blob(groupChunks,{type:groupRecorder.mimeType||"audio/webm"}),url=URL.createObjectURL(blob);
      const base=($("#am-record-title")?.value||"aamora-group-podcast").trim().replace(/[^a-z0-9-_]+/gi,"-")||"aamora-group-podcast";
      $("#am-record-download").innerHTML='<audio controls style="width:100%;margin-top:10px" src="'+url+'"></audio><a class="go" style="display:block;text-align:center;text-decoration:none;margin-top:10px;padding:12px;border-radius:12px" download="'+esc(base)+'.webm" href="'+url+'">Download group podcast</a>';
      recStatus.textContent="Recording saved locally. Preview and download it below.";groupAudioContext?.close();groupAudioContext=null;groupDestination=null;audioSources.clear();
     };
-    groupRecorder.start(1000);btn.textContent="■ Stop Recording";recStatus.textContent="Recording all connected microphones… Keep this room open.";
+    groupRecorder.start(1000);send({type:"recording",state:"started"});btn.textContent="■ Stop Recording";recStatus.textContent="🔴 Recording all connected microphones. All participants have been notified.";
    }catch(e){recStatus.textContent=e.message||"Could not start group recording."}
   };
   $("#am-end").onclick=async()=>{await cleanup();meetingHome()};

@@ -190,35 +190,52 @@ Deno.serve(async (req: Request) => {
         .select("teacher_key,provider_kind,display_name,model_id,api_key_secret_name,enabled")
         .eq("teacher_key", teacherKey).maybeSingle();
       if (error || !teacher) return json({ error: "Teacher model was not found." }, 404);
-      if (teacher.provider_kind !== "gemini") {
+      if (!["gemini", "claude"].includes(teacher.provider_kind)) {
         return json({ success: false, healthy: false, status: "adapter_pending",
-          message: "The Gemini adapter currently supports Gemini teachers only." }, 400);
+          message: "A connection adapter is not available for this teacher provider yet." }, 400);
       }
       const apiKey = Deno.env.get(teacher.api_key_secret_name) ?? "";
       if (!apiKey) return json({ success: true, healthy: false, status: "not_configured",
         message: "Add the provider API key as a server-side Edge Function secret first." });
       if (!/^[A-Za-z0-9._-]{1,160}$/.test(teacher.model_id)) {
         return json({ success: true, healthy: false, status: "invalid_model_id",
-          message: "The configured Gemini model ID contains unsupported characters." });
+          message: "The configured model ID contains unsupported characters." });
       }
 
       const startedAt = Date.now();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
-        const response = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/" +
-            encodeURIComponent(teacher.model_id) + ":generateContent",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: "Reply with exactly this text and nothing else: AAMORA_GEMINI_OK" }] }],
-              generationConfig: { temperature: 0, maxOutputTokens: 24 },
-            }),
-            signal: controller.signal,
-          },
-        );
+        const isClaude = teacher.provider_kind === "claude";
+        const response = isClaude
+          ? await fetch("https://api.anthropic.com/v1/messages", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-api-key": apiKey,
+                "anthropic-version": "2026-10-21",
+              },
+              body: JSON.stringify({
+                model: teacher.model_id,
+                max_tokens: 24,
+                temperature: 0,
+                messages: [{ role: "user", content: "Reply with exactly this text and nothing else: AAMORA_CLAUDE_OK" }],
+              }),
+              signal: controller.signal,
+            })
+          : await fetch(
+              "https://generativelanguage.googleapis.com/v1beta/models/" +
+                encodeURIComponent(teacher.model_id) + ":generateContent",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts: [{ text: "Reply with exactly this text and nothing else: AAMORA_GEMINI_OK" }] }],
+                  generationConfig: { temperature: 0, maxOutputTokens: 24 },
+                }),
+                signal: controller.signal,
+              },
+            );
         const latencyMs = Date.now() - startedAt;
         if (!response.ok) {
           // Do not return provider response bodies; they may contain diagnostic details.
@@ -227,29 +244,36 @@ Deno.serve(async (req: Request) => {
             : response.status === 429 ? "rate_limited" : "provider_error";
           return json({ success: true, healthy: false, status, latency_ms: latencyMs,
             checked_at: new Date().toISOString(),
-            message: status === "authentication_error" ? "Gemini rejected the API key."
-              : status === "model_not_found" ? "Gemini could not find this model ID."
-              : status === "rate_limited" ? "Gemini rate limit reached. Try again later."
-              : "Gemini returned an error. Check the model ID and provider project." });
+            message: status === "authentication_error" ? (isClaude ? "Claude rejected the API key." : "Gemini rejected the API key.")
+              : status === "model_not_found" ? (isClaude ? "Claude could not find this model ID." : "Gemini could not find this model ID.")
+              : status === "rate_limited" ? (isClaude ? "Claude rate limit reached. Try again later." : "Gemini rate limit reached. Try again later.")
+              : (isClaude ? "Claude returned an error. Check the model ID and provider workspace." : "Gemini returned an error. Check the model ID and provider project.") });
         }
         const payload = await response.json();
-        const output = Array.isArray(payload?.candidates?.[0]?.content?.parts)
-          ? payload.candidates[0].content.parts.map((part: { text?: string }) => part.text ?? "").join("").trim()
-          : "";
+        const output = isClaude
+          ? (Array.isArray(payload?.content)
+              ? payload.content.filter((part: { type?: string }) => part.type === "text")
+                  .map((part: { text?: string }) => part.text ?? "").join("").trim()
+              : "")
+          : (Array.isArray(payload?.candidates?.[0]?.content?.parts)
+              ? payload.candidates[0].content.parts.map((part: { text?: string }) => part.text ?? "").join("").trim()
+              : "");
         const healthy = Boolean(output);
+        const providerName = isClaude ? "claude" : "gemini";
         await adminClient.from("admin_audit_logs").insert({
           admin_id: authData.user.id, action: "aamora_ai_teacher_connection_tested",
           target_type: "aamora_ai_teacher", target_id: teacherKey,
-          details: { provider_kind: "gemini", healthy, latency_ms: latencyMs },
+          details: { provider_kind: providerName, healthy, latency_ms: latencyMs },
         });
         return json({ success: true, healthy, status: healthy ? "connected" : "empty_response",
           latency_ms: latencyMs, checked_at: new Date().toISOString(),
-          message: healthy ? "Gemini connection test succeeded." : "Gemini responded without text output." });
+          message: healthy ? providerName.toUpperCase() + " connection test succeeded."
+            : providerName.toUpperCase() + " responded without text output." });
       } catch (error) {
         const timedOut = error instanceof DOMException && error.name === "AbortError";
         return json({ success: true, healthy: false, status: timedOut ? "timeout" : "unreachable",
           checked_at: new Date().toISOString(),
-          message: timedOut ? "Gemini connection timed out after 12 seconds." : "Could not reach the Gemini API." });
+          message: timedOut ? "Teacher API connection timed out after 12 seconds." : "Could not reach the teacher API." });
       } finally {
         clearTimeout(timeout);
       }

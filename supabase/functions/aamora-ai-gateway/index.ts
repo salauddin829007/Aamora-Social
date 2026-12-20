@@ -70,13 +70,43 @@ Deno.serve(async (req: Request) => {
 
     // Only a server-configured AAMORA inference endpoint is allowed.
     // The client cannot choose a provider, URL, model, API key or system prompt.
-    const inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL");
-    const inferenceKey = Deno.env.get("AAMORA_INFERENCE_API_KEY");
-    const model = Deno.env.get("AAMORA_INFERENCE_MODEL");
+    // Resolve only the enabled default model from the private registry.
+    // Browser requests can never choose a provider, endpoint or secret.
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceKey) {
+      return json({ error: "AAMORA model registry access is not configured.", code: "MODEL_REGISTRY_UNAVAILABLE" }, 503);
+    }
+    const adminClient = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const [{ data: registryModel, error: registryError }, { data: registryRows, error: rowsError }] = await Promise.all([
+      adminClient.from("aamora_ai_model_registry")
+        .select("model_key,served_model_name,endpoint_secret_name,api_key_secret_name")
+        .eq("enabled", true).eq("is_default", true).maybeSingle(),
+      adminClient.from("aamora_ai_model_registry").select("model_key").limit(1),
+    ]);
+    if (registryError || rowsError) {
+      return json({ error: "AAMORA model registry is temporarily unavailable.", code: "MODEL_REGISTRY_UNAVAILABLE" }, 503);
+    }
+    let inferenceUrl = "";
+    let inferenceKey = "";
+    let model = "";
+    let selectedModelKey = "legacy";
+    if (registryModel) {
+      selectedModelKey = registryModel.model_key;
+      inferenceUrl = Deno.env.get(registryModel.endpoint_secret_name) ?? "";
+      inferenceKey = Deno.env.get(registryModel.api_key_secret_name) ?? "";
+      model = registryModel.served_model_name;
+    } else if (!registryRows?.length) {
+      // Compatibility fallback only while the registry has no model entries.
+      inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL") ?? "";
+      inferenceKey = Deno.env.get("AAMORA_INFERENCE_API_KEY") ?? "";
+      model = Deno.env.get("AAMORA_INFERENCE_MODEL") ?? "";
+    }
 
     if (!inferenceUrl || !inferenceKey || !model) {
       return json({
-        error: "AAMORA's private AI inference engine is not connected yet.",
+        error: "AAMORA's private AI inference engine is not connected yet. Configure an enabled default model and its server-side secrets.",
         code: "AI_ENGINE_NOT_CONFIGURED",
       }, 503);
     }
@@ -157,6 +187,7 @@ Deno.serve(async (req: Request) => {
     return json({
       request_id: crypto.randomUUID(),
       model: "AAMORA AI",
+      model_key: selectedModelKey,
       answer: answer.trim(),
       quota,
     });

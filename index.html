@@ -1895,6 +1895,15 @@ function openAamoraAIAdmin(){
       <select id="aamora-dataset-version" style="flex:1;min-width:180px"><option value="">Loading versions…</option></select>
       <button class="go alt" id="aamora-dataset-version-create" type="button">Create version</button>
     </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <button class="go alt" id="aamora-dataset-freeze" type="button">Freeze selected version</button>
+    </div>
+    <label class="setting-note" for="aamora-dataset-export-split">Export approved split (JSONL)</label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select id="aamora-dataset-export-split" style="flex:1;min-width:150px"><option value="train">Training</option><option value="validation">Validation</option><option value="test">Test</option></select>
+      <button class="go" id="aamora-dataset-export" type="button">Export JSONL</button>
+    </div>
+    <p class="setting-note">Export is available only after you freeze a version. Only approved examples from the selected split are included.</p>
     <label class="setting-note" for="aamora-dataset-split">Dataset split</label>
     <select id="aamora-dataset-split"><option value="train">Training</option><option value="validation">Validation</option><option value="test">Test</option></select>
     <label class="setting-note" for="aamora-dataset-quality-score">Manual quality score (optional)</label>
@@ -2181,6 +2190,34 @@ function openAamoraAIAdmin(){
         const option=document.createElement("option");option.value="";option.textContent="No dataset version";datasetVersionSelect.append(option);
       }
     }catch(e){datasetVersionSelect.innerHTML="<option value=''>Version service unavailable</option>";toast(e.message||"Could not load dataset versions")}
+  };
+  h.querySelector("#aamora-dataset-freeze").onclick=async()=>{
+    const versionId=datasetVersionSelect.value;
+    if(!versionId){toast("Select a dataset version first");return}
+    if(!window.confirm("Freeze this version? Draft examples can no longer be reviewed or changed."))return;
+    const button=h.querySelector("#aamora-dataset-freeze");button.disabled=true;
+    try{const result=await call({action:"freeze_dataset_version",dataset_version_id:versionId});await loadDatasetVersions();await loadDatasetExamples();toast("Dataset v"+result.version.version_number+" frozen")}
+    catch(e){toast(e.message||"Could not freeze dataset version")}
+    finally{button.disabled=false}
+  };
+  h.querySelector("#aamora-dataset-export").onclick=async()=>{
+    const versionId=datasetVersionSelect.value;
+    const split=h.querySelector("#aamora-dataset-export-split").value;
+    if(!versionId){toast("Select a dataset version first");return}
+    const button=h.querySelector("#aamora-dataset-export");button.disabled=true;
+    try{
+      const result=await call({action:"export_dataset_split",dataset_version_id:versionId,split});
+      const lines=(result.examples||[]).map(example=>JSON.stringify({messages:example.messages}));
+      if(!lines.length){toast("No approved examples in this split");return}
+      const blob=new Blob([lines.join("\\n")+"\\n"],{type:"application/x-ndjson;charset=utf-8"});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="aamora-general-v"+result.version.version_number+"-"+split+".jsonl";
+      document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+      toast("Exported "+result.count+" approved examples");
+    }catch(e){toast(e.message||"Dataset export failed")}
+    finally{button.disabled=false}
   };
   h.querySelector("#aamora-dataset-version-create").onclick=async()=>{
     const label=window.prompt("Name this dataset version:");

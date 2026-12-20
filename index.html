@@ -2007,7 +2007,10 @@ function openAamoraAIAdmin(){
         const detail=document.createElement("small");detail.textContent=teacher.provider_kind+" · "+teacher.model_id+" · "+teacher.teacher_key+" · "+teacher.api_key_secret_name;detail.style.display="block";
         const toggle=document.createElement("button");toggle.type="button";toggle.className="go alt";toggle.style.marginTop="8px";toggle.textContent=teacher.enabled?"Disable":"Enable";
         toggle.onclick=async()=>{toggle.disabled=true;try{await call({action:"set_teacher_enabled",teacher_key:teacher.teacher_key,enabled:!teacher.enabled});await loadTeachers()}catch(e){toast(e.message||"Could not update teacher")}finally{toggle.disabled=false}};
-        card.append(title,detail,toggle);teacherList.append(card);
+        const test=document.createElement("button");test.type="button";test.className="go alt";test.style.cssText="margin:8px 0 0 8px";test.textContent="Test connection";
+        const status=document.createElement("small");status.style.cssText="display:block;margin-top:6px";status.textContent="Connection not tested";
+        test.onclick=async()=>{test.disabled=true;status.textContent="Testing provider connection…";try{const result=await call({action:"test_teacher",teacher_key:teacher.teacher_key});status.textContent=(result.healthy?"Connected":"Not connected")+" · "+(result.message||result.status||"")+" · "+(result.latency_ms?result.latency_ms+" ms":"");}catch(e){status.textContent="Test failed · "+(e.message||"Admin service unavailable")}finally{test.disabled=false}};
+        card.append(title,detail,toggle,test,status);teacherList.append(card);
       });
     }catch(e){teacherList.innerHTML='<p class="setting-note">Could not load teacher models: '+esc(e.message||"Admin service unavailable")+'</p>'}
   };

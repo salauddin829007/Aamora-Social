@@ -1694,6 +1694,12 @@ function openAamoraAIAdmin(){
     <button class="go" id="aamora-ai-health-check" type="button">Run live model health check</button>
     <div id="aamora-ai-live-health" class="setting-row"><span class="st"><b>Not checked</b><small>Run a live check to test endpoint reachability and model availability.</small></span></div>
     <p class="setting-note">The live check calls the private OpenAI-compatible /v1/models endpoint from the secure server. It does not expose secrets or directly measure GPU temperature/utilization.</p>
+    <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+      <h4>Live Host Metrics</h4>
+      <button class="go" id="aamora-ai-metrics-check" type="button">Check server metrics</button>
+      <div id="aamora-ai-metrics-result" class="setting-row"><span class="st"><b>Not checked</b><small>Connect a secured host metrics agent to view CPU, RAM, disk and GPU telemetry.</small></span></div>
+      <p class="setting-note">Metrics are fetched server-side. The browser never receives the host agent URL or access token.</p>
+    </div>
   </div>
   <div class="setting-group">
     <h4>Model Registry</h4>
@@ -1751,6 +1757,39 @@ function openAamoraAIAdmin(){
       liveHealth.innerHTML='<span class="st"><b>'+esc(labels[data.health]||"Health check failed")+'</b><small>'+esc(detail)+'</small></span>';
     }catch(e){
       liveHealth.innerHTML='<span class="st"><b>Health check unavailable</b><small>'+esc(e.message||"Could not contact admin service")+'</small></span>';
+    }finally{button.disabled=false}
+  };
+  const metricsResult=h.querySelector("#aamora-ai-metrics-result");
+  h.querySelector("#aamora-ai-metrics-check").onclick=async()=>{
+    const button=h.querySelector("#aamora-ai-metrics-check");
+    button.disabled=true;
+    metricsResult.innerHTML='<span class="st"><b>Reading host metrics…</b><small>Secure server-side request</small></span>';
+    try{
+      const data=await call({action:"server_metrics_check"});
+      if(!data.configured){
+        metricsResult.innerHTML='<span class="st"><b>Agent not configured</b><small>'+esc(data.message||"Configure the host metrics agent and server secrets.")+'</small></span>';
+        return;
+      }
+      if(!data.healthy){
+        metricsResult.innerHTML='<span class="st"><b>Metrics unavailable</b><small>'+esc(data.message||"Could not read host metrics.")+'</small></span>';
+        return;
+      }
+      const fmtBytes=n=>{if(!Number.isFinite(Number(n)))return "—";let v=Number(n),u=["B","KB","MB","GB","TB"],i=0;while(v>=1024&&i<u.length-1){v/=1024;i++}return v.toFixed(i?1:0)+" "+u[i]};
+      const pct=n=>Number.isFinite(Number(n))?Number(n).toFixed(1)+"%":"—";
+      const m=data.memory||{},d=data.disk_root||{},g=data.gpu||{};
+      const rows=[
+        "CPU cores: "+(data.cpu_count??"—"),
+        "RAM: "+fmtBytes(m.used_bytes)+" / "+fmtBytes(m.total_bytes)+" ("+pct(m.used_percent)+")",
+        "Disk: "+fmtBytes(d.used_bytes)+" / "+fmtBytes(d.total_bytes)+" ("+pct(d.used_percent)+")",
+        "Uptime: "+(Number.isFinite(Number(data.uptime_seconds))?Math.floor(data.uptime_seconds/86400)+"d "+Math.floor(data.uptime_seconds%86400/3600)+"h":"—"),
+        "Collector latency: "+(data.latency_ms??"—")+" ms"
+      ];
+      if(g.available&&g.devices.length){
+        g.devices.forEach(x=>rows.push("GPU "+(x.index??"")+" · "+(x.name||"GPU")+": "+pct(x.utilization_percent)+" load · VRAM "+fmtBytes((x.memory_used_mb||0)*1048576)+" / "+fmtBytes((x.memory_total_mb||0)*1048576)+" · "+(x.temperature_c??"—")+"°C · "+(x.power_draw_w??"—")+" W"));
+      }else rows.push("GPU: NVIDIA telemetry unavailable (CPU/RAM/disk metrics may still be available)");
+      metricsResult.innerHTML='<span class="st"><b>Host metrics received</b><small>'+rows.map(esc).join("<br>")+(data.timestamp?"<br>Updated: "+esc(new Date(data.timestamp*1000).toLocaleString()):"")+'</small></span>';
+    }catch(e){
+      metricsResult.innerHTML='<span class="st"><b>Metrics check failed</b><small>'+esc(e.message||"Could not contact admin service")+'</small></span>';
     }finally{button.disabled=false}
   };
   const modelList=h.querySelector("#aamora-ai-model-list");

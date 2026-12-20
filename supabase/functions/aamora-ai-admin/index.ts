@@ -377,6 +377,104 @@ Deno.serve(async (req: Request) => {
         notice: "Teacher answers are separate suggestions, not verified facts. No answers were saved as training data." });
     }
 
+    if (action === "evaluate_teacher_answers") {
+      const question = String(body?.question ?? "").trim().slice(0, 4000);
+      const candidates = Array.isArray(body?.answers) ? body.answers.slice(0, 6).map((item: {
+        display_name?: string; answer?: string;
+      }, index: number) => ({
+        label: String(item?.display_name || "Candidate " + (index + 1)).slice(0, 80),
+        answer: String(item?.answer || "").trim().slice(0, 8000),
+      })).filter(item => item.answer) : [];
+      if (!question || !candidates.length || candidates.length > 6) {
+        return json({ error: "Provide the original question and 1–6 non-empty teacher answers." }, 400);
+      }
+      const { data: judges, error } = await adminClient.from("aamora_ai_teacher_registry")
+        .select("teacher_key,provider_kind,display_name,model_id,api_key_secret_name")
+        .eq("enabled", true).in("provider_kind", ["gemini", "claude", "gpt"]).limit(3);
+      if (error) return json({ error: "Could not load evaluator models." }, 503);
+      if (!judges?.length) return json({ error: "No enabled evaluation models are configured." }, 409);
+
+      const rubric = [
+        "You are an independent answer-quality evaluator. Evaluate the candidate answers to the user's question.",
+        "Return ONLY valid JSON with this shape: { \"evaluations\": [ { \"candidate\": \"exact candidate label\", \"factual_support\": 1, \"completeness\": 1, \"language_quality\": 1, \"coding_quality\": 1, \"overall\": 1, \"notes\": \"brief reason\" } ] }.",
+        "All scores are integers from 1 (poor) to 5 (strong). For factual_support, judge whether claims are supported and cautious; do NOT claim external fact verification.",
+        "For language_quality, judge clarity and fit to the language requested. For coding_quality, judge code correctness/readability only when code is relevant; otherwise use null.",
+        "Do not reward confidence without evidence. If the answer lacks evidence or citations, say so in notes. Evaluate every candidate.",
+        "Question: " + question,
+        "Candidate answers: " + JSON.stringify(candidates),
+      ].join("\n\n");
+
+      const evaluate = async (teacher: {
+        teacher_key: string; provider_kind: string; display_name: string;
+        model_id: string; api_key_secret_name: string;
+      }) => {
+        const apiKey = Deno.env.get(teacher.api_key_secret_name) ?? "";
+        if (!apiKey) return { evaluator: teacher.display_name, status: "not_configured", evaluations: [] };
+        const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 20000);
+        const started = Date.now();
+        try {
+          let response: Response;
+          if (teacher.provider_kind === "gemini") {
+            response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
+              encodeURIComponent(teacher.model_id) + ":generateContent", {
+              method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: rubric }] }],
+                generationConfig: { maxOutputTokens: 1800, responseMimeType: "application/json" } }), signal: controller.signal,
+            });
+          } else if (teacher.provider_kind === "claude") {
+            response = await fetch("https://api.anthropic.com/v1/messages", {
+              method: "POST", headers: { "Content-Type": "application/json", "x-api-key": apiKey,
+                "anthropic-version": "2026-01-01" },
+              body: JSON.stringify({ model: teacher.model_id, max_tokens: 1800,
+                messages: [{ role: "user", content: rubric }] }), signal: controller.signal,
+            });
+          } else {
+            response = await fetch("https://api.openai.com/v1/responses", {
+              method: "POST", headers: { "Content-Type": "application/json",
+                "Authorization": "Bearer " + apiKey },
+              body: JSON.stringify({ model: teacher.model_id, input: rubric, max_output_tokens: 1800 }),
+              signal: controller.signal,
+            });
+          }
+          if (!response.ok) return { evaluator: teacher.display_name, status: response.status === 429
+            ? "rate_limited" : response.status === 401 || response.status === 403
+              ? "authentication_error" : "provider_error", evaluations: [], latency_ms: Date.now() - started };
+          const payload = await response.json(); let raw = "";
+          if (teacher.provider_kind === "gemini") raw = payload?.candidates?.[0]?.content?.parts?.map((p: {text?:string})=>p.text??"").join("") ?? "";
+          else if (teacher.provider_kind === "claude") raw = payload?.content?.filter((p: {type?:string})=>p.type==="text").map((p: {text?:string})=>p.text??"").join("") ?? "";
+          else raw = payload?.output?.flatMap((item: {content?:Array<{type?:string;text?:string}>})=>item.content?.filter(p=>p.type==="output_text").map(p=>p.text??"")??[]).join("") ?? "";
+          const cleaned = raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
+          let parsed: { evaluations?: unknown[] };
+          try { parsed = JSON.parse(cleaned); } catch { return { evaluator: teacher.display_name,
+            status: "invalid_evaluation", evaluations: [], latency_ms: Date.now() - started }; }
+          const evaluations = Array.isArray(parsed?.evaluations) ? parsed.evaluations.slice(0, 6).map((entry: any) => ({
+            candidate: String(entry?.candidate ?? "").slice(0, 80),
+            factual_support: Number.isInteger(entry?.factual_support) ? Math.max(1, Math.min(5, entry.factual_support)) : null,
+            completeness: Number.isInteger(entry?.completeness) ? Math.max(1, Math.min(5, entry.completeness)) : null,
+            language_quality: Number.isInteger(entry?.language_quality) ? Math.max(1, Math.min(5, entry.language_quality)) : null,
+            coding_quality: Number.isInteger(entry?.coding_quality) ? Math.max(1, Math.min(5, entry.coding_quality)) : null,
+            overall: Number.isInteger(entry?.overall) ? Math.max(1, Math.min(5, entry.overall)) : null,
+            notes: String(entry?.notes ?? "").slice(0, 500),
+          })) : [];
+          return { evaluator: teacher.display_name, status: evaluations.length ? "evaluated" : "empty_evaluation",
+            evaluations, latency_ms: Date.now() - started };
+        } catch (err) {
+          return { evaluator: teacher.display_name,
+            status: err instanceof DOMException && err.name === "AbortError" ? "timeout" : "unreachable",
+            evaluations: [], latency_ms: Date.now() - started };
+        } finally { clearTimeout(timeout); }
+      };
+      const results = await Promise.all(judges.map(evaluate));
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, action: "aamora_ai_teacher_answers_evaluated",
+        target_type: "aamora_ai_teacher", target_id: "teacher-answers",
+        details: { candidate_count: candidates.length, evaluator_count: results.length,
+          evaluated: results.filter(r => r.status === "evaluated").length },
+      });
+      return json({ success: true, results,
+        notice: "Scores are model-generated review signals, not verified facts or ground truth. Check sources and review manually. Nothing was saved for training." });
+    }
+
     if (action === "model_health_check") {
       // A live, bounded probe of the configured OpenAI-compatible model server.
       // Only the server calls the private endpoint; no URL or credential is returned.

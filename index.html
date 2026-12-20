@@ -1442,6 +1442,16 @@ function openAamoraAIWorkspace(){
     <button class="go" id="aamora-ai-analyze" type="button">✦ Analyze with AAMORA AI</button>
     <div id="aamora-ai-image-result" class="setting-note" style="white-space:pre-wrap;margin-top:10px">Your image analysis will appear here.</div>
   </div>
+  <div class="setting-group" style="margin-top:16px"><h4>Document Intelligence</h4>
+    <p class="setting-note">Upload a PDF, Word (DOCX) or TXT file and ask AAMORA AI to summarize it or answer questions.</p>
+    <input id="aamora-ai-document-input" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+    <button type="button" class="go alt" id="aamora-ai-document-pick">📄 Choose a document</button>
+    <div id="aamora-ai-document-name" class="setting-note" style="margin-top:8px">No document selected. Maximum 15 MB.</div>
+    <textarea id="aamora-ai-document-prompt" rows="3" maxlength="4000" placeholder="Summarize this file, explain section 2, find important dates…"></textarea>
+    <button type="button" class="go" id="aamora-ai-document-analyze">✦ Analyze document</button>
+    <div id="aamora-ai-document-result" class="setting-note" style="white-space:pre-wrap;margin-top:10px">Your document analysis will appear here.</div>
+    <p class="setting-note">PDF text, DOCX and UTF-8 TXT are supported. Scanned PDFs and OCR are not supported yet. Maximum 50 PDF pages; up to 80,000 extracted characters are sent to the AI.</p>
+  </div>
   <p class="setting-note">Images are uploaded to a private AAMORA Storage bucket using a short-lived signed upload token. The originals are removed by the server after they are read for analysis.</p>
   <button class="go alt" id="aamora-ai-workspace-back">Back to AAMORA AI</button>`);
   h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
@@ -1503,6 +1513,51 @@ function openAamoraAIWorkspace(){
     }finally{
       analyzeButton.disabled=false;analyzeButton.textContent="✦ Analyze with AAMORA AI";
     }
+  const documentInput=h.querySelector("#aamora-ai-document-input"),documentName=h.querySelector("#aamora-ai-document-name");
+  const documentPrompt=h.querySelector("#aamora-ai-document-prompt"),documentButton=h.querySelector("#aamora-ai-document-analyze"),documentResult=h.querySelector("#aamora-ai-document-result");
+  let selectedDocument=null;
+  documentInput.onchange=()=>{
+    const file=documentInput.files?.[0]||null;
+    const allowed=["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/plain"];
+    if(file&&(!allowed.includes(file.type)||file.size<1||file.size>15*1024*1024)){
+      toast("Choose a PDF, DOCX or TXT file up to 15 MB");documentInput.value="";selectedDocument=null;documentName.textContent="No document selected. Maximum 15 MB.";return;
+    }
+    selectedDocument=file;
+    documentName.textContent=file?file.name+" · "+(file.size/1024/1024).toFixed(2)+" MB":"No document selected. Maximum 15 MB.";
+  };
+  h.querySelector("#aamora-ai-document-pick").onclick=()=>documentInput.click();
+  documentButton.onclick=async()=>{
+    const prompt=documentPrompt.value.trim();
+    if(!selectedDocument)return toast("Choose a document first");
+    if(!prompt)return toast("Write what you want AAMORA AI to do with this document");
+    documentButton.disabled=true;documentButton.textContent="Uploading and reading…";
+    documentResult.textContent="Uploading your document securely…";
+    let uploadedPath=null;
+    try{
+      const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-documents",{body:{action:"create_upload",filename:selectedDocument.name,mime_type:selectedDocument.type}});
+      if(ticketError)throw ticketError;
+      if(ticket?.error)throw new Error(ticket.error);
+      const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,selectedDocument,{contentType:selectedDocument.type});
+      if(uploadError)throw uploadError;
+      uploadedPath=ticket.path;
+      documentResult.textContent="Document uploaded. Extracting text and analyzing…";
+      const {data,error}=await sb.functions.invoke("aamora-ai-documents",{body:{action:"analyze_document",path:uploadedPath,prompt}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      uploadedPath=null;
+      documentResult.textContent=data.answer||"AAMORA AI did not return an answer.";
+      if(data.truncated)documentResult.textContent+="\n\nNote: The document was long, so only the first 80,000 extracted characters were analyzed.";
+      if(data.pages)documentResult.textContent+="\n\nPDF pages read: "+data.pages;
+    }catch(error){
+      documentResult.textContent=error?.message||"Document analysis is not available right now.";
+      toast(documentResult.textContent.slice(0,150));
+    }finally{
+      if(uploadedPath){
+        try{await sb.functions.invoke("aamora-ai-documents",{body:{action:"delete_upload",path:uploadedPath}})}catch(_){}
+      }
+      documentButton.disabled=false;documentButton.textContent="✦ Analyze document";
+    }
+  };
   };
 }
 function openAamoraAIHome(){

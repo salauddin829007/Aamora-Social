@@ -1516,10 +1516,16 @@ function openAamoraAIWorkspace(){
   const documentInput=h.querySelector("#aamora-ai-document-input"),documentName=h.querySelector("#aamora-ai-document-name");
   const documentPrompt=h.querySelector("#aamora-ai-document-prompt"),documentButton=h.querySelector("#aamora-ai-document-analyze"),documentResult=h.querySelector("#aamora-ai-document-result");
   let selectedDocument=null;
+  const getDocumentMime=file=>{
+    const ext=(file.name.split(".").pop()||"").toLowerCase();
+    if(ext==="pdf")return "application/pdf";
+    if(ext==="docx")return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if(ext==="txt")return "text/plain";
+    return "";
+  };
   documentInput.onchange=()=>{
     const file=documentInput.files?.[0]||null;
-    const allowed=["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/plain"];
-    if(file&&(!allowed.includes(file.type)||file.size<1||file.size>15*1024*1024)){
+    if(file&&(!getDocumentMime(file)||file.size<1||file.size>15*1024*1024)){
       toast("Choose a PDF, DOCX or TXT file up to 15 MB");documentInput.value="";selectedDocument=null;documentName.textContent="No document selected. Maximum 15 MB.";return;
     }
     selectedDocument=file;
@@ -1534,12 +1540,12 @@ function openAamoraAIWorkspace(){
     documentResult.textContent="Uploading your document securely…";
     let uploadedPath=null;
     try{
-      const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-documents",{body:{action:"create_upload",filename:selectedDocument.name,mime_type:selectedDocument.type}});
+      const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-documents",{body:{action:"create_upload",filename:selectedDocument.name,mime_type:getDocumentMime(selectedDocument)}});
       if(ticketError)throw ticketError;
       if(ticket?.error)throw new Error(ticket.error);
-      const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,selectedDocument,{contentType:selectedDocument.type});
-      if(uploadError)throw uploadError;
       uploadedPath=ticket.path;
+      const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,selectedDocument,{contentType:getDocumentMime(selectedDocument)});
+      if(uploadError)throw uploadError;
       documentResult.textContent="Document uploaded. Extracting text and analyzing…";
       const {data,error}=await sb.functions.invoke("aamora-ai-documents",{body:{action:"analyze_document",path:uploadedPath,prompt}});
       if(error)throw error;

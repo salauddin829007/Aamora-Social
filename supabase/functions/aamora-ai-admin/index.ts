@@ -506,7 +506,7 @@ Deno.serve(async (req: Request) => {
     if (action === "list_dataset_examples") {
       const status = String(body?.status ?? "all");
       let query = adminClient.from("aamora_ai_dataset_examples")
-        .select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,updated_at,reviewed_at,dataset_version_id,split,quality_score,quality_note")
+        .select("id,question,answer,source_provider,source_model,provenance_note,rights_basis,status,created_at,updated_at,reviewed_at,dataset_version_id,split,quality_score,quality_note,dataset_version:aamora_ai_dataset_versions(version_number)")
         .order("created_at", { ascending: false }).limit(50);
       if (["draft", "approved", "rejected"].includes(status)) query = query.eq("status", status);
       const { data, error } = await query;

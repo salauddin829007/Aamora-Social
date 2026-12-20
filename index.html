@@ -1426,56 +1426,84 @@ window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e
 function openAamoraAIWorkspace(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
-  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Your general-purpose AAMORA AI workspace is being prepared.</p></div>
-  <div class="setting-group"><h4>Model status</h4><div class="setting-row"><span class="si">◉</span><span class="st"><b>AAMORA-owned AI engine</b><small>Model and inference service are not connected yet.</small></span><span class="arr">In development</span></div></div>
-  <div class="setting-group"><h4>Attachments</h4>
+  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Ask AAMORA AI to understand your images.</p></div>
+  <div class="setting-group"><h4>Image attachments</h4>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="go alt" id="aamora-ai-pick-file" style="flex:1;min-width:105px">📎 File</button>
-      <button type="button" class="go alt" id="aamora-ai-pick-photo" style="flex:1;min-width:105px">🖼️ Photo</button>
+      <button type="button" class="go alt" id="aamora-ai-pick-photo" style="flex:1;min-width:105px">🖼️ Choose photos</button>
       <button type="button" class="go alt" id="aamora-ai-open-camera" style="flex:1;min-width:105px">📷 Camera</button>
     </div>
-    <input id="aamora-ai-file-input" type="file" hidden>
-    <input id="aamora-ai-photo-input" type="file" accept="image/*" multiple hidden>
-    <input id="aamora-ai-camera-input" type="file" accept="image/*" capture="environment" hidden>
+    <input id="aamora-ai-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+    <input id="aamora-ai-camera-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" hidden>
     <div id="aamora-ai-attachment-list" style="display:grid;gap:8px;margin-top:10px"></div>
-    <p class="setting-note" style="margin-top:8px">You can choose files or photos and open your camera. Attachments stay on this device in this preview; AI upload and image/file understanding will be enabled after the secure backend is ready.</p>
+    <p class="setting-note">First multimodal release: JPEG, PNG, WebP and GIF images, up to 5 images per request and 10 MB each. PDF and other documents will be added in a later stage.</p>
   </div>
-  <div class="setting-group"><h4>What this assistant will help with</h4>
-  <div class="setting-row"><span class="si">✦</span><span class="st"><b>Ask anything</b><small>Learn, plan, explain and brainstorm</small></span></div>
-  <div class="setting-row"><span class="si">⌘</span><span class="st"><b>Write and code</b><small>Create content, websites and software</small></span></div>
-  <div class="setting-row"><span class="si">🌐</span><span class="st"><b>Research and understand</b><small>Work through ideas and complex tasks</small></span></div>
+  <div class="setting-group"><h4>What would you like to know?</h4>
+    <textarea id="aamora-ai-image-prompt" rows="3" maxlength="4000" placeholder="Describe these images, read visible text, explain what is shown…"></textarea>
+    <button class="go" id="aamora-ai-analyze" type="button">✦ Analyze with AAMORA AI</button>
+    <div id="aamora-ai-image-result" class="setting-note" style="white-space:pre-wrap;margin-top:10px">Your image analysis will appear here.</div>
   </div>
-  <p class="setting-note">The chat composer will be enabled after a secure AAMORA AI backend is connected. This preview does not send your messages or attachments to an external AI provider.</p>
+  <p class="setting-note">Images are uploaded to a private AAMORA Storage bucket using a short-lived signed upload token. The originals are removed by the server after they are read for analysis.</p>
   <button class="go alt" id="aamora-ai-workspace-back">Back to AAMORA AI</button>`);
   h.querySelector("#aamora-ai-workspace-close").onclick=()=>h.remove();
   h.querySelector("#aamora-ai-workspace-back").onclick=()=>{h.remove();openAamoraAIHome()};
-  const fileInput=h.querySelector("#aamora-ai-file-input"),photoInput=h.querySelector("#aamora-ai-photo-input"),cameraInput=h.querySelector("#aamora-ai-camera-input"),list=h.querySelector("#aamora-ai-attachment-list");
+  const photoInput=h.querySelector("#aamora-ai-photo-input"),cameraInput=h.querySelector("#aamora-ai-camera-input"),list=h.querySelector("#aamora-ai-attachment-list");
+  const promptInput=h.querySelector("#aamora-ai-image-prompt"),analyzeButton=h.querySelector("#aamora-ai-analyze"),result=h.querySelector("#aamora-ai-image-result");
   const selected=[];
   const renderAttachments=()=>{
     list.innerHTML="";
     selected.forEach((file,index)=>{
       const row=document.createElement("div");
       row.style.cssText="display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--border,rgba(127,127,127,.25));border-radius:12px;min-width:0";
-      if(file.type.startsWith("image/")){
-        const img=document.createElement("img");img.src=URL.createObjectURL(file);img.alt=file.name||"Selected photo";img.style.cssText="width:52px;height:52px;object-fit:cover;border-radius:8px";row.appendChild(img);
-      }else{
-        const icon=document.createElement("span");icon.textContent="📄";icon.style.fontSize="24px";row.appendChild(icon);
-      }
+      const img=document.createElement("img");img.src=URL.createObjectURL(file);img.alt=file.name||"Selected photo";img.style.cssText="width:52px;height:52px;object-fit:cover;border-radius:8px";row.appendChild(img);
       const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
       const name=document.createElement("b");name.textContent=file.name||"Camera photo";name.style.cssText="display:block;overflow-wrap:anywhere";
       const size=document.createElement("small");size.textContent=(file.size/1024/1024).toFixed(2)+" MB";
       info.append(name,size);row.appendChild(info);
-      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="go alt";remove.style.cssText="width:auto;padding:7px 10px";remove.onclick=()=>{selected.splice(index,1);renderAttachments()};row.appendChild(remove);
-      list.appendChild(row);
+      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="go alt";remove.style.cssText="width:auto;padding:7px 10px";
+      remove.onclick=()=>{selected.splice(index,1);renderAttachments()};row.appendChild(remove);list.appendChild(row);
     });
   };
-  const addFiles=files=>{for(const file of Array.from(files||[])){if(selected.length>=10){toast("You can select up to 10 attachments");break}if(file.size>20*1024*1024){toast("Each file must be 20 MB or smaller");continue}selected.push(file)}renderAttachments()};
-  h.querySelector("#aamora-ai-pick-file").onclick=()=>fileInput.click();
+  const addFiles=files=>{
+    for(const file of Array.from(files||[])){
+      if(selected.length>=5){toast("You can analyze up to 5 images at a time");break}
+      if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){toast("Choose a JPEG, PNG, WebP or GIF image");continue}
+      if(file.size<1||file.size>10*1024*1024){toast("Each image must be 10 MB or smaller");continue}
+      selected.push(file);
+    }
+    renderAttachments();
+  };
   h.querySelector("#aamora-ai-pick-photo").onclick=()=>photoInput.click();
   h.querySelector("#aamora-ai-open-camera").onclick=()=>cameraInput.click();
-  fileInput.onchange=()=>{addFiles(fileInput.files);fileInput.value=""};
   photoInput.onchange=()=>{addFiles(photoInput.files);photoInput.value=""};
   cameraInput.onchange=()=>{addFiles(cameraInput.files);cameraInput.value=""};
+  analyzeButton.onclick=async()=>{
+    const prompt=promptInput.value.trim();
+    if(!selected.length)return toast("Choose at least one image first");
+    if(!prompt)return toast("Write what you want AAMORA AI to analyze");
+    analyzeButton.disabled=true;analyzeButton.textContent="Uploading and analyzing…";
+    result.textContent="Uploading your images securely…";
+    try{
+      const paths=[];
+      for(const file of selected){
+        const {data:ticket,error:ticketError}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"create_upload",filename:file.name,mime_type:file.type}});
+        if(ticketError)throw ticketError;
+        if(ticket?.error)throw new Error(ticket.error);
+        const {error:uploadError}=await sb.storage.from(ticket.bucket).uploadToSignedUrl(ticket.path,ticket.token,file,{contentType:file.type});
+        if(uploadError)throw uploadError;
+        paths.push(ticket.path);
+      }
+      result.textContent="Images uploaded. AAMORA AI is analyzing them…";
+      const {data,error}=await sb.functions.invoke("aamora-ai-multimodal",{body:{action:"analyze_images",paths,prompt}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      result.textContent=data.answer||"AAMORA AI did not return an answer.";
+    }catch(error){
+      result.textContent=error?.message||"Image analysis is not available right now.";
+      toast(result.textContent.slice(0,150));
+    }finally{
+      analyzeButton.disabled=false;analyzeButton.textContent="✦ Analyze with AAMORA AI";
+    }
+  };
 }
 function openAamoraAIHome(){
   if(!me)return toast("Please log in first");
@@ -1517,6 +1545,7 @@ function openAamoraAIAdmin(){
     <label class="setting-note" for="aamora-model-served">Served model name</label><input id="aamora-model-served" maxlength="160" placeholder="your-model-id">
     <label class="setting-note" for="aamora-model-url-secret">Endpoint secret name</label><input id="aamora-model-url-secret" value="AAMORA_MODEL_MAIN_URL" maxlength="100">
     <label class="setting-note" for="aamora-model-key-secret">API key secret name</label><input id="aamora-model-key-secret" value="AAMORA_MODEL_MAIN_API_KEY" maxlength="100">
+    <label class="setting-note" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="aamora-model-vision" type="checkbox" style="width:auto;margin:0"> This model supports vision/image input</label>
     <button class="go" id="aamora-ai-model-save" type="button">Save model</button>
     <p class="setting-note">Supported in this first registry version: OpenAI-compatible endpoints only (such as vLLM). Provider-specific Gemini, GPT and Claude adapters are not connected yet.</p>
   </div>
@@ -1581,7 +1610,7 @@ function openAamoraAIAdmin(){
     const button=h.querySelector("#aamora-ai-model-save");button.disabled=true;
     const value=id=>h.querySelector(id).value.trim();
     try{
-      await call({action:"save_model",model_key:value("#aamora-model-key"),display_name:value("#aamora-model-display"),served_model_name:value("#aamora-model-served"),endpoint_secret_name:value("#aamora-model-url-secret"),api_key_secret_name:value("#aamora-model-key-secret"),capabilities:["chat"]});
+      await call({action:"save_model",model_key:value("#aamora-model-key"),display_name:value("#aamora-model-display"),served_model_name:value("#aamora-model-served"),endpoint_secret_name:value("#aamora-model-url-secret"),api_key_secret_name:value("#aamora-model-key-secret"),capabilities:h.querySelector("#aamora-model-vision").checked?["chat","vision"]:["chat"]});
       toast("Model saved. Add its secret values in Supabase, then enable it.");
       await loadModels();
     }catch(e){toast(e.message||"Could not save model")}

@@ -135,15 +135,18 @@ Deno.serve(async (req: Request) => {
       } catch {
         endpointValid = false;
       }
-      const { data: defaultModel, error: registryError } = await adminClient
-        .from("aamora_ai_model_registry")
-        .select("model_key,display_name,served_model_name,endpoint_secret_name,api_key_secret_name")
-        .eq("enabled", true).eq("is_default", true).maybeSingle();
-      if (registryError) return json({ error: "Could not read the private model registry." }, 503);
+      const [{ data: defaultModel, error: registryError }, { data: registeredModels, error: modelsError }] = await Promise.all([
+        adminClient.from("aamora_ai_model_registry")
+          .select("model_key,display_name,served_model_name,endpoint_secret_name,api_key_secret_name")
+          .eq("enabled", true).eq("is_default", true).maybeSingle(),
+        adminClient.from("aamora_ai_model_registry").select("model_key").limit(1),
+      ]);
+      if (registryError || modelsError) return json({ error: "Could not read the private model registry." }, 503);
+      const registryHasEntries = Boolean(registeredModels?.length);
       const registryConfigured = Boolean(defaultModel);
-      const activeUrl = defaultModel ? (Deno.env.get(defaultModel.endpoint_secret_name) ?? "") : inferenceUrl;
-      const activeKey = defaultModel ? (Deno.env.get(defaultModel.api_key_secret_name) ?? "") : inferenceKey;
-      const activeModel = defaultModel ? defaultModel.served_model_name : model;
+      const activeUrl = defaultModel ? (Deno.env.get(defaultModel.endpoint_secret_name) ?? "") : registryHasEntries ? "" : inferenceUrl;
+      const activeKey = defaultModel ? (Deno.env.get(defaultModel.api_key_secret_name) ?? "") : registryHasEntries ? "" : inferenceKey;
+      const activeModel = defaultModel ? defaultModel.served_model_name : registryHasEntries ? "" : model;
       let activeEndpointValid = false;
       try { activeEndpointValid = new URL(activeUrl).protocol === "https:"; } catch { activeEndpointValid = false; }
       const configured = Boolean(activeUrl && activeKey && activeModel && activeEndpointValid);

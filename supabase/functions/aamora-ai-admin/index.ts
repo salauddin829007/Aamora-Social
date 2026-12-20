@@ -42,6 +42,34 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const action = body?.action;
 
+    if (action === "model_status") {
+      // Report configuration presence only. Never return the private endpoint or API key.
+      const inferenceUrl = Deno.env.get("AAMORA_INFERENCE_URL") ?? "";
+      const inferenceKey = Deno.env.get("AAMORA_INFERENCE_API_KEY") ?? "";
+      const model = Deno.env.get("AAMORA_INFERENCE_MODEL") ?? "";
+      let endpointValid = false;
+      try {
+        const endpoint = new URL(inferenceUrl);
+        endpointValid = endpoint.protocol === "https:";
+      } catch {
+        endpointValid = false;
+      }
+      const configured = Boolean(inferenceUrl && inferenceKey && model && endpointValid);
+      return json({
+        success: true,
+        engine: "AAMORA-managed inference gateway",
+        status: configured ? "configured" : "not_configured",
+        model: model || null,
+        endpoint_configured: Boolean(inferenceUrl),
+        endpoint_valid: endpointValid,
+        credential_configured: Boolean(inferenceKey),
+        inference_ready: configured,
+        note: configured
+          ? "Server-side inference settings are present. A live model health check has not been run."
+          : "Set AAMORA_INFERENCE_URL, AAMORA_INFERENCE_API_KEY and AAMORA_INFERENCE_MODEL as server-side secrets. No model or GPU server is currently confirmed.",
+      });
+    }
+
     if (action === "overview") {
       const today = new Date().toISOString().slice(0, 10);
       const [{ data: plans, error: plansError }, { data: usage, error: usageError }] = await Promise.all([

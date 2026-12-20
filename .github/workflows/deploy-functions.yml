@@ -56,5 +56,23 @@ jobs:
             supabase secrets set R2_ACCOUNT_ID="$R2_ACCOUNT_ID" R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" R2_BUCKET="$R2_BUCKET" R2_PUBLIC_URL="$R2_PUBLIC_URL" --project-ref "$PROJECT_REF" --yes
           fi
           echo "R2 step finished"
-      - name: Deploy all functions
-        run: supabase functions deploy --project-ref "$PROJECT_REF" --yes
+      - name: Deploy functions (one by one, so a single bad function cannot block the rest)
+        run: |
+          failed=""
+          for dir in supabase/functions/*/; do
+            name=$(basename "$dir")
+            [ -f "$dir/index.ts" ] || continue
+            echo "::group::Deploy $name"
+            if supabase functions deploy "$name" --project-ref "$PROJECT_REF" --use-api --yes; then
+              echo "OK: $name"
+            else
+              echo "::error title=Function failed::$name could not be deployed (open this step's log for the reason)"
+              failed="$failed $name"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "These functions failed:$failed"
+            exit 1
+          fi
+          echo "All functions deployed"

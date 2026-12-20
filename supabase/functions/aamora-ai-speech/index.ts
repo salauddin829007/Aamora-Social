@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
       const endpoint = Deno.env.get("AAMORA_STT_URL");
       const key = Deno.env.get("AAMORA_STT_API_KEY") || "";
       const model = Deno.env.get("AAMORA_STT_MODEL") || "whisper-1";
-      if (!validHttps(endpoint)) return json({ error: "AAMORA self-hosted speech-to-text endpoint is not configured." }, 503);
+      if (!validHttps(endpoint)) { await admin.storage.from(BUCKET).remove([path]); return json({ error: "AAMORA self-hosted speech-to-text endpoint is not configured." }, 503); }
       const { data: file, error: downloadError } = await admin.storage.from(BUCKET).download(path);
       if (downloadError || !file) return json({ error: "Audio upload was not found." }, 404);
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
       if (quotaResult.denied) return json({ error: "DAILY_QUOTA_EXCEEDED", quota: quotaResult.quota }, 429);
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (key) headers.Authorization = "Bearer " + key;
-      const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ model, input: text, voice, response_format: "mp3", language }), signal: AbortSignal.timeout(60000) });
+      const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ model, input: text, voice, response_format: "mp3" }), signal: AbortSignal.timeout(60000) });
       if (!response.ok) return json({ error: "Speech synthesis service returned an error (" + response.status + ")." }, 502);
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (!bytes.length || bytes.length > 8 * 1024 * 1024) return json({ error: "Generated audio is empty or exceeds 8 MB." }, 502);

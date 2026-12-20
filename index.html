@@ -2504,11 +2504,13 @@ async function initWorldLocationPermission(){aamoraSafetyNote();
  try{
   const label=await getPlace();
   const parts=String(label).split(",").map(x=>x.trim()).filter(Boolean);
+  if(!parts.length||!isNaN(parseFloat(parts[parts.length-1])))throw new Error("Could not find your country");
   const country=window.AAMORA_GEO?AAMORA_GEO.normalizeCountry(parts.pop()||""):(parts.pop()||"");
   const division=parts.pop()||"";
   const district=parts.join(", ");
   const place={country,division,district,detected:label,source:"gps"};
   try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){}
+  try{window.AamoraFeatureI18n&&window.AamoraFeatureI18n.refresh()}catch(_){}aamoraLangSync();
   if(me&&sb){
    const {error}=await sb.from("profiles").update({
     country,region:division,city:district||null,
@@ -2554,7 +2556,9 @@ function aamoraToday(){const d=new Date();return d.getFullYear()+"-"+String(d.ge
 function geoPlace(){try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")||{}}catch(_){return{}}}
 function geoReady(){const p=geoPlace();return !!(p&&p.country)}
 function geoLabel(){const p=geoPlace();return [p.district,p.division,p.country].filter(Boolean).join(", ")}
-function saveGeoPlace(country,division,district,source){const G=window.AAMORA_GEO;const c=G?G.normalizeCountry(country):String(country||"").trim();const place={country:c,division:division||"",district:district||"",detected:[district,division,c].filter(Boolean).join(", "),source};try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){}try{window.AamoraFeatureI18n&&window.AamoraFeatureI18n.refresh()}catch(_){}return place}
+/* After the place is saved, switch the whole app to that place's language at once (it used to wait for the next app start). Reloads at most once per language. */
+async function aamoraLangSync(){try{const I=window.AAMORA_I18N;if(!I||!I.apply)return;const before=I.current();await I.apply();const now=I.current();if(before&&now&&now!==before){const k="aamora-lang-reload";let done="";try{done=sessionStorage.getItem(k)||""}catch(_){}if(done!==now){try{sessionStorage.setItem(k,now)}catch(_){}setTimeout(()=>location.reload(),350)}}}catch(_){}}
+function saveGeoPlace(country,division,district,source){const G=window.AAMORA_GEO;const c=G?G.normalizeCountry(country):String(country||"").trim();const place={country:c,division:division||"",district:district||"",detected:[district,division,c].filter(Boolean).join(", "),source};try{localStorage.setItem("aamora-world-place",JSON.stringify(place))}catch(_){}try{window.AamoraFeatureI18n&&window.AamoraFeatureI18n.refresh()}catch(_){}aamoraLangSync();return place}
 function aamoraAgeOf(dob){const d=new Date(dob+"T00:00:00");if(!dob||isNaN(d))return -1;const n=new Date();let a=n.getFullYear()-d.getFullYear();const m=n.getMonth()-d.getMonth();if(m<0||(m===0&&n.getDate()<d.getDate()))a--;return a}
 function aamoraAgeCheck(dob){
  try{const until=+localStorage.getItem("aamora-age-block")||0;if(until>Date.now())return "You can't create an account right now. Please try again later."}catch(_){}

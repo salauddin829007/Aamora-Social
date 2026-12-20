@@ -2235,7 +2235,7 @@ function openAamoraAIAdmin(){
       const data=await call({action:"overview"});
       overview.innerHTML='<h4>Today’s usage (UTC)</h4><div class="setting-row"><span class="st"><b>'+Number(data.requests_today||0).toLocaleString()+' requests</b><small>'+Number(data.active_users_today||0).toLocaleString()+' users used AAMORA AI today</small></span></div>';
       for(const plan of data.plans||[]){
-        const input=h.querySelector(plan.plan_key==="free"?"#aamora-ai-free-limit":"#aamora-ai-pro-limit");
+        const input=h.querySelector({"free":"#aamora-ai-free-limit","pro":"#aamora-ai-pro-limit","ultra":"#aamora-ai-ultra-limit"}[plan.plan_key]||"");
         if(input)input.value=plan.daily_request_limit;
       }
     }catch(e){overview.innerHTML='<p class="setting-note">Could not load: '+esc(e.message||"Admin service unavailable")+'</p>'}

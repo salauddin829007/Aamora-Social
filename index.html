@@ -5712,6 +5712,9 @@ th:{"🌅 আজকের ১০":"🌅 10 เรื่องวันนี้"
 };
 Object.assign(countryLang,{"South Korea":"ko",Vietnam:"vi",Netherlands:"nl",Poland:"pl",Iran:"fa",Afghanistan:"fa",Israel:"he",Tanzania:"sw",Nepal:"ne","Sri Lanka":"si",Ukraine:"uk",Romania:"ro",Greece:"el",Hungary:"hu","Czech Republic":"cs",Sweden:"sv",Norway:"no",Denmark:"da",Finland:"fi",Ethiopia:"am",Somalia:"so",Philippines:"fil"});
 const langs=["en","hi","ja","ar","zh","fr","es","de","pt","ru","tr","id","ms","ur","th"];
+/* Bangladesh => Bangla. Covers name variants, and a missing saved place (location denied / not set yet) via time zone or phone language. */
+const isBD=n=>/^(bd|bgd|bangladesh|people'?s republic of bangladesh|বাংলাদেশ)$/i.test(String(n||"").trim());
+function guessLang(name){if(name)return "en";try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";if(tz==="Asia/Dhaka"||/^bn(\b|-)/i.test(navigator.language||""))return "bn"}catch(_){}return "en"}
 function getLang(){
  const override=localStorage.getItem("aamora-feature-language")||"auto";
  if(override!=="auto")return override;
@@ -5720,7 +5723,7 @@ function getLang(){
  const name=G?G.normalizeCountry(p.country):String(p.country||"").trim();
  const region=String(p.division||p.region||"").trim();
  /* state/province language first, then country language; unsupported languages fall back to English */
- const detected=(G&&G.stateLang(name,region))||countryLang[name]||"en";
+ const detected=isBD(name)?"bn":((G&&G.stateLang(name,region))||countryLang[name]||guessLang(name));
  return ["en","bn",...langs.slice(1)].includes(detected)?detected:"en";
 }
 function localize(){
@@ -5740,7 +5743,7 @@ let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeo
 obs.observe(document.body,{childList:true,subtree:true,characterData:true});
 function detect(){let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
  const G=window.AAMORA_GEO,name=G?G.normalizeCountry(p.country):String(p.country||"").trim(),region=String(p.division||p.region||"").trim();
- return (G&&G.stateLang(name,region))||countryLang[name]||"en"}
+ return isBD(name)?"bn":((G&&G.stateLang(name,region))||countryLang[name]||guessLang(name))}
 window.AamoraFeatureI18n={getLang,refresh:localize,detect};
 document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();

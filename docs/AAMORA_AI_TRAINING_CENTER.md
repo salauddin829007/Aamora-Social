@@ -191,3 +191,27 @@ Approval is an editorial workflow state, not proof that content is lawful, accur
 - Open Admin Control Center and use **AAMORA AI Dataset Builder** to save drafts and review them.
 
 The migration and code are committed but have not been applied/deployed or live-tested.
+
+
+## Dataset Quality & Versioning — first admin stage
+
+Migration: `supabase/migrations/20261220150000_aamora_ai_dataset_quality_versioning.sql`.
+
+The admin interface now supports:
+- Listing dataset versions and creating a new numbered draft version.
+- Assigning each manually curated example to a dataset version.
+- Explicitly assigning a `train`, `validation`, or `test` split. Keep validation and test examples out of training exports.
+- Recording an optional human quality score (1–5) and review note.
+- Detecting exact normalized question-and-answer duplicates within the same dataset version using a SHA-256 fingerprint and a database uniqueness constraint.
+
+New examples can only be added to a version whose status is `draft`. Existing examples are assigned to the seeded `general v1` version by the migration. Dataset versions and examples are accessible only through the authenticated admin Edge Function; direct anon/authenticated table access is revoked.
+
+The quality score is a human-entered curation signal, not an automated factuality guarantee. The fingerprint catches exact normalized duplicates only; it does not detect paraphrases or semantic duplicates. The split is a manual assignment and is not yet enforced by an export or training pipeline. Version freezing, immutable snapshots, dataset export, tokenizer processing, benchmark execution, and fine-tuning are not implemented in this stage.
+
+### Live prerequisites
+
+- Apply `20261220150000_aamora_ai_dataset_quality_versioning.sql` after the Dataset Builder migration.
+- Deploy the latest `aamora-ai-admin` Edge Function.
+- Use Admin Control Center to create/select a draft version and curate examples.
+
+The migration and code are committed but have not been applied/deployed or live-tested. No training job was run.

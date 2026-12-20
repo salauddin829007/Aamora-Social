@@ -64,7 +64,7 @@ function waitForAdmission(roomId,code,podcastMode){
   try{
    const result=await meetingApi({action:"status",room_id:roomId});
    if(result.status==="approved"){stop();$("#am-wait-status").textContent="Approved! Opening your meeting…";enterMeeting(false,code,podcastMode,roomId);return}
-   if(result.status==="rejected"||result.status==="left"){stop();$("#am-wait-status").textContent="Your request was declined or the room has ended.";return}
+   if(result.status==="rejected"||result.status==="left"||result.status==="expired"){stop();$("#am-wait-status").textContent="Your request was declined or the room has ended.";return}
   }catch(e){if(/Not admitted/i.test(e.message)){stop();$("#am-wait-status").textContent="This room is no longer available.";return}}
   finally{checking=false}
  };

@@ -2010,6 +2010,11 @@ function openAamoraAIAdmin(){
     <label class="setting-note"><input id="aamora-ai-ultra-sellable" type="checkbox" style="width:auto"> Enable Ultra checkout</label>
     <button class="go" id="aamora-ai-save-pricing" type="button">Save subscription prices</button>
   </div>
+  <div class="setting-group"><h4>Payment approval queue</h4>
+    <p class="setting-note">Only gateway-verified payments flagged for manual review appear here. Approving activates the subscription; rejecting keeps the account on its current plan.</p>
+    <button class="go alt" id="aamora-ai-payment-refresh" type="button">Refresh payment reviews</button>
+    <div id="aamora-ai-payment-reviews" aria-live="polite"><p class="setting-note">Loading payment reviews…</p></div>
+  </div>
   <div class="setting-group"><h4>Assign a user plan</h4>
     <input id="aamora-ai-user-id" placeholder="User UUID" autocomplete="off">
     <select id="aamora-ai-user-plan"><option value="free">Free</option><option value="pro">Pro</option><option value="ultra">Ultra</option></select>
@@ -2254,6 +2259,44 @@ function openAamoraAIAdmin(){
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
   loadDatasetExamples();
+  const paymentReviews=h.querySelector("#aamora-ai-payment-reviews");
+  const loadPaymentReviews=async()=>{
+    paymentReviews.innerHTML='<p class="setting-note">Loading flagged payments…</p>';
+    try{
+      const data=await call({action:"list_payment_reviews"});
+      const orders=data.orders||[];
+      if(!orders.length){paymentReviews.innerHTML='<p class="setting-note">No payments are waiting for manual review.</p>';return}
+      paymentReviews.innerHTML=orders.map(order=>{
+        const details=[
+          String(order.plan_key||"").toUpperCase()+" · "+(order.billing_period==="yearly"?"Yearly":"Monthly"),
+          "৳"+Number(order.amount_bdt||0).toLocaleString("en-BD")+" "+(order.currency||"BDT"),
+          order.payment_method||"Payment method unavailable",
+          order.created_at?new Date(order.created_at).toLocaleString():""
+        ].filter(Boolean).join(" · ");
+        return '<div class="setting-row" style="display:block;padding:12px 0;border-bottom:1px solid var(--line)">'+
+          '<b>'+esc(details)+'</b><small style="display:block;overflow-wrap:anywhere">Transaction: '+esc(order.tran_id||"—")+'</small>'+
+          '<small style="display:block;overflow-wrap:anywhere">User: '+esc(order.user_id||"—")+'</small>'+
+          '<div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">'+
+          '<button class="go" type="button" data-payment-review="approve" data-order-id="'+esc(order.id)+'">Approve & activate</button>'+
+          '<button class="go alt" type="button" data-payment-review="reject" data-order-id="'+esc(order.id)+'">Reject</button></div></div>';
+      }).join("");
+      paymentReviews.querySelectorAll("[data-payment-review]").forEach(button=>{
+        button.onclick=async()=>{
+          const decision=button.dataset.paymentReview,orderId=button.dataset.orderId;
+          if(decision==="reject"&&!window.confirm("Reject this flagged payment? The subscription will not be activated."))return;
+          if(decision==="approve"&&!window.confirm("Approve this gateway-verified payment and activate its subscription?"))return;
+          const buttons=paymentReviews.querySelectorAll("[data-payment-review]");
+          buttons.forEach(item=>item.disabled=true);
+          try{
+            await call({action:"review_payment_order",order_id:orderId,decision});
+            toast(decision==="approve"?"Payment approved; subscription activated.":"Payment rejected.");
+            await loadPaymentReviews();
+          }catch(e){toast(e.message||"Could not review payment");buttons.forEach(item=>item.disabled=false)}
+        };
+      });
+    }catch(e){paymentReviews.innerHTML='<p class="setting-note">Could not load payment reviews: '+esc(e.message||"Admin service unavailable")+'</p>'}
+  };
+  h.querySelector("#aamora-ai-payment-refresh").onclick=loadPaymentReviews;
   const datasetVersionSelect=h.querySelector("#aamora-dataset-version");
   const loadDatasetVersions=async()=>{
     try{
@@ -2362,6 +2405,7 @@ function openAamoraAIAdmin(){
     finally{button.disabled=false}
   };
   loadDatasetVersions();
+  loadPaymentReviews();
   load();
   refreshModelStatus();
   loadModels();

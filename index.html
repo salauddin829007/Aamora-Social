@@ -2119,7 +2119,7 @@ function openAamoraAIAdmin(){
       if(!data.examples?.length){datasetList.textContent="No curated examples yet.";return}
       data.examples.forEach(example=>{
         const card=document.createElement("div");card.className="setting-row";card.style.cssText="display:block;padding:12px 0";
-        const title=document.createElement("b");title.textContent=example.status.toUpperCase()+" · v"+(example.version_number||"—")+" · "+String(example.split||"train").toUpperCase()+" · "+example.source_provider+(example.source_model?" · "+example.source_model:"")+(example.quality_score?" · Quality "+example.quality_score+"/5":"");
+        const title=document.createElement("b");title.textContent=example.status.toUpperCase()+" · v"+(example.dataset_version?.version_number||"—")+" · "+String(example.split||"train").toUpperCase()+" · "+example.source_provider+(example.source_model?" · "+example.source_model:"")+(example.quality_score?" · Quality "+example.quality_score+"/5":"");
         const question=document.createElement("p");question.style.whiteSpace="pre-wrap";question.textContent="Q: "+example.question;
         const answer=document.createElement("p");answer.style.cssText="white-space:pre-wrap";answer.textContent="A: "+example.answer;
         const provenance=document.createElement("small");provenance.className="setting-note";provenance.textContent="Provenance: "+example.provenance_note+" · Rights: "+example.rights_basis;
@@ -2165,6 +2165,7 @@ function openAamoraAIAdmin(){
   loadDatasetExamples();
   const overview=h.querySelector("#aamora-ai-admin-overview");
   const call=async body=>{const {data,error}=await sb.functions.invoke("aamora-ai-admin",{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data};
+  loadDatasetExamples();
   const datasetVersionSelect=h.querySelector("#aamora-dataset-version");
   const loadDatasetVersions=async()=>{
     try{

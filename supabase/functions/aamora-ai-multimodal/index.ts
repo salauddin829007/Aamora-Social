@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
       .eq("enabled", true).eq("is_default", true).maybeSingle();
     const { data: registryRows, error: rowsError } = await admin.from("aamora_ai_model_registry")
       .select("model_key").limit(1);
-    if (registryError || rowsError) return json({ error: "AAMORA model registry is temporarily unavailable." }, 503);
+    if (registryError || rowsError) { await admin.storage.from(BUCKET).remove(paths); return json({ error: "AAMORA model registry is temporarily unavailable." }, 503); }
 
     let inferenceUrl = "";
     let inferenceKey = "";
@@ -107,6 +107,7 @@ Deno.serve(async (req: Request) => {
       model = registryModel.served_model_name;
       const capabilities = Array.isArray(registryModel.capabilities) ? registryModel.capabilities : [];
       if (!capabilities.includes("vision")) {
+        await admin.storage.from(BUCKET).remove(paths);
         return json({ error: "The selected default model is not marked as vision-capable. Add the vision capability to a compatible model in the registry.", code: "MODEL_VISION_NOT_ENABLED" }, 503);
       }
     } else if (!registryRows?.length) {
@@ -114,24 +115,25 @@ Deno.serve(async (req: Request) => {
       inferenceKey = Deno.env.get("AAMORA_INFERENCE_API_KEY") ?? "";
       model = Deno.env.get("AAMORA_INFERENCE_MODEL") ?? "";
     }
-    if (!inferenceUrl || !inferenceKey || !model) return json({ error: "AAMORA's private inference engine is not configured.", code: "AI_ENGINE_NOT_CONFIGURED" }, 503);
+    if (!inferenceUrl || !inferenceKey || !model) { await admin.storage.from(BUCKET).remove(paths); return json({ error: "AAMORA's private inference engine is not configured.", code: "AI_ENGINE_NOT_CONFIGURED" }, 503); }
 
     let endpoint: URL;
-    try { endpoint = new URL(inferenceUrl); } catch { return json({ error: "Invalid inference endpoint." }, 503); }
-    if (endpoint.protocol !== "https:") return json({ error: "Inference endpoint must use HTTPS." }, 503);
+    try { endpoint = new URL(inferenceUrl); } catch { await admin.storage.from(BUCKET).remove(paths); return json({ error: "Invalid inference endpoint." }, 503); }
+    if (endpoint.protocol !== "https:") { await admin.storage.from(BUCKET).remove(paths); return json({ error: "Inference endpoint must use HTTPS." }, 503); }
 
     const images: Array<{ type: "image_url"; image_url: { url: string } }> = [];
     try {
       for (const path of paths) {
         const { data: blob, error } = await admin.storage.from(BUCKET).download(path);
-        if (error || !blob) return json({ error: "An uploaded image could not be found. Please upload it again." }, 404);
-        if (blob.size < 1 || blob.size > MAX_IMAGE_BYTES) return json({ error: "Each image must be 10 MB or smaller." }, 413);
+        if (error || !blob) { await admin.storage.from(BUCKET).remove(paths); return json({ error: "An uploaded image could not be found. Please upload it again." }, 404); }
+        if (blob.size < 1 || blob.size > MAX_IMAGE_BYTES) { await admin.storage.from(BUCKET).remove(paths); return json({ error: "Each image must be 10 MB or smaller." }, 413); }
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const detected = detectImageType(bytes);
-        if (!detected || !ALLOWED_TYPES.has(detected)) return json({ error: "The uploaded file is not a supported image." }, 415);
+        if (!detected || !ALLOWED_TYPES.has(detected)) { await admin.storage.from(BUCKET).remove(paths); return json({ error: "The uploaded file is not a supported image." }, 415); }
         images.push({ type: "image_url", image_url: { url: `data:${detected};base64,${toBase64(bytes)}` } });
       }
     } catch {
+      await admin.storage.from(BUCKET).remove(paths);
       return json({ error: "Could not securely read the uploaded images." }, 500);
     }
 

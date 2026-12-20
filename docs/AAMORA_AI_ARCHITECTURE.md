@@ -274,3 +274,20 @@ The model registry stores approved model aliases, display names, served model ID
 The first adapter type is deliberately limited to `openai_compatible` inference endpoints (for example, a self-hosted vLLM server). Each registry entry references two Supabase Edge Function secrets, named with the enforced prefixes `AAMORA_MODEL_*_URL` and `AAMORA_MODEL_*_API_KEY`. Add those secret values separately in Supabase before enabling the model. The gateway resolves only the enabled default model on the server. If no registry entries exist, it retains the existing single-model environment-variable fallback for compatibility.
 
 This is registry/control-plane groundwork, not a multi-provider integration or proof of live model health. Gemini, GPT and Claude require their own adapters and provider-specific secret contracts before they can be selected here. The registry migration and Edge Function changes must be applied/deployed separately; GitHub commits alone do not change the live Supabase project.
+
+
+## 13. Initial AAMORA AI plans and quota tiers
+
+The initial account plans are Free, Pro, and Ultra. Daily limits are configurable request quotas, not time-based chat sessions and not subscription prices.
+
+| Plan | Initial daily requests | Intended positioning |
+|---|---:|---|
+| Free | 20 | Everyday text chat and limited exploration |
+| Pro | 200 | Regular personal and productivity use |
+| Ultra | 500 | Higher-volume work and intensive AI usage |
+
+The quotas are initial operational defaults. The Admin Control Center can adjust each plan's daily request limit and assign a plan to an account. Assignment is currently a manual admin operation. Automated billing, payment verification, renewals, refunds, token-based billing, and plan-specific feature entitlements are not implemented by this quota stage.
+
+A request is a gateway call, not a minute of conversation. Long chats can consume multiple requests as users send new messages. The quota function uses the UTC calendar day; for Bangladesh (UTC+6), reset occurs at 06:00 local time. Limits must be reviewed against actual inference cost, model latency, abuse patterns, and capacity before public launch. The gateway enforces quota server-side; client-supplied plan values are not trusted.
+
+Do not market the tiers as unlimited. A later subscription stage should add payment-provider verification, subscription lifecycle webhooks, plan entitlement tables, usage/token accounting, transparent pricing, cancellation handling, and user-visible usage status before charging customers.

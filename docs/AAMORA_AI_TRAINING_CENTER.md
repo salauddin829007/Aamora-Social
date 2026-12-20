@@ -173,3 +173,21 @@ After running a multi-teacher comparison, an admin can request an independent ev
 Evaluation outputs are model-generated review signals. They can disagree, reproduce mistakes, or miss unsupported claims. They are not ground truth, citations, or proof of correctness. Admins must independently verify important facts and code before approving any dataset example. Evaluation does not automatically select a winner, write a training record, or train a model. No evaluation output is persisted as training data by this stage.
 
 The evaluation action is admin-only, uses provider credentials server-side, bounds prompt/answer sizes and request time, and returns only normalized score fields and short notes. Do not submit personal, confidential, or otherwise sensitive content to third-party teacher providers unless the required consent, legal basis, and provider terms have been checked.
+
+
+## AAMORA Dataset Builder — first manual curation stage
+
+The Admin Control Center now provides a manual dataset-example builder. An admin supplies the original question, a reviewed answer, source provider/model, provenance and verification notes, and a rights/permission basis. New records are always saved as **draft**. They are not imported automatically from comparison or evaluation outputs.
+
+Drafts can be reviewed explicitly by an administrator and marked **approved** or **rejected**. The private table stores the review identity and timestamp. Only the service-role-backed admin Edge Function accesses the table; direct anon/authenticated table access is revoked and RLS is enabled.
+
+Approval is an editorial workflow state, not proof that content is lawful, accurate, safe, or ready for model training. Before approval, verify factual claims, personal-data consent/legal basis, copyright/licensing, provider terms, and whether the material is appropriate for the intended training use. Do not add private prompts, hidden reasoning, confidential material, or third-party content without rights. This stage stores curated examples only; it does not export datasets, tokenize data, fine-tune models, or launch training.
+
+### Live prerequisites
+
+- Apply `supabase/migrations/20261220140000_aamora_ai_dataset_builder.sql`.
+- Deploy the updated `aamora-ai-admin` Edge Function.
+- Ensure the Teacher Registry and previous admin actions are deployed/applied as required.
+- Open Admin Control Center and use **AAMORA AI Dataset Builder** to save drafts and review them.
+
+The migration and code are committed but have not been applied/deployed or live-tested.

@@ -1,0 +1,153 @@
+# AAMORA AI — Architecture & Development Roadmap
+
+**Project:** AAMORA AI  
+**Product direction:** Public hybrid AI ecosystem  
+**Repository:** `salauddin829007/Aamora-Social`  
+**Target branch:** `future-glass-redesign`
+
+## 1. Product decision
+
+AAMORA AI is a public AI platform owned and operated under the AAMORA ecosystem. It will begin by routing requests to established model APIs and progressively add AAMORA-managed open-weight models, evaluation, fine-tuning and domain-specific capabilities. API integration is the first delivery stage; it is not represented as a home-trained foundation model.
+
+## 2. Current repository baseline
+
+The target branch currently contains:
+- AAMORA Social as a predominantly single-page `index.html` application, with `supabase.js` and `live.js`.
+- Supabase Auth, Postgres and Edge Functions.
+- Existing Gemini-backed Edge Functions: `aamora-ai-support` and `aamora-ai-diagnostics`; the support assistant currently requires a signed-in user and is scoped to AAMORA Social help.
+- Existing translation functionality and other app services.
+
+The existing support and diagnostics functions must remain functional. AAMORA AI should be introduced as a separate product surface and a separate general-purpose AI gateway, rather than silently changing the behavior or security assumptions of the support assistant.
+
+## 3. High-level architecture
+
+```text
+Public Web / PWA / AAMORA Social entry point
+                  |
+             AAMORA AI UI
+                  |
+          AAMORA AI Gateway
+     (Edge Function / server API)
+                  |
+     +------------+-------------+
+     |            |             |
+ Auth & abuse   Safety &      Model Router
+ controls       policy            |
+     |            |       +-------+--------+
+     |            |       |                |
+ Supabase     Moderation  External APIs   AAMORA Model
+ Auth/DB      & limits    (initially)     (later)
+                  |
+       Optional conversation storage
+```
+
+### Core components
+
+1. **AI Web UI:** responsive chat interface, streaming-ready message transport, conversation list, model label, stop/regenerate controls, and accessible mobile layout.
+2. **AI Gateway:** the only client-facing route to model providers. Provider credentials stay in server-side secrets.
+3. **Model Router:** provider-neutral interface so models can be changed without rewriting the UI.
+4. **Safety layer:** input/output checks, prompt-injection-resistant system instructions, abuse controls, request-size limits and clear refusal behavior.
+5. **Identity and quotas:** public guest access with strict anonymous limits; optional signed-in AAMORA account benefits. Never trust client-supplied user IDs or quota values.
+6. **Conversation data:** save history only with clear user-facing disclosure and retention controls. Do not log raw prompts by default.
+7. **Observability:** request IDs, provider latency, token/usage metadata, error categories and quota events; avoid collecting sensitive prompt content in routine logs.
+
+## 4. Phased delivery
+
+### Phase 0 — Foundation and product boundary
+- Keep existing AAMORA Social help/diagnostics behavior unchanged.
+- Define AAMORA AI as a separate public surface.
+- Establish provider-neutral request/response contracts and environment-secret naming.
+- Document data handling, guest limits, abuse response and provider failure behavior.
+
+### Phase 1 — Public text-chat MVP
+- Add a dedicated AAMORA AI page/route and mobile-first interface.
+- Add a new server-side AI gateway; never call a paid model provider directly from browser code.
+- Start with one external provider and a configurable model name.
+- Support Bengali, Banglish and English; preserve the user's language.
+- Add server-enforced guest rate limits, request caps, timeouts and safe error messages before public launch.
+- Do not persist conversations by default in the first MVP; add an explicit history opt-in later.
+- Add a visible AI-generated-content notice and privacy/help links.
+
+### Phase 2 — AAMORA account integration
+- Allow optional AAMORA sign-in and sync conversations only after clear consent.
+- Add account-level quotas and user-controlled conversation deletion.
+- Add admin usage dashboards without exposing private conversation content by default.
+
+### Phase 3 — Multimodal capabilities
+- Voice input/output through dedicated speech services.
+- Image understanding and image generation through separately permissioned provider adapters.
+- File upload only after malware/type/size validation and private storage design.
+- Keep every expensive capability behind quotas and abuse protection.
+
+### Phase 4 — AAMORA-owned model capability
+- Evaluate open-weight models against Bengali, Banglish, English, safety and latency benchmarks.
+- Deploy inference behind a private model endpoint; keep model weights and credentials off the client.
+- Build a curated, consented and rights-cleared dataset.
+- Fine-tune only after evaluation shows a measurable benefit.
+- Use a hybrid router to select external or AAMORA-hosted models based on task, quality, latency and cost.
+
+### Phase 5 — AI ecosystem
+- Add opt-in AI services for AAMORA Social, creator tools, search, translation and moderation.
+- Keep high-impact actions human-confirmed and permission-checked.
+- Publish API documentation and partner/developer access only after security and billing controls are ready.
+
+## 5. Initial API contract
+
+The first gateway should accept a narrow, validated shape:
+
+```json
+{
+  "messages": [
+    { "role": "user", "content": "Hello AAMORA AI" }
+  ],
+  "model": "auto",
+  "stream": false
+}
+```
+
+The server must validate roles, message count, per-message length and total request size. It must ignore unknown fields and never accept provider URLs, API keys, system prompts, quota values or privileged user identifiers from the client.
+
+The response should expose a stable shape independent of the provider:
+
+```json
+{
+  "request_id": "server-generated-id",
+  "model": "public-model-label",
+  "answer": "..."
+}
+```
+
+Streaming can be added after the non-streaming path is tested end to end.
+
+## 6. Security and public-launch gates
+
+- Provider keys and service-role keys must exist only in server-side secrets.
+- Verify AAMORA sessions server-side when authenticated; treat guests as untrusted.
+- Enforce rate limits and daily budgets server-side. Do not rely on localStorage or UI counters.
+- Add origin/CORS policy, payload validation, timeout and concurrency limits.
+- Do not store raw prompts or responses by default without a clear retention policy and user notice.
+- Never request passwords, OTPs, recovery codes or access tokens in AI conversations.
+- Do not let model output execute SQL, code, admin operations or social actions directly.
+- Require explicit user confirmation and normal application authorization for any future action-taking tools.
+- Add provider outage handling and a spend ceiling before opening public access.
+
+## 7. Acceptance criteria for Phase 1
+
+- A visitor can open the public AAMORA AI page without exposing any provider credential.
+- A visitor can send a text message and receive a response in the same language.
+- The gateway rejects malformed, oversized and excessive requests server-side.
+- Provider errors are translated into safe, non-secret error messages.
+- Guest quotas cannot be bypassed by changing browser state or request fields.
+- Existing AAMORA Social AI support and diagnostics still work unchanged.
+- Mobile, desktop, keyboard navigation and basic accessibility are checked.
+- Usage and cost can be measured without routinely logging private prompt text.
+
+## 8. Next implementation sequence
+
+1. Confirm the public entry point and route within AAMORA Social.
+2. Inspect the existing Supabase project configuration and migration conventions.
+3. Implement a new gateway function and a server-enforced guest quota design.
+4. Add the AAMORA AI UI and connect it to the gateway.
+5. Test abuse limits, provider failures, privacy behavior and mobile usability before public release.
+
+**Important:** this document records the architecture and staged plan. It does not claim that a public AI service, quotas, database schema, or model hosting have already been deployed.

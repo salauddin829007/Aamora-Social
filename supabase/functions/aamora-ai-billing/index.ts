@@ -117,6 +117,17 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
+    if (body?.action === "get_subscription") {
+      const { data, error } = await admin.from("aamora_ai_plan_assignments")
+        .select("plan_key,status,valid_until,assignment_source")
+        .eq("user_id", user.id).maybeSingle();
+      if (error) return json({ error: "Could not load your subscription." }, 503);
+      if (!data || data.status !== "active" || (data.valid_until && new Date(data.valid_until).getTime() <= Date.now())) {
+        return json({ subscription: { plan_key: "free", status: "active", valid_until: null, assignment_source: "default" } });
+      }
+      return json({ subscription: data });
+    }
+
     if (body?.action === "list_plans") {
       const { data, error } = await admin.from("aamora_ai_plans")
         .select("plan_key,display_name,daily_request_limit,monthly_price_bdt,yearly_price_bdt,is_sellable,currency")

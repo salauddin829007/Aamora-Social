@@ -140,16 +140,20 @@ async function enterMeeting(host,room,podcastMode,roomId){
  const cleanup=async()=>{
   if(closed)return;closed=true;
   try{
-   if(requestPoll)clearInterval(requestPoll);\n   if(groupRecorder&&groupRecorder.state==="recording")groupRecorder.stop();
+   if(requestPoll)clearInterval(requestPoll);
+   if(groupRecorder&&groupRecorder.state==="recording")groupRecorder.stop();
    screen?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());
    peers.forEach(pc=>pc.close());peers.clear();
-   if(ch){await ch.untrack();await sb.removeChannel(ch)}\n   if(roomId)await meetingApi({action:"leave",room_id:roomId}).catch(()=>{});
+   if(ch){await ch.untrack();await sb.removeChannel(ch)}
+   if(roomId)await meetingApi({action:"leave",room_id:roomId}).catch(()=>{});
    groupAudioContext?.close();
   }catch(_){}
   if(meeting?.room===roomId)meeting=null;
  };
  try{
-  const admission=await meetingApi({action:"status",room_id:roomId});\n  if(admission.status!=="approved")throw new Error("The host has not approved this meeting request.");\n  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
+  const admission=await meetingApi({action:"status",room_id:roomId});
+  if(admission.status!=="approved")throw new Error("The host has not approved this meeting request.");
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
   try{const turn=await sb.functions.invoke("turn-credentials");if(!turn.error&&Array.isArray(turn.data?.iceServers)&&turn.data.iceServers.length){config={iceServers:turn.data.iceServers};status.textContent="Secure relay credentials ready. Connecting…"}else{console.warn("AAMORA TURN credentials unavailable; using configured fallback ICE servers.",turn.error||turn.data?.error)}}catch(turnError){console.warn("AAMORA TURN request failed; using fallback ICE servers.",turnError)}
   local.srcObject=stream;
   ch=sb.channel(topic,{config:{private:true,broadcast:{self:false},presence:{key:clientId}}});

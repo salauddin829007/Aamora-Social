@@ -40,6 +40,7 @@ The function also uses the platform-provided `SUPABASE_URL`, `SUPABASE_ANON_KEY`
 - Every order has a unique transaction ID and a short pending lifetime.
 - The callback/IPN status is not trusted by itself. The function calls the SSLCOMMERZ Order Validation API and checks transaction ID, exact amount and BDT currency.
 - Risk-level 1 payments are held for review and do not activate a subscription.
+- Admins can view gateway-verified risk-level 1 orders in the AAMORA AI Admin Control Center. Approval activates the verified order; rejection marks it failed. Both decisions are written to the admin audit log.
 - The database activation function is service-role-only and idempotent. A verified payment activates the plan for one month or one year; a still-valid paid subscription is extended from its existing expiry.
 - Users can read only their own payment orders. Inserts, updates and activation are server-only.
 - No card number, CVV, PIN, OTP or wallet credentials are stored by AAMORA.

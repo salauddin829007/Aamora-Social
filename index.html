@@ -5830,13 +5830,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const hero=sh.querySelector(".control-hero");
     if(hero) hero.remove();
     const groups=[...sh.querySelectorAll(":scope > .setting-group")];
-    const bucket={account:[],social:[],privacy:[],more:[]};
-    groups.forEach(group=>{
-      const heading=(group.querySelector("h4")?.textContent||"").trim().toLowerCase();
-      if(/your account/.test(heading) || group.querySelector("#se,#account,#password")) bucket.account.push(group);
-      else if(/social features/.test(heading) || group.querySelector("#blockedusers,#friends,#aamora-live-setting,#groups,#pages")) bucket.social.push(group);
-      else if(/privacy\s*&\s*safety/.test(heading) || group.querySelector("#privacy,#hideadult")) bucket.privacy.push(group);
-      else bucket.more.push(group);
+    const categories=groups.map((group,index)=>{
+      const heading=(group.querySelector("h4")?.textContent||"").trim();
+      return {key:"section-"+index,title:heading||"Account actions",group};
     });
     const style=document.createElement("style");
     style.textContent=`
@@ -5859,21 +5855,17 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const home=document.createElement("div");home.className="aamora-settings-home";
     home.innerHTML='<p class="aamora-settings-intro">Manage your account, social experience and privacy from one place.</p>';
     const panel=document.createElement("div");panel.className="aamora-settings-panel";panel.hidden=true;
-    const categories=[
-      ["account","👤","Your Account","Edit profile, account information and sign-in"],
-      ["social","👥","Social Features","Friends, blocked users, Live, Groups and Pages"],
-      ["privacy","🛡️","Privacy & Safety","Profile privacy, 18+ filter and media protection"],
-      ["more","⚙️","More Settings","Appearance, language, notifications, AI and support"]
-    ];
-    categories.forEach(([key,icon,title,description])=>{
+    const icons=["👤","👥","🛡️","🆘","⚙️","✦","❔","↪"];
+    categories.forEach(({title,group},index)=>{
       const button=document.createElement("button");button.type="button";button.className="aamora-settings-category";
-      button.innerHTML='<span class="asc-icon">'+icon+'</span><span class="asc-copy"><b>'+title+'</b><small>'+description+'</small></span><span class="asc-arrow">›</span>';
+      const label=title||"Account actions";
+      const description=[...group.querySelectorAll(".setting-row .st small")].map(node=>node.textContent.trim()).filter(Boolean).slice(0,2).join(" · ")||"Manage this section";
+      button.innerHTML='<span class="asc-icon">'+icons[index%icons.length]+'</span><span class="asc-copy"><b>'+label+'</b><small>'+description+'</small></span><span class="asc-arrow">›</span>';
       button.addEventListener("click",()=>{
         home.hidden=true;panel.hidden=false;
-        panel.innerHTML='<div class="aamora-settings-subhead"><button type="button" class="aamora-settings-back" aria-label="Back to settings">‹</button><b>'+title+'</b></div>';
+        panel.innerHTML='<div class="aamora-settings-subhead"><button type="button" class="aamora-settings-back" aria-label="Back to settings">‹</button><b>'+label+'</b></div>';
         panel.querySelector(".aamora-settings-back").addEventListener("click",()=>{panel.hidden=true;home.hidden=false});
-        bucket[key].forEach(group=>panel.appendChild(group));
-        if(!bucket[key].length) panel.insertAdjacentHTML("beforeend",'<p class="setting-note">No settings available in this category yet.</p>');
+        panel.appendChild(group);
       });
       home.appendChild(button);
     });

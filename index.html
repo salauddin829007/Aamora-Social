@@ -1432,6 +1432,11 @@ function openAamoraAIWorkspace(){
       <div class="setting-note" style="text-align:left;padding:8px">Hello! I’m AAMORA AI. Ask me anything.</div>
     </div>
     <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:20px">Ready · Your chat is not saved to conversation history.</div>
+    <div id="aamora-ai-chat-suggestions" style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0">
+      <button type="button" class="go alt" data-ai-prompt="Explain a difficult topic in simple words." style="width:auto;padding:7px 10px;font-size:12px">Explain a topic</button>
+      <button type="button" class="go alt" data-ai-prompt="Help me write a professional email." style="width:auto;padding:7px 10px;font-size:12px">Write an email</button>
+      <button type="button" class="go alt" data-ai-prompt="Give me ideas for a useful app I can build." style="width:auto;padding:7px 10px;font-size:12px">Get ideas</button>
+    </div>
     <div style="display:flex;gap:8px;align-items:flex-end">
       <textarea id="aamora-ai-chat-input" rows="2" maxlength="4000" placeholder="Message AAMORA AI…" style="flex:1;min-width:0;min-height:48px;margin:0"></textarea>
       <button type="button" class="go" id="aamora-ai-chat-send" style="width:auto;min-height:48px;padding:0 16px">Send</button>
@@ -1474,8 +1479,18 @@ function openAamoraAIWorkspace(){
     const row=document.createElement("div");
     row.style.cssText="margin:8px 0;padding:10px 12px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;"+(role==="user"?"background:var(--accent);color:#fff;margin-left:22px":"background:var(--chip);color:var(--ink);margin-right:22px");
     const label=document.createElement("b");label.textContent=role==="user"?"You":"AAMORA AI";
-    const body=document.createElement("div");body.textContent=content;body.style.marginTop="4px";
-    row.append(label,body);chatLog.appendChild(row);chatLog.scrollTop=chatLog.scrollHeight;return body;
+    const body=document.createElement("div");body.textContent=content;body.style.cssText="margin-top:4px;line-height:1.5";
+    row.append(label,body);
+    if(role==="assistant"&&content!=="Thinking…"){
+      const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;margin-top:7px";
+      const copy=document.createElement("button");copy.type="button";copy.className="go alt";copy.textContent="Copy";copy.style.cssText="width:auto;padding:5px 10px;font-size:12px";
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(body.textContent);copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy"},1400)}
+        catch(_){const area=document.createElement("textarea");area.value=body.textContent;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();try{document.execCommand("copy");copy.textContent="Copied"}catch(__){toast("Copy is not available in this browser")}area.remove()}
+      };
+      actions.appendChild(copy);row.appendChild(actions);
+    }
+    chatLog.appendChild(row);chatLog.scrollTop=chatLog.scrollHeight;return body;
   };
   const sendAssistantMessage=async()=>{
     const message=chatInput.value.trim();
@@ -1506,6 +1521,7 @@ function openAamoraAIWorkspace(){
     }
   };
   chatSend.onclick=sendAssistantMessage;
+  h.querySelectorAll("[data-ai-prompt]").forEach(button=>button.onclick=()=>{chatInput.value=button.dataset.aiPrompt||"";chatInput.focus()});
   chatInput.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendAssistantMessage()}});
   chatClear.onclick=()=>{
     if(chatBusy)return;

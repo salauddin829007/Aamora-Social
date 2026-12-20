@@ -11,12 +11,12 @@ const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const style=document.createElement("style");
 style.textContent=".ahub{padding:14px;max-width:900px;margin:auto}.ahub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ahub-tile{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:18px;padding:18px;text-align:left;min-height:142px;cursor:pointer}.ahub-tile .ico{font-size:28px;display:block;margin-bottom:12px}.ahub-tile b{display:block;font-size:16px}.ahub-tile small{display:block;color:var(--mute);margin-top:6px;line-height:1.45}.ahub-panel{border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;background:var(--bg)}.ahub-panel input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);margin:7px 0}.ahub-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ahub-actions button{flex:1;min-width:120px}.ahub-video{width:100%;max-height:55vh;aspect-ratio:16/9;object-fit:cover;background:#080808;border-radius:14px;margin-top:10px}.ahub-code{font-size:25px;font-weight:850;letter-spacing:5px;text-align:center;padding:14px;background:var(--chip);border-radius:12px}.ahub-muted{font-size:12px;color:var(--mute);line-height:1.5}@media(max-width:420px){.ahub-grid{grid-template-columns:1fr}.ahub-tile{min-height:112px}}";
 document.head.appendChild(style);
-let meeting=null,recorder=null,recordChunks=[];
+let meeting=null,recorder=null,recordChunks=[],groupRecorder=null,groupChunks=[],groupAudioContext=null,groupDestination=null,groupSources=new Map();
 function head(){return typeof featureHead==="function"?featureHead("AAMORA Live"): '<div style="padding:14px"><b>AAMORA Live</b></div>'}
 function back(){if(typeof backSettings==="function")backSettings();else{const b=$("#backsettings");if(b)b.onclick=hub}}
 function hub(){
  const v=$("#view");if(!v)return;
- v.innerHTML=head()+'<div class="ahub"><p class="ahub-muted">Broadcast to everyone, record a podcast, or meet privately.</p><div class="ahub-grid"><button class="ahub-tile" id="ah-public"><span class="ico">🔴</span><b>Public Live</b><small>Start a public video broadcast with your existing live tools.</small></button><button class="ahub-tile" id="ah-podcast"><span class="ico">🎙️</span><b>Podcast Studio</b><small>Record an audio episode or start a video podcast broadcast.</small></button><button class="ahub-tile" id="ah-meeting"><span class="ico">👥</span><b>Meeting Room</b><small>Create or join an invite-code one-to-one video meeting.</small></button><button class="ahub-tile" id="ah-schedule"><span class="ico">🗓️</span><b>Schedule</b><small>Plan a session. Scheduling and reminders are coming next.</small></button></div><div class="ahub-panel"><b>One place to connect</b><p class="ahub-muted">Public Live keeps using your current AAMORA Live engine. Podcast recording and private meeting rooms are separate tools.</p></div></div>';
+ v.innerHTML=head()+'<div class="ahub"><p class="ahub-muted">Broadcast to everyone, record a podcast, or meet privately.</p><div class="ahub-grid"><button class="ahub-tile" id="ah-public"><span class="ico">🔴</span><b>Public Live</b><small>Start a public video broadcast with your existing live tools.</small></button><button class="ahub-tile" id="ah-podcast"><span class="ico">🎙️</span><b>Podcast Studio</b><small>Record an audio episode or start a video podcast broadcast.</small></button><button class="ahub-tile" id="ah-meeting"><span class="ico">👥</span><b>Meeting Room</b><small>Create or join a group video meeting with up to four participants.</small></button><button class="ahub-tile" id="ah-schedule"><span class="ico">🗓️</span><b>Schedule</b><small>Plan a session. Scheduling and reminders are coming next.</small></button></div><div class="ahub-panel"><b>One place to connect</b><p class="ahub-muted">Public Live keeps using your current AAMORA Live engine. Podcast recording and private meeting rooms are separate tools.</p></div></div>';
  back();
  $("#ah-public").onclick=()=>{if(oldLivePage)oldLivePage();else say("The existing Live module is unavailable.")};
  $("#ah-podcast").onclick=podcast;
@@ -24,7 +24,7 @@ function hub(){
  $("#ah-schedule").onclick=()=>say("Session scheduling will be added in the next release.");
 }
 function podcast(){
- const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>🎙️ Podcast Studio</h3><p class="ahub-muted">Create an audio episode or broadcast a video podcast to your audience.</p><div class="ahub-panel"><label>Episode title<input id="ap-title" maxlength="120" placeholder="Give your episode a title"></label><div class="ahub-actions"><button class="go" id="ap-record">● Record Audio</button><button class="go alt" id="ap-live">🔴 Video Podcast Live</button></div><p id="ap-status" class="ahub-muted">Audio recording stays on this device until you save it.</p><div id="ap-preview"></div></div></div>';
+ const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>🎙️ Podcast Studio</h3><p class="ahub-muted">Create an audio episode or broadcast a video podcast to your audience.</p><div class="ahub-panel"><label>Episode title<input id="ap-title" maxlength="120" placeholder="Give your episode a title"></label><div class="ahub-actions"><button class="go" id="ap-record">● Record Audio</button><button class="go alt" id="ap-live">🔴 Video Podcast Live</button><button class="go alt" id="ap-group">👥 Start Guest Podcast Room</button></div><p id="ap-status" class="ahub-muted">Audio recording stays on this device until you save it.</p><div id="ap-preview"></div></div></div>';
  back();
  let stream=null;
  const status=$("#ap-status"),record=$("#ap-record");
@@ -45,59 +45,132 @@ function podcast(){
   }catch(e){status.textContent=e.message||"Could not start recording."}
  };
  $("#ap-live").onclick=()=>{if(oldLivePage){oldLivePage();setTimeout(()=>{const t=$("#live-title");if(t)t.value="🎙️ "+($("#ap-title")?.value.trim()||"AAMORA Podcast Live")},0)}else say("The existing Live module is unavailable.")};
+ $("#ap-group").onclick=()=>enterMeeting(true,null,true);
 }
 function meetingHome(){
- const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>👥 Meeting Room</h3><p class="ahub-muted">Create a room and share its code, or enter a code to join. This first version supports the host and one guest. Anyone with the room code can attempt to join; do not use it for confidential meetings.</p><div class="ahub-panel"><button class="go" id="am-create">Create Meeting Room</button><div style="text-align:center;margin:14px 0;color:var(--mute)">— or join a room —</div><input id="am-code" maxlength="8" autocapitalize="characters" placeholder="Enter 8-character room code"><button class="go alt" id="am-join">Join Meeting</button><p class="ahub-muted" id="am-status">Camera and microphone permission are requested only when you enter a room.</p></div></div>';
+ const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>👥 Meeting Room</h3><p class="ahub-muted">Create a room and share its code, or enter a code to join. Up to four participants can join a room. Room codes are invitations, not strong authentication; do not use these rooms for confidential meetings.</p><div class="ahub-panel"><button class="go" id="am-create">Create Meeting Room</button><div style="text-align:center;margin:14px 0;color:var(--mute)">— or join a room —</div><input id="am-code" maxlength="8" autocapitalize="characters" placeholder="Enter 8-character room code"><button class="go alt" id="am-join">Join Meeting</button><p class="ahub-muted" id="am-status">Camera and microphone permission are requested only when you enter a room.</p></div></div>';
  back();
  $("#am-create").onclick=()=>enterMeeting(true);
  $("#am-join").onclick=()=>{const code=$("#am-code").value.replace(/\D/g,"").slice(0,6);if(code.length!==6)return say("Enter a valid 6-digit room code.");enterMeeting(false,code)};
 }
-async function enterMeeting(host,room){
+async function enterMeeting(host,room,podcastMode){
  if(!window.RTCPeerConnection||typeof sb==="undefined")return say("Meeting is not supported or the realtime service is unavailable.");
  room=room||Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
- const v=$("#view");v.innerHTML=head()+'<div class="ahub"><h3>Meeting Room</h3><div class="ahub-code">'+room+'</div><p class="ahub-muted" style="text-align:center">Share this code with one guest. Keep this page open.</p><video class="ahub-video" id="am-local" autoplay muted playsinline></video><video class="ahub-video" id="am-remote" autoplay playsinline></video><p id="am-callstatus" class="ahub-muted">Connecting…</p><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
+ const clientId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
+ const v=$("#view");
+ v.innerHTML=head()+'<div class="ahub"><h3>'+(podcastMode?"🎙️ Guest Podcast Room":"👥 Group Meeting")+'</h3><div class="ahub-code">'+room+'</div><p class="ahub-muted" style="text-align:center">Share this 8-character code with up to three guests. Room codes are not strong authentication.</p><div class="ahub-grid" id="am-tiles"><div class="ahub-panel"><b>You</b><video class="ahub-video" id="am-local" autoplay muted playsinline></video></div></div><p id="am-callstatus" class="ahub-muted">Connecting to room…</p><div class="ahub-panel"><b>🎙️ Group audio recording</b><input id="am-record-title" maxlength="120" placeholder="Podcast episode title (optional)"><div class="ahub-actions"><button class="go alt" id="am-record">● Start Recording</button></div><p class="ahub-muted" id="am-record-status">Record the audio mix of your microphone and connected guests. The file is saved on this device.</p><div id="am-record-download"></div></div><div class="ahub-actions"><button class="go alt" id="am-mute">Mute microphone</button><button class="go alt" id="am-camera">Turn camera off</button><button class="go alt" id="am-share">Share screen</button><button class="go" id="am-end">End meeting</button></div></div>';
  back();
- let stream,pc,ch,closed=false,muted=false,cameraOff=false,screen=null;
- const status=$("#am-callstatus"),local=$("#am-local"),remote=$("#am-remote");
+ let stream,ch,closed=false,muted=false,cameraOff=false,screen=null;
+ const peers=new Map(),remoteStreams=new Map(),iceQueues=new Map(),audioSources=new Map();
+ const status=$("#am-callstatus"),local=$("#am-local"),tiles=$("#am-tiles");
  const topic="aamora-meeting-"+room;
  const config=(typeof ICE_CFG!=="undefined"&&ICE_CFG)||(typeof ICE!=="undefined"?ICE:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
- const send=payload=>ch.send({type:"broadcast",event:"signal",payload});
+ const send=payload=>ch.send({type:"broadcast",event:"signal",payload:{...payload,from:clientId}});
+ const addTile=peerId=>{
+  let el=$("#am-peer-"+peerId);if(el)return el;
+  const wrap=document.createElement("div");wrap.className="ahub-panel";wrap.id="am-peer-"+peerId;
+  const label=document.createElement("b");label.textContent="Guest";
+  const video=document.createElement("video");video.className="ahub-video";video.autoplay=true;video.playsInline=true;
+  wrap.append(label,video);tiles.appendChild(wrap);return wrap;
+ };
+ const removePeer=peerId=>{
+  peers.get(peerId)?.close();peers.delete(peerId);remoteStreams.delete(peerId);iceQueues.delete(peerId);
+  if(audioSources.has(peerId)){try{audioSources.get(peerId).disconnect()}catch(_){}audioSources.delete(peerId)}
+  $("#am-peer-"+peerId)?.remove();status.textContent="Participants connected: "+(1+peers.size)+"/4";
+ };
+ const addRemoteAudio=(peerId,remoteStream)=>{
+  if(!groupAudioContext||!groupDestination||audioSources.has(peerId))return;
+  try{const source=groupAudioContext.createMediaStreamSource(remoteStream);source.connect(groupDestination);audioSources.set(peerId,source)}catch(e){console.warn("Podcast audio mix:",e)}
+ };
+ const ensurePeer=(peerId,initiator)=>{
+  if(peerId===clientId||peers.has(peerId)||closed)return peers.get(peerId);
+  if(peers.size>=3){status.textContent="This room is full (maximum 4 participants).";return null}
+  const pc=new RTCPeerConnection(config);peers.set(peerId,pc);
+  stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+  pc.ontrack=e=>{
+   const rs=e.streams?.[0]||new MediaStream([e.track]);remoteStreams.set(peerId,rs);
+   const tile=addTile(peerId);tile.querySelector("video").srcObject=rs;addRemoteAudio(peerId,rs);
+   status.textContent="Participants connected: "+(1+peers.size)+"/4";
+  };
+  pc.onicecandidate=e=>{if(e.candidate)send({type:"ice",to:peerId,candidate:e.candidate.toJSON()})};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"||pc.connectionState==="closed")removePeer(peerId)};
+  if(initiator)pc.createOffer().then(async offer=>{if(closed||pc.signalingState!=="stable")return;await pc.setLocalDescription(offer);await send({type:"offer",to:peerId,sdp:pc.localDescription})}).catch(e=>console.warn("Meeting offer:",e));
+  return pc;
+ };
+ const syncParticipants=()=>{
+  const state=ch.presenceState(),list=Object.values(state).flat();
+  for(const p of list){if(!p.client_id||p.client_id===clientId)continue;ensurePeer(p.client_id,clientId.localeCompare(p.client_id)<0)}
+  const active=new Set(list.map(p=>p.client_id).filter(id=>id&&id!==clientId));
+  for(const id of [...peers.keys()])if(!active.has(id))removePeer(id);
+  status.textContent="Participants connected: "+(1+peers.size)+"/4";
+ };
  const cleanup=async()=>{
   if(closed)return;closed=true;
-  try{screen?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());pc?.close();if(ch)await sb.removeChannel(ch)}catch(_){}
+  try{
+   if(groupRecorder&&groupRecorder.state==="recording")groupRecorder.stop();
+   screen?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());
+   peers.forEach(pc=>pc.close());peers.clear();
+   if(ch){await ch.untrack();await sb.removeChannel(ch)}
+   groupAudioContext?.close();
+  }catch(_){}
   if(meeting?.room===room)meeting=null;
  };
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:"user",width:{ideal:720}}});
-  local.srcObject=stream;pc=new RTCPeerConnection(config);
-  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-  pc.ontrack=e=>{remote.srcObject=e.streams[0];status.textContent="Connected. You are in a private meeting."};
-  pc.onicecandidate=e=>{if(e.candidate)send({type:"ice",candidate:e.candidate.toJSON(),to:host?"guest":"host"})};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")status.textContent="Meeting connected.";if(["failed","disconnected"].includes(pc.connectionState))status.textContent="Connection interrupted. Check network and try again."};
-  ch=sb.channel(topic,{config:{broadcast:{self:false}}});
+  local.srcObject=stream;
+  ch=sb.channel(topic,{config:{broadcast:{self:false},presence:{key:clientId}}});
+  ch.on("presence",{event:"sync"},syncParticipants);
+  ch.on("presence",{event:"join"},syncParticipants);
+  ch.on("presence",{event:"leave"},({leftPresences})=>{for(const p of leftPresences||[])if(p.client_id)removePeer(p.client_id);syncParticipants()});
   ch.on("broadcast",{event:"signal"},async({payload:p})=>{
-   if(closed||!p)return;
+   if(closed||!p||p.to!==clientId||!p.from)return;
    try{
-    if(p.type==="join"&&host){if(pc.signalingState!=="stable")return;const offer=await pc.createOffer();await pc.setLocalDescription(offer);await send({type:"offer",sdp:pc.localDescription})}
-    else if(p.type==="offer"&&!host){await pc.setRemoteDescription(p.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send({type:"answer",sdp:pc.localDescription})}
-    else if(p.type==="answer"&&host){await pc.setRemoteDescription(p.sdp)}
-    else if(p.type==="ice"&&p.candidate){try{await pc.addIceCandidate(p.candidate)}catch(e){console.warn("Meeting ICE candidate:",e)}}
-   }catch(e){status.textContent="Meeting setup error: "+(e.message||"try again")}
+    if(p.type==="offer"){
+     const pc=ensurePeer(p.from,false);if(!pc)return;
+     await pc.setRemoteDescription(p.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send({type:"answer",to:p.from,sdp:pc.localDescription});
+     const queued=iceQueues.get(p.from)||[];for(const c of queued)await pc.addIceCandidate(c).catch(()=>{});iceQueues.delete(p.from);
+    }else if(p.type==="answer"){
+     const pc=peers.get(p.from);if(!pc)return;await pc.setRemoteDescription(p.sdp);
+     const queued=iceQueues.get(p.from)||[];for(const c of queued)await pc.addIceCandidate(c).catch(()=>{});iceQueues.delete(p.from);
+    }else if(p.type==="ice"){
+     const pc=peers.get(p.from);if(!pc)return;
+     if(pc.remoteDescription)await pc.addIceCandidate(p.candidate).catch(()=>{});
+     else{const q=iceQueues.get(p.from)||[];q.push(p.candidate);iceQueues.set(p.from,q)}
+    }
+   }catch(e){status.textContent="Connection setup error: "+(e.message||"try again")}
   });
   await new Promise((resolve,reject)=>{let done=false;ch.subscribe(s=>{if(s==="SUBSCRIBED"&&!done){done=true;resolve()}else if(["CHANNEL_ERROR","TIMED_OUT"].includes(s)&&!done){done=true;reject(new Error("Could not connect to meeting service."))}})});
-  meeting={room,cleanup};
-  if(!host)await send({type:"join"});
-  status.textContent=host?"Room created. Waiting for one guest…":"Joining room…";
+  await ch.track({client_id:clientId,user_id:typeof me!=="undefined"&&me?.id||null,role:host?"host":"guest",podcast:!!podcastMode,joined_at:new Date().toISOString()});
+  meeting={room,cleanup};syncParticipants();
+  if(podcastMode)status.textContent="Podcast room ready. Share the code and start recording when guests connect.";
   $("#am-mute").onclick=()=>{muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);$("#am-mute").textContent=muted?"Unmute microphone":"Mute microphone"};
   $("#am-camera").onclick=()=>{cameraOff=!cameraOff;stream.getVideoTracks().forEach(t=>t.enabled=!cameraOff);$("#am-camera").textContent=cameraOff?"Turn camera on":"Turn camera off"};
   $("#am-share").onclick=async()=>{
    try{
     if(!navigator.mediaDevices.getDisplayMedia)throw new Error("Screen sharing is not supported here.");
     screen=await navigator.mediaDevices.getDisplayMedia({video:true});
-    const sender=pc.getSenders().find(x=>x.track&&x.track.kind==="video");
-    if(sender)await sender.replaceTrack(screen.getVideoTracks()[0]);
-    screen.getVideoTracks()[0].onended=async()=>{const cam=stream.getVideoTracks()[0];if(sender&&cam)await sender.replaceTrack(cam).catch(()=>{})};
+    for(const pc of peers.values()){const sender=pc.getSenders().find(x=>x.track&&x.track.kind==="video");if(sender)await sender.replaceTrack(screen.getVideoTracks()[0])}
+    screen.getVideoTracks()[0].onended=async()=>{const cam=stream.getVideoTracks()[0];for(const pc of peers.values()){const sender=pc.getSenders().find(x=>x.track&&x.track.kind==="video");if(sender&&cam)await sender.replaceTrack(cam).catch(()=>{})}};
    }catch(e){say(e.message||"Could not share screen.")}
+  };
+  $("#am-record").onclick=async()=>{
+   const btn=$("#am-record"),recStatus=$("#am-record-status");
+   if(groupRecorder&&groupRecorder.state==="recording"){groupRecorder.stop();btn.textContent="● Start Recording";return}
+   try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!window.MediaRecorder)throw new Error("Audio recording is not supported in this browser.");
+    groupAudioContext=new AC();groupDestination=groupAudioContext.createMediaStreamDestination();
+    const localSource=groupAudioContext.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));localSource.connect(groupDestination);audioSources.set("local",localSource);
+    for(const [id,rs] of remoteStreams)addRemoteAudio(id,rs);
+    await groupAudioContext.resume();groupChunks=[];groupRecorder=new MediaRecorder(groupDestination.stream);
+    groupRecorder.ondataavailable=e=>{if(e.data&&e.data.size)groupChunks.push(e.data)};
+    groupRecorder.onstop=()=>{
+     const blob=new Blob(groupChunks,{type:groupRecorder.mimeType||"audio/webm"}),url=URL.createObjectURL(blob);
+     const base=($("#am-record-title")?.value||"aamora-group-podcast").trim().replace(/[^a-z0-9-_]+/gi,"-")||"aamora-group-podcast";
+     $("#am-record-download").innerHTML='<audio controls style="width:100%;margin-top:10px" src="'+url+'"></audio><a class="go" style="display:block;text-align:center;text-decoration:none;margin-top:10px;padding:12px;border-radius:12px" download="'+esc(base)+'.webm" href="'+url+'">Download group podcast</a>';
+     recStatus.textContent="Recording saved locally. Preview and download it below.";groupAudioContext?.close();groupAudioContext=null;groupDestination=null;audioSources.clear();
+    };
+    groupRecorder.start(1000);btn.textContent="■ Stop Recording";recStatus.textContent="Recording all connected microphones… Keep this room open.";
+   }catch(e){recStatus.textContent=e.message||"Could not start group recording."}
   };
   $("#am-end").onclick=async()=>{await cleanup();meetingHome()};
  }catch(e){await cleanup();say(e.message||"Could not enter the meeting.")}

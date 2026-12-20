@@ -880,6 +880,60 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, plan: data });
     }
 
+    if (action === "list_payment_reviews") {
+      const { data: orders, error } = await adminClient.from("aamora_ai_payment_orders")
+        .select("id,user_id,plan_key,billing_period,amount_bdt,currency,status,tran_id,payment_method,risk_level,created_at,validation_id")
+        .eq("status", "review")
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (error) return json({ error: "Could not load payment reviews." }, 503);
+      return json({ success: true, orders: orders ?? [] });
+    }
+
+    if (action === "review_payment_order") {
+      const orderId = String(body?.order_id ?? "").trim();
+      const decision = String(body?.decision ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)
+        || !["approve", "reject"].includes(decision)) {
+        return json({ error: "Choose a valid payment order and review decision." }, 400);
+      }
+
+      const { data: order, error: orderError } = await adminClient.from("aamora_ai_payment_orders")
+        .select("id,user_id,plan_key,billing_period,amount_bdt,status,tran_id,payment_method,risk_level,validation_id")
+        .eq("id", orderId).maybeSingle();
+      if (orderError) return json({ error: "Could not verify the payment order." }, 503);
+      if (!order || order.status !== "review") return json({ error: "This payment is no longer waiting for review." }, 409);
+
+      if (decision === "approve") {
+        if (!order.validation_id || !order.payment_method || order.risk_level !== 1) {
+          return json({ error: "This order is missing verified gateway data and cannot be approved." }, 409);
+        }
+        const { data: activation, error: activationError } = await adminClient.rpc("aamora_ai_activate_paid_order", {
+          p_order_id: order.id,
+          p_validation_id: order.validation_id,
+          p_payment_method: order.payment_method,
+          p_risk_level: 0,
+        });
+        if (activationError || activation?.activated !== true) {
+          return json({ error: "Could not activate this verified payment. Refresh the review queue and try again." }, 503);
+        }
+      } else {
+        const { data: rejected, error: rejectError } = await adminClient.from("aamora_ai_payment_orders")
+          .update({ status: "failed" }).eq("id", order.id).eq("status", "review")
+          .select("id,status").maybeSingle();
+        if (rejectError || !rejected) return json({ error: "Could not reject this payment. It may already have been reviewed." }, 409);
+      }
+
+      await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id,
+        action: decision === "approve" ? "aamora_ai_payment_review_approved" : "aamora_ai_payment_review_rejected",
+        target_type: "aamora_ai_payment_order",
+        target_id: order.id,
+        details: { plan_key: order.plan_key, billing_period: order.billing_period, amount_bdt: order.amount_bdt, tran_id: order.tran_id },
+      });
+      return json({ success: true, order_id: order.id, decision, status: decision === "approve" ? "paid" : "failed" });
+    }
+
     if (action === "update_plan_pricing") {
       const planKey = body?.plan_key;
       const monthly = Number(body?.monthly_price_bdt);

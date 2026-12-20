@@ -58,7 +58,7 @@ function waitForAdmission(roomId,code,podcastMode){
  v.innerHTML=head()+'<div class="ahub"><h3>⏳ Waiting for host approval</h3><div class="ahub-panel"><p id="am-wait-status" class="ahub-muted">Your request has been sent. The host must approve before you can enter.</p><button class="go alt" id="am-cancel-wait">Cancel request</button></div></div>';
  back();
  const stop=()=>{stopped=true;if(timer)clearInterval(timer)};
- $("#am-cancel-wait").onclick=()=>{stop();meetingHome()};
+ $("#am-cancel-wait").onclick=async()=>{stop();await meetingApi({action:"leave",room_id:roomId}).catch(()=>{});meetingHome()};
  const check=async()=>{
   if(stopped||checking||!$("#am-wait-status"))return;checking=true;
   try{

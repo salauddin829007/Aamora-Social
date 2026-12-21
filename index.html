@@ -333,6 +333,13 @@ body{
 
 .create-accordion{border:1px solid var(--line);border-radius:15px;background:var(--chip);margin:10px 0;overflow:hidden}.create-accordion>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px 14px;cursor:pointer;font-weight:700;color:var(--ink);min-height:22px}.create-accordion>summary::-webkit-details-marker{display:none}.create-accordion>summary:after{content:"＋";font-size:19px;color:var(--mute);margin-left:auto}.create-accordion[open]>summary:after{content:"−"}.create-accordion[open]>summary{border-bottom:1px solid var(--line)}.create-accordion-body{padding:12px;display:grid;gap:10px}.create-accordion-body input:not([type=checkbox]),.create-accordion-body select{box-sizing:border-box;max-width:100%}.accordion-hint{font-size:11px;font-weight:500;color:var(--mute);margin-left:auto}.create-accordion .rights-panel{margin:0}.create-editor #pb{margin-top:14px}.rights-panel{margin:12px 0;padding:14px;border:1px solid rgba(24,214,208,.3);border-radius:17px;background:linear-gradient(135deg,rgba(24,214,208,.08),rgba(152,119,255,.07))}.rights-panel>b{font-size:13px}.rights-panel p{margin:6px 0 10px;color:var(--mute);font-size:11px;line-height:1.55}.rights-panel label{display:flex;gap:9px;align-items:flex-start;font-size:12px;font-weight:700;line-height:1.45}.rights-panel label input{width:18px;height:18px;flex:none;margin:0;accent-color:#18cfc6}.rights-panel small{display:block;margin-top:8px;color:var(--mute);font-size:10px;line-height:1.45}
 /* AAMORA AI — Future Glass intelligence layer */
+/* AAMORA AI compact chat-first interface */
+.aamora-ai-chat-shell{display:flex;flex-direction:column;gap:8px;min-height:65vh}
+.aamora-ai-chat-shell #aamora-ai-chat-log{flex:1;min-height:300px}
+.aamora-ai-composer:focus-within{border-color:rgba(24,214,208,.65);box-shadow:0 0 0 3px rgba(24,214,208,.08)}
+.aamora-ai-composer textarea:focus{outline:none;box-shadow:none}
+@media(max-width:600px){.aamora-ai-chat-shell{min-height:70vh}.aamora-ai-chat-shell #aamora-ai-chat-log{min-height:260px}.aamora-ai-composer{gap:6px!important;padding:6px!important}.aamora-ai-composer #aamora-ai-chat-send{min-width:60px!important;padding:0 10px!important}}
+
 .aamora-ai-head{position:relative;overflow:hidden;padding:20px 18px 17px;margin:-2px 0 14px;border:1px solid rgba(24,214,208,.22);border-radius:22px;background:radial-gradient(circle at 88% 18%,rgba(24,214,208,.2),transparent 35%),linear-gradient(130deg,rgba(91,43,224,.24),rgba(18,214,208,.07));}
 .aamora-ai-head>span{font-size:10px;font-weight:850;letter-spacing:2.1px;color:#73e9e2}.aamora-ai-head h2{position:relative;z-index:1;max-width:270px;margin:13px 0 6px;font-size:23px;line-height:1.14}.aamora-ai-head p{position:relative;z-index:1;max-width:285px;margin:0 0 9px;color:var(--mute);font-size:12px}.aamora-ai-head>small{position:relative;z-index:1;color:var(--mute);font-size:10px}
 .aamora-ai-orb{position:absolute;right:17px;top:20px;width:94px;height:94px;display:grid;place-items:center;border:1px solid rgba(24,214,208,.55);border-radius:50%;box-shadow:inset 0 0 24px rgba(24,214,208,.13),0 0 24px rgba(152,119,255,.16)}.aamora-ai-orb:before,.aamora-ai-orb:after{content:"";position:absolute;inset:9px;border:1px solid rgba(152,119,255,.65);border-radius:50%;transform:scaleX(.55) rotate(35deg)}.aamora-ai-orb:after{inset:19px;transform:scaleX(.7) rotate(-35deg)}.aamora-ai-orb b{font-size:25px;letter-spacing:-1px;color:#fff;text-shadow:0 0 16px #18d6d0}.aamora-ai-orb i{position:absolute;width:6px;height:6px;border-radius:50%;background:#18d6d0;box-shadow:0 0 10px #18d6d0}.aamora-ai-orb i:first-child{top:7px;left:24px}.aamora-ai-orb i:nth-child(2){right:3px;bottom:27px;background:#a78bfa}
@@ -1432,27 +1439,31 @@ window.addEventListener("unhandledrejection",e=>diagRecord("promise",e.reason&&e
 function openAamoraAIWorkspace(){
   if(!me)return toast("Please log in first");
   const h=sheet(`<div class="settings-head"><div><span class="control-kicker">AAMORA · INTELLIGENCE</span><h2 style="margin:5px 0 0">AI Assistant</h2></div><button class="settings-close" id="aamora-ai-workspace-close" aria-label="Close">×</button></div>
-  <div class="aamora-ai-head" style="margin-top:12px"><div class="aamora-ai-orb"><i></i><i></i><b>AI</b></div><h2>Think. Create. Build.</h2><p>Chat with AAMORA AI, then explore image and document tools.</p></div>
-  <div class="setting-group"><h4>Your conversations</h4>
-    <button type="button" class="go" id="aamora-ai-new-chat">＋ New chat</button>
-    <div id="aamora-ai-conversation-list" style="display:grid;gap:7px;margin-top:10px"><div class="setting-note">Loading your conversations…</div></div>
-  </div>
-  <div class="setting-group"><h4>Chat with AAMORA AI</h4>
-    <div id="aamora-ai-chat-log" role="log" aria-live="polite" style="height:min(42vh,360px);min-height:190px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--card)">
+  <div class="setting-group aamora-ai-chat-shell" style="margin-top:12px">
+    <div id="aamora-ai-chat-log" role="log" aria-live="polite" style="height:min(62vh,620px);min-height:300px;overflow:auto;padding:16px;border:0;border-radius:18px;background:var(--card)">
       <div class="setting-note" style="text-align:left;padding:8px">Hello! I’m AAMORA AI. Ask me anything.</div>
     </div>
-    <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:20px">Ready · Your conversations are saved privately to your AAMORA account.</div>
+    <div id="aamora-ai-chat-status" class="setting-note" role="status" style="min-height:18px">Ready</div>
     <div id="aamora-ai-chat-suggestions" style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0">
       <button type="button" class="go alt" data-ai-prompt="Explain a difficult topic in simple words." style="width:auto;padding:7px 10px;font-size:12px">Explain a topic</button>
       <button type="button" class="go alt" data-ai-prompt="Help me write a professional email." style="width:auto;padding:7px 10px;font-size:12px">Write an email</button>
       <button type="button" class="go alt" data-ai-prompt="Give me ideas for a useful app I can build." style="width:auto;padding:7px 10px;font-size:12px">Get ideas</button>
     </div>
-    <div style="display:flex;gap:8px;align-items:flex-end">
-      <textarea id="aamora-ai-chat-input" rows="2" maxlength="4000" placeholder="Message AAMORA AI…" style="flex:1;min-width:0;min-height:48px;margin:0"></textarea>
-      <button type="button" class="go" id="aamora-ai-chat-send" style="width:auto;min-height:48px;padding:0 16px">Send</button>
+    <div class="aamora-ai-composer" style="display:flex;gap:8px;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--card)">
+      <button type="button" class="go alt" id="aamora-ai-attach" aria-label="Attach a file" title="Attach a file" style="width:46px;min-width:46px;height:46px;padding:0;margin:0;font-size:20px">＋</button>
+      <textarea id="aamora-ai-chat-input" rows="1" maxlength="4000" placeholder="Message AAMORA AI…" style="flex:1;min-width:0;min-height:46px;max-height:150px;margin:0;border:0;background:transparent;resize:vertical"></textarea>
+      <button type="button" class="go" id="aamora-ai-chat-send" style="width:auto;min-width:72px;min-height:46px;padding:0 15px;margin:0">Send</button>
     </div>
-    <button type="button" class="go alt" id="aamora-ai-chat-clear" style="margin-top:8px">New chat</button>
-    <p class="setting-note">AAMORA AI uses the model configured by AAMORA administrators. Chat requires the AAMORA AI gateway and an active inference model to be deployed and configured.</p>
+    <div id="aamora-ai-chat-clear" style="display:none"></div>
+    <button type="button" class="go alt" id="aamora-ai-new-chat" style="width:auto;margin-top:8px">＋ New chat</button>
+    <div id="aamora-ai-conversation-list" style="display:none"></div>
+    <p class="setting-note">Text chat is ready when AAMORA’s private inference model is connected.</p>
+    <div id="aamora-ai-attach-menu" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="go alt" id="aamora-ai-inline-photo" style="width:auto">🖼️ Photo</button>
+      <button type="button" class="go alt" id="aamora-ai-inline-camera" style="width:auto">📷 Camera</button>
+      <button type="button" class="go alt" id="aamora-ai-inline-document" style="width:auto">📄 Document</button>
+    </div>
+    <div id="aamora-ai-attachment-list" style="display:grid;gap:8px;margin-top:8px"></div>
   </div>
   <div class="setting-group"><h4>Image attachments</h4>
     <div style="display:flex;gap:8px;flex-wrap:wrap">

@@ -5734,13 +5734,13 @@ function getLang(){
 function localize(){
  const lang=getLang(),idx=langs.indexOf(lang);
  if(lang==="bn")return;
- const roots=document.querySelectorAll(".dk,.mc,#quietgroup");
+ const roots=document.querySelectorAll(".dk,.mc,.moh,.moh-f,#quietgroup");
  roots.forEach(root=>{
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   nodes.forEach(n=>{const raw=n.nodeValue.trim();if(!raw)return;const translated=extra[lang]?.[raw]||dict[raw]?.[idx]||dict[raw]?.[0];if(translated)n.nodeValue=n.nodeValue.replace(raw,translated);});
-  root.querySelectorAll("input[placeholder],textarea[placeholder],button[aria-label]").forEach(el=>{
-   const key=el.getAttribute("placeholder")||el.getAttribute("aria-label"),translated=extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0];if(translated){if(el.hasAttribute("placeholder"))el.setAttribute("placeholder",translated);else el.setAttribute("aria-label",translated);}
+  root.querySelectorAll("[placeholder],[aria-label],[title],[alt]").forEach(el=>{
+   ["placeholder","aria-label","title","alt"].forEach(attr=>{const key=el.getAttribute(attr);if(!key)return;const translated=extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0];if(translated)el.setAttribute(attr,translated)});
   });
  });
 }

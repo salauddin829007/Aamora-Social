@@ -34,3 +34,8 @@ Default: `Qwen/Qwen2.5-0.5B-Instruct`. Check the model card and Apache-2.0 licen
 - Next: evaluate the adapter on a held-out Bangla/Banglish/English test set, compare it with the base model, then decide whether to merge/quantize and host it. A persistent public API requires a separately available always-on host; Kaggle is not that host.
 
 Never commit Kaggle credentials, Hugging Face tokens, model-server keys, or private datasets to this repository.
+
+
+## Held-out evaluation and comparison
+
+After training and extracting the adapter, prepare a separate private eval.jsonl using prompt, reference, and optional language (bn, banglish, en). Do not reuse training rows. See EVALUATION.md and eval.jsonl.example. The evaluator compares the starter base model with the LoRA adapter on the same test prompts. Its exact-match and token-F1 scores are lexical diagnostics only; manually review saved answers for factuality, completeness, and language quality.

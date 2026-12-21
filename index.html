@@ -334,6 +334,10 @@ body{
 .create-accordion{border:1px solid var(--line);border-radius:15px;background:var(--chip);margin:10px 0;overflow:hidden}.create-accordion>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px 14px;cursor:pointer;font-weight:700;color:var(--ink);min-height:22px}.create-accordion>summary::-webkit-details-marker{display:none}.create-accordion>summary:after{content:"＋";font-size:19px;color:var(--mute);margin-left:auto}.create-accordion[open]>summary:after{content:"−"}.create-accordion[open]>summary{border-bottom:1px solid var(--line)}.create-accordion-body{padding:12px;display:grid;gap:10px}.create-accordion-body input:not([type=checkbox]),.create-accordion-body select{box-sizing:border-box;max-width:100%}.accordion-hint{font-size:11px;font-weight:500;color:var(--mute);margin-left:auto}.create-accordion .rights-panel{margin:0}.create-editor #pb{margin-top:14px}.rights-panel{margin:12px 0;padding:14px;border:1px solid rgba(24,214,208,.3);border-radius:17px;background:linear-gradient(135deg,rgba(24,214,208,.08),rgba(152,119,255,.07))}.rights-panel>b{font-size:13px}.rights-panel p{margin:6px 0 10px;color:var(--mute);font-size:11px;line-height:1.55}.rights-panel label{display:flex;gap:9px;align-items:flex-start;font-size:12px;font-weight:700;line-height:1.45}.rights-panel label input{width:18px;height:18px;flex:none;margin:0;accent-color:#18cfc6}.rights-panel small{display:block;margin-top:8px;color:var(--mute);font-size:10px;line-height:1.45}
 /* AAMORA AI — Future Glass intelligence layer */
 /* AAMORA AI compact chat-first interface */
+.aamora-ai-chat-shell #aamora-ai-pick-photo,
+.aamora-ai-chat-shell #aamora-ai-document-input{display:none}
+.aamora-ai-chat-shell #aamora-ai-attach-menu{display:none}
+
 .aamora-ai-chat-shell{display:flex;flex-direction:column;gap:8px;min-height:65vh}
 .aamora-ai-chat-shell #aamora-ai-chat-log{flex:1;min-height:300px}
 .aamora-ai-composer:focus-within{border-color:rgba(24,214,208,.65);box-shadow:0 0 0 3px rgba(24,214,208,.08)}
@@ -1472,7 +1476,7 @@ function openAamoraAIWorkspace(){
     </div>
     <input id="aamora-ai-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
     <input id="aamora-ai-camera-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" hidden>
-    <div id="aamora-ai-attachment-list" style="display:grid;gap:8px;margin-top:10px"></div>
+    <div id="aamora-ai-attachment-list-legacy" style="display:none"></div>
     <p class="setting-note">First multimodal release: JPEG, PNG, WebP and GIF images, up to 5 images per request and 10 MB each. PDF and other documents will be added in a later stage.</p>
   </div>
   <div class="setting-group"><h4>What would you like to know?</h4>
@@ -1653,6 +1657,11 @@ function openAamoraAIWorkspace(){
   };
   h.querySelector("#aamora-ai-pick-photo").onclick=()=>photoInput.click();
   h.querySelector("#aamora-ai-open-camera").onclick=()=>cameraInput.click();
+  const attachMenu=h.querySelector("#aamora-ai-attach-menu");
+  h.querySelector("#aamora-ai-attach").onclick=()=>{attachMenu.style.display=attachMenu.style.display==="flex"?"none":"flex"};
+  h.querySelector("#aamora-ai-inline-photo").onclick=()=>{attachMenu.style.display="none";photoInput.click()};
+  h.querySelector("#aamora-ai-inline-camera").onclick=()=>{attachMenu.style.display="none";cameraInput.click()};
+  h.querySelector("#aamora-ai-inline-document").onclick=()=>{attachMenu.style.display="none";documentInput.click()};
   photoInput.onchange=()=>{addFiles(photoInput.files);photoInput.value=""};
   cameraInput.onchange=()=>{addFiles(cameraInput.files);cameraInput.value=""};
   const documentInput=h.querySelector("#aamora-ai-document-input"),documentName=h.querySelector("#aamora-ai-document-name");

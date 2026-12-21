@@ -1,0 +1,3 @@
+{"language":"bn","prompt":"আপনার পণ্যের একটি যাচাইকৃত তথ্য কী?","reference":"আপনার অনুমোদিত পণ্য-ডকুমেন্টেশন থেকে সঠিক উত্তর এখানে লিখুন।"}
+{"language":"banglish","prompt":"Ei feature ta kivabe kaj kore?","reference":"Nijer product documentation onujayi Banglish-e verified answer ekhane likhun."}
+{"language":"en","prompt":"How does this feature work?","reference":"Write the verified answer from your product documentation here."}

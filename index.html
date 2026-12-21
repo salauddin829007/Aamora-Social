@@ -5837,7 +5837,7 @@ function wanted(){let c="auto";try{c=localStorage.getItem("aamora-feature-langua
 const DATA=window.AAMORA_I18N_DATA=window.AAMORA_I18N_DATA||{};
 function load(code){if(code in cache)return Promise.resolve(cache[code]);
  return new Promise(res=>{if(DATA[code]){cache[code]=DATA[code];return res(cache[code])}
-  const s=document.createElement("script");s.src="i18n-"+code+".js";
+  const s=document.createElement("script");s.src="i18n-"+code+".js?v=20261221-feature-localization-2";
   s.onload=()=>{cache[code]=DATA[code]||null;res(cache[code])};
   s.onerror=()=>{cache[code]=null;res(null)};
   document.head.appendChild(s)})}

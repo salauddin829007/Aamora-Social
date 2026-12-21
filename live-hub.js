@@ -241,6 +241,7 @@ async function enterMeeting(host,room,podcastMode,roomId){
   $("#am-end").onclick=async()=>{await cleanup();meetingHome()};
  }catch(e){await cleanup();say(e.message||"Could not enter the meeting.")}
 }
+window.aamoraLiveHub=hub;
 window.livePage=hub;
 window.aamoraPodcastPage=podcast;
 window.aamoraMeetingPage=meetingHome;

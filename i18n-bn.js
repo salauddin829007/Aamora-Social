@@ -31,3 +31,6 @@
 "Loading…":"লোড হচ্ছে…",
 "Retry":"আবার চেষ্টা করুন"
 })})();
+
+/* AAMORA_TODAY10_MOHALLA_LOCALE_V2:bn */
+Object.assign(window.AAMORA_I18N_DATA=window.AAMORA_I18N_DATA||{}, {bn:Object.assign(window.AAMORA_I18N_DATA?.bn||{},{"Retry":"আবার চেষ্টা করুন","Country / দেশ":"দেশ","City / জেলা":"শহর / জেলা","Area / এলাকা":"এলাকা / মহল্লা","State / Division / Region":"বিভাগ / অঞ্চল","Area / Locality":"এলাকা / মহল্লা","City / District":"শহর / জেলা","🌐 Mohalla Community":"🌐 মহল্লা কমিউনিটি","🌐 Mohalla Community · তৈরি / খুঁজুন":"🌐 মহল্লা কমিউনিটি · তৈরি / খুঁজুন","Community Name *":"কমিউনিটির নাম *","Create Community":"কমিউনিটি তৈরি করুন","Request to Join":"যোগদানের অনুরোধ করুন","Join Requests":"যোগদানের অনুরোধ","Your community":"আপনার কমিউনিটি","Pending approval":"অনুমোদনের অপেক্ষায়","Membership blocked":"সদস্যপদ বন্ধ","Public":"সবার জন্য উন্মুক্ত","Private":"ব্যক্তিগত","Leave":"ত্যাগ করুন","Join":"যোগ দিন","Report":"রিপোর্ট","Cancel":"বাতিল","Description":"বিবরণ","Privacy":"গোপনীয়তা","Reason":"কারণ","Details (optional)":"বিস্তারিত (ঐচ্ছিক)","Submit report":"রিপোর্ট পাঠান","🌅 Today's 10":"🌅 আজকের ১০","🌅 Today’s 10":"🌅 আজকের ১০"})});

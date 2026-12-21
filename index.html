@@ -3118,7 +3118,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
-<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>Language</b><small>App language. Automatic uses your state, then your country.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
+<div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>Today’s 10 &amp; Mohalla language</b><small>Only these two features change language. Automatic uses your state, then your country.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
 <div class="setting-row"><span class="si">☼</span><span class="st"><b>Appearance</b><small>Choose how AAMORA looks</small></span><select id="theme"><option value="system" ${theme==="system"?"selected":""}>System</option><option value="light" ${theme==="light"?"selected":""}>Light</option><option value="dark" ${theme==="dark"?"selected":""}>Dark</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Data saver</b><small>Photos and videos load only when you tap. Video size is shown first.</small></span><select id="saver"><option value="auto" ${saverPref()==="auto"?"selected":""}>Auto (slow network)</option><option value="1" ${saverPref()==="1"?"selected":""}>On</option><option value="0" ${saverPref()==="0"?"selected":""}>Off</option></select></div>
@@ -5869,7 +5869,7 @@ async function build(code){const m=await load(code);if(!m)return null;if(code===
 function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
 function doText(n){const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue)n.nodeValue=r}
 function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
-function walk(root){if(!map||!root)return;
+/* Only Today’s 10 and Mohalla change language. Nothing else in the app is translated. */ const SCOPE="#deck-strip,.dk,.moh,.moh-f,.mc,#moh-strip,#mc-shortcut,[data-mc-studio],#quietgroup"; function walk(root){if(!map||!root)return;
  if(root.nodeType===3){if(root.parentNode&&!SKIP.test(root.parentNode.nodeName))doText(root);return}
  if(root.nodeType!==1||SKIP.test(root.nodeName))return;
  doEl(root);
@@ -5877,14 +5877,14 @@ function walk(root){if(!map||!root)return;
  const list=[];let n;while((n=w.nextNode()))list.push(n);list.forEach(doText);
  root.querySelectorAll("[placeholder],[aria-label],[title],[alt]").forEach(doEl)}
 const pending=new Set();let timer=0;
-function flush(){timer=0;const items=[...pending];pending.clear();items.forEach(n=>{if(n&&n.isConnected)walk(n)})}
+function flush(){timer=0;const items=[...pending];pending.clear();items.forEach(n=>{if(!n||!n.isConnected)return;const el=n.nodeType===1?n:n.parentElement;if(!el)return;if(el.closest(SCOPE))walk(n);else if(n.nodeType===1)n.querySelectorAll(SCOPE).forEach(walk)})}
 const obs=new MutationObserver(ms=>{if(!map)return;for(const m of ms){
   if(m.type==="childList")m.addedNodes.forEach(n=>pending.add(n));
   else if(m.type==="characterData")pending.add(m.target);
   else pending.add(m.target)}
  if(!timer)timer=setTimeout(flush,30)});
 async function apply(){let code=wanted();if(!AVAILABLE[code])code="en";
- if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}walk(document.body)}
+ if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}document.querySelectorAll(SCOPE).forEach(walk)}
 function optionsHtml(){const codes=[...new Set([...Object.keys(NAMES),...Object.keys(AVAILABLE)])];
  return '<option value="auto">Automatic (state, then country)</option>'+codes.map(c=>'<option value="'+c+'">'+(NAMES[c]||AVAILABLE[c])+'</option>').join("")}
 window.AAMORA_I18N={apply,optionsHtml,available:()=>Object.keys(AVAILABLE),current:()=>cur};
@@ -6008,5 +6008,26 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .settings-head h2 {font-size:23px!important}
 }
 .brand img,.auth .big,.splash img,#creator-splash img.lg{border-radius:50%!important;border:0!important;object-fit:contain}</style>
+<style>
+/* PC: the Activity page lines up in one centered column (hero, summary, button, list) */
+@media(min-width:900px){
+ html body #app#app #view#view>.activity-head,html body #app#app #view#view>.activity-summary,html body #app#app #view#view>#nlist,html body #app#app #view#view>.activity-earlier,html body #app#app #view#view>div:has(#mark-all-read){width:min(100%,760px)!important;max-width:760px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+ html body #app#app #view#view>div:has(#mark-all-read){padding:8px 0!important}
+ html body #app#app #view#view>#nlist>[data-nrow]{margin-left:0!important;margin-right:0!important}
+}
+</style>
+<script>
+/* Bangladesh users get Bangla on every device. A new browser/phone has no saved place yet,
+   so when the profile already knows the country, copy it to this device (this is what picks the language). */
+(function(){
+ let n=0;const t=setInterval(()=>{
+  if(++n>90)return clearInterval(t);
+  if(typeof me==="undefined"||!me||typeof prof==="undefined"||!prof)return;
+  clearInterval(t);
+  let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
+  if((p&&p.country)||!prof.country||typeof saveGeoPlace!=="function")return;
+  saveGeoPlace(prof.country,prof.region||"",prof.district||"","profile");
+ },700)})();
+</script>
 </body>
 </html>

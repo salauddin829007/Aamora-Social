@@ -336,6 +336,9 @@ body{
 /* AAMORA AI compact chat-first interface */
 .aamora-ai-chat-shell #aamora-ai-pick-photo,
 .aamora-ai-chat-shell #aamora-ai-document-input{display:none}
+.aamora-ai-chat-shell~.setting-group:has(#aamora-ai-pick-photo),
+.aamora-ai-chat-shell~.setting-group:has(#aamora-ai-document-input){display:none}
+
 .aamora-ai-chat-shell #aamora-ai-attach-menu{display:none}
 
 .aamora-ai-chat-shell{display:flex;flex-direction:column;gap:8px;min-height:65vh}

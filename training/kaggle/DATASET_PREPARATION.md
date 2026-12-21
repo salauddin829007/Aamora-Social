@@ -37,3 +37,8 @@ Exit code 0 means structural checks passed. It does **not** mean the answers are
 - Mark uncertain facts and avoid training the model to invent answers.
 - Keep evaluation examples separate from training examples.
 - A tiny dataset is only a pipeline smoke test, not enough to make a capable general assistant.
+
+
+## Held-out evaluation set
+
+Create a separate eval.jsonl file; never reuse evaluation rows in train.jsonl. Each line must contain a non-empty prompt, a human-reviewed reference, and an optional language label (bn, banglish, en). The eval.jsonl.example file is schema only. Replace its placeholder references with verified answers before evaluating. See EVALUATION.md for the base-versus-adapter comparison workflow.

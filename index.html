@@ -5177,13 +5177,17 @@ const KINDS={
  blood:{e:"🩸",n:"রক্ত",c:"#ef4444"},
  lost_found:{e:"🔎",n:"হারানো-পাওয়া",c:"#f59e0b"},
  rent:{e:"🏠",n:"বাড়ি ভাড়া",c:"#0ea5e9"},
- tuition:{e:"📚",n:"টিউশন",c:"#10b981"}};
+ tuition:{e:"📚",n:"টিউশন",c:"#10b981"},
+ helper:{e:"🛠️",n:"কাজের লোক",c:"#8b5cf6"},
+ job:{e:"💼",n:"চাকরি",c:"#ec4899"}};
 const SUB={
  lost_found:[["lost","হারিয়েছে"],["found","পাওয়া গেছে"]],
  rent:[["offer","ভাড়া দেওয়া হবে"],["need","ভাড়া চাই"]],
- tuition:[["need","টিউটর চাই"],["offer","পড়াতে চাই"]]};
+ tuition:[["need","টিউটর চাই"],["offer","পড়াতে চাই"]],
+ helper:[["need","কাজের লোক চাই"],["offer","আমি কাজ করি"]],
+ job:[["offer","লোক নিয়োগ"],["need","চাকরি চাই"]]};
 const SUBN={lost:"হারিয়েছে",found:"পাওয়া গেছে",need:"চাই",offer:"দেওয়া হবে"};
-const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"}};
+const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"},helper:{need:"কাজের লোক চাই",offer:"আমি কাজ করি"},job:{offer:"লোক নিয়োগ",need:"চাকরি চাই"}};
 const BG=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
 const DIST=("Dhaka ঢাকা|Gazipur গাজীপুর|Narayanganj নারায়ণগঞ্জ|Narsingdi নরসিংদী|Munshiganj মুন্সীগঞ্জ|Manikganj মানিকগঞ্জ|Tangail টাঙ্গাইল|Kishoreganj কিশোরগঞ্জ|Faridpur ফরিদপুর|Madaripur মাদারীপুর|Shariatpur শরীয়তপুর|Rajbari রাজবাড়ী|Gopalganj গোপালগঞ্জ|"+
  "Chattogram চট্টগ্রাম|Cox's_Bazar কক্সবাজার|Cumilla কুমিল্লা|Brahmanbaria ব্রাহ্মণবাড়িয়া|Chandpur চাঁদপুর|Lakshmipur লক্ষ্মীপুর|Noakhali নোয়াখালী|Feni ফেনী|Khagrachhari খাগড়াছড়ি|Rangamati রাঙামাটি|Bandarban বান্দরবান|"+
@@ -5316,7 +5320,7 @@ function card(p){
  const sub=p.kind==="lost_found"?SUBN[p.subtype]:(SUBN_BY[p.kind]||{})[p.subtype];
  const expired=new Date(p.expires_at)<new Date();
  const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টে সাময়িকভাবে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
- const unit=p.kind==="rent"||p.kind==="tuition"?"/মাস":"";
+ const unit=["rent","tuition","job"].includes(p.kind)?"/মাস":"";
  const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E(p.district)}${p.region?", "+E(p.region):""}${p.country?", "+E(p.country):""}</span>`,
   p.place?`<span>${p.kind==="blood"?"🏥":"📌"} ${E(p.place)}</span>`:"",
   p.amount!=null?`<span>💰 <b>${taka(p.amount)}</b>${unit}</span>`:""].join("");
@@ -5387,11 +5391,11 @@ function mohallaCreate(kind0){
   q("#mfBgW").hidden=f.kind!=="blood";
   q("#mfBg").innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${f.bg===g?"on":""}">${g}</button>`).join("");
   q("#mfTitleW").hidden=f.kind==="blood";
-  const L={lost_found:["কী হারিয়েছে / পেয়েছেন?","যেমন: কালো ওয়ালেট"],rent:["কী ভাড়া?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম"],tuition:["ক্লাস ও বিষয়","যেমন: ক্লাস ৮ · গণিত"]}[f.kind];
+  const L={lost_found:["কী হারিয়েছে / পেয়েছেন?","যেমন: কালো ওয়ালেট"],rent:["কী ভাড়া?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম"],helper:["কোন কাজ?","যেমন: ইলেকট্রিশিয়ান, প্লাম্বার"],job:["কোন পদ / কাজ?","যেমন: দোকানের সেলসম্যান"],tuition:["ক্লাস ও বিষয়","যেমন: ক্লাস ৮ · গণিত"]}[f.kind];
   if(L){q("#mfTitleL").textContent=L[0];q("#mfTitle").placeholder=L[1]}
-  const PL={blood:"হাসপাতাল / কোথায় লাগবে",lost_found:"কোথায়, কখন?",rent:"ঠিকানা / ল্যান্ডমার্ক"}[f.kind];
+  const PL={blood:"হাসপাতাল / কোথায় লাগবে",lost_found:"কোথায়, কখন?",rent:"ঠিকানা / ল্যান্ডমার্ক",job:"দোকান / অফিসের নাম"}[f.kind];
   q("#mfPlaceW").hidden=!PL;if(PL){q("#mfPlaceL").textContent=PL+" (ঐচ্ছিক)"}
-  const AL={rent:"ভাড়া (টাকা / মাস)",tuition:"বেতন (টাকা / মাস)"}[f.kind];
+  const AL={rent:"ভাড়া (টাকা / মাস)",tuition:"বেতন (টাকা / মাস)",helper:"মজুরি (টাকা)",job:"বেতন (টাকা / মাস)"}[f.kind];
   q("#mfAmtW").hidden=!AL;if(AL)q("#mfAmtL").textContent=AL+" (ঐচ্ছিক)";
  };
  paint();
@@ -5412,7 +5416,7 @@ function mohallaCreate(kind0){
   if(phone&&!/^[0-9+ -]{6,20}$/.test(phone))return toast("ফোন নম্বর ঠিক নয়");
   if(amtRaw&&!/^\d{1,8}$/.test(amtRaw))return toast("টাকার পরিমাণ ঠিক নয়");
   const row={kind:f.kind,subtype:SUB[f.kind]?f.subtype:null,country,region:region||null,district,area,title,details:det,
-   place:place||null,amount:(f.kind==="rent"||f.kind==="tuition")&&amtRaw?+amtRaw:null,
+   place:place||null,amount:["rent","tuition","helper","job"].includes(f.kind)&&amtRaw?+amtRaw:null,
    blood_group:f.kind==="blood"?f.bg:null,phone:phone||null};
   const b=q("#mfGo");b.disabled=true;b.textContent="পাঠানো হচ্ছে…";
   const {error}=await sb.from("mohalla_posts").insert(row);
@@ -5431,7 +5435,7 @@ if(typeof create==="function"){const _c=create;create=function(kind){
  if(!kind){try{const grid=document.querySelector(".studio-options");
   if(grid&&!grid.querySelector("[data-mohalla]")){
    const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.mohalla="1";b.style.gridColumn="1 / -1";
-   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন — আপনার এলাকার জন্য</small>';
+   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি — আপনার এলাকার জন্য</small>';
    b.onclick=()=>mohallaCreate("");
    const u=grid.querySelector("[data-utsob]");
    if(u)u.insertAdjacentElement("afterend",b);else grid.insertBefore(b,grid.firstChild);

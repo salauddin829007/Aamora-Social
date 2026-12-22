@@ -14,6 +14,21 @@
 <script>
 /* Shop on/off switch. false = hidden from everyone (data stays safe). Change to true to show it again. */
 const SHOP_ON=false;
+/* Extra features on/off. Change false to true here to bring them ALL back (data stays safe).
+   To bring back only one, write true on that line, e.g. channel:true */
+const EXTRAS_ON=false;
+const ON={
+ live:EXTRAS_ON,      /* Go Live */
+ podcast:EXTRAS_ON,
+ meeting:EXTRAS_ON,
+ show:EXTRAS_ON,      /* AAMORA Show / AAMORA Live list */
+ channel:EXTRAS_ON,   /* Channel (reels) tab */
+ groups:EXTRAS_ON,
+ pages:EXTRAS_ON
+};
+(function(){const h={live:'[data-ck="live"],#ah-live,#ap-live',podcast:'#ah-podcast',meeting:'#ah-meeting,#ap-group',show:'#aamora-live-setting,#tl-live',channel:'#nav [data-t="reels"]',groups:'#groups,[data-k="groups"]',pages:'#pages,[data-k="pages"]'};
+ const css=Object.keys(h).filter(k=>!ON[k]).map(k=>h[k]+"{display:none!important}").join("");
+ if(css){const st=document.createElement("style");st.textContent=css;document.head.appendChild(st)}})();
 </script>
 <script>try{var d=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8,o=localStorage.getItem("aamora-lite");if(o==="1"||(o!=="0"&&(d<=4||c<=4)))document.documentElement.classList.add("lite")}catch(_){}</script>
 <style>
@@ -2710,7 +2725,7 @@ navOrbInit();
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
 $("#top").innerHTML=L+(t==="me"?``:`<div class="tools">${SHOP_ON?`<button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button>`:""}<button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`);paintUnread()}
-function go(t,arg){if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
+function go(t,arg){if(t==="reels"&&!ON.channel)t="home";if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}
 function paintUnread(){const set=(s,n)=>{const e=$(s);if(e)e.textContent=n?(n>9?"9+":n):""};set("#nd",unread);set("#bd",nUnread)}
@@ -3219,7 +3234,7 @@ const loadFriends=async()=>{
 loadFriends();
 $("#friendsent").onclick=async e=>{const c=e.target.closest("[data-fcancel]");if(!c)return;c.disabled=true;const z=await sb.from("friendships").delete().eq("id",c.dataset.fcancel);if(z.error){c.disabled=false;toast(z.error.message)}else{toast("Request cancelled");friendsPage()}};
 $("#friendreq").onclick=async e=>{const a=e.target.closest("[data-faccept]"),r=e.target.closest("[data-freject]");if(a){a.disabled=true;const z=await sb.from("friendships").update({status:"accepted"}).eq("id",a.dataset.faccept);if(z.error){a.disabled=false;toast(z.error.message)}else{pushNotify("friend_accept",a.dataset.fsender);toast("Friend request accepted");friendsPage()}}if(r){const z=await sb.from("friendships").delete().eq("id",r.dataset.freject);if(z.error)toast(z.error.message);else friendsPage()}}}
-async function groupsPage(){
+async function groupsPage(){if(!ON.groups)return;
 const v=$("#view");v.innerHTML=featureHead("Groups")+`<div style="padding:14px"><h3>Create a group</h3><input id="gname" maxlength="60" placeholder="Group name"><textarea id="gdesc" maxlength="300" placeholder="Group description"></textarea><button class="go" id="gcreate">Create group</button><h3 style="margin:18px 0 8px">Discover groups</h3><div id="glist" class="mut">Loading…</div></div>`;backSettings();
 const {data,error}=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false}).limit(50);if(error){$("#glist").textContent=error.message;return}
 const {data:mine}=await sb.from("group_members").select("group_id,role").eq("user_id",me.id);const joined=new Map((mine||[]).map(x=>[String(x.group_id),x.role]));
@@ -3227,19 +3242,19 @@ $("#glist").innerHTML=(data||[]).map(g=>`<div class="row" style="align-items:fle
 $("#gcreate").onclick=async()=>{const name=$("#gname").value.trim();if(!name)return toast("Enter a group name");const {data:g,error}=await sb.from("groups").insert({name,description:$("#gdesc").value.trim(),created_by:me.id}).select().single();if(error)return toast(error.message);const j=await sb.from("group_members").insert({group_id:g.id,user_id:me.id,role:"admin"});if(j.error)return toast(j.error.message);toast("Group created");groupsPage()};
 $("#glist").onclick=async e=>{const b=e.target.closest("[data-gopen]");if(!b)return;const id=b.dataset.gopen;if(!joined.has(String(id))){const {error}=await sb.from("group_members").upsert({group_id:id,user_id:me.id,role:"member"},{onConflict:"group_id,user_id"});if(error)return toast(error.message)}groupDetail(id)};
 }
-async function groupDetail(id){const v=$("#view");const [{data:g,error},{data:members},{data:posts, error:pe}]=await Promise.all([sb.from("groups").select("*").eq("id",id).single(),sb.from("group_members").select("user_id,role,profiles(id,username,full_name,avatar_url)").eq("group_id",id),sb.from("group_posts").select("id,body,created_at,user_id,profiles(username,avatar_url)").eq("group_id",id).order("created_at",{ascending:false}).limit(50)]);if(error)return toast(error.message);if(pe)return toast(pe.message);
+async function groupDetail(id){if(!ON.groups)return;const v=$("#view");const [{data:g,error},{data:members},{data:posts, error:pe}]=await Promise.all([sb.from("groups").select("*").eq("id",id).single(),sb.from("group_members").select("user_id,role,profiles(id,username,full_name,avatar_url)").eq("group_id",id),sb.from("group_posts").select("id,body,created_at,user_id,profiles(username,avatar_url)").eq("group_id",id).order("created_at",{ascending:false}).limit(50)]);if(error)return toast(error.message);if(pe)return toast(pe.message);
 const my= (members||[]).find(x=>x.user_id===me.id),admin=my?.role==="admin";v.innerHTML=featureHead(g.name)+`<div style="padding:14px"><p>${esc(g.description||"")}</p><h3 style="margin:14px 0 8px">Members (${(members||[]).length})</h3><div>${(members||[]).map(m=>`<div class="row">${av(m.profiles)}<div style="flex:1"><b>${esc(m.profiles?.full_name||m.profiles?.username||"Member")}</b><br><small>${esc(m.role)}</small></div>${admin&&m.user_id!==me.id?`<button data-gremove="${m.user_id}">Remove</button>`:""}</div>`).join("")}</div><h3 style="margin:16px 0 8px">Group posts</h3><textarea id="gpostbody" maxlength="1000" placeholder="Write something to this group"></textarea><button class="go" id="gpostsend">Post to group</button><div style="margin-top:12px">${(posts||[]).map(x=>`<div class="post" style="padding:12px 0"><b>@${esc(x.profiles?.username||"member")}</b><small style="color:var(--mute)"> · ${ago(x.created_at)}</small><p style="white-space:pre-wrap;margin-top:6px">${esc(x.body)}</p></div>`).join("")||'<p class="mut">No group posts yet.</p>'}</div><button class="go alt" id="gleave" style="margin-top:14px">Leave group</button></div>`;backSettings();
 $("#gpostsend").onclick=async()=>{const body=$("#gpostbody").value.trim();if(!body)return toast("Write a group post");const {error}=await sb.from("group_posts").insert({group_id:id,user_id:me.id,body});if(error)return toast(error.message);groupDetail(id)};
 $("#gleave").onclick=async()=>{if(!confirm("Leave this group?"))return;const {error}=await sb.from("group_members").delete().eq("group_id",id).eq("user_id",me.id);if(error)return toast(error.message);groupsPage()};
 v.onclick=async e=>{const b=e.target.closest("[data-gremove]");if(!b)return;if(!admin)return;const {error}=await sb.from("group_members").delete().eq("group_id",id).eq("user_id",b.dataset.gremove);if(error)toast(error.message);else groupDetail(id)};
 }
-async function pagesPage(){const v=$("#view");v.innerHTML=featureHead("Pages")+`<div style="padding:14px"><h3>Create a Page</h3><input id="pagename" maxlength="70" placeholder="Page name"><textarea id="pagedesc" maxlength="300" placeholder="Page description"></textarea><button class="go" id="pagecreate">Create page</button><div style="margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:16px"><b>🛍 Business page (Shop)</b><p style="margin:6px 0 10px;font-size:13px;color:var(--mute)">Product বিক্রি করতে Business page খুলুন ও order দেখুন।</p><button class="go" data-shop-business>Business page</button></div><h3 style="margin:18px 0 8px">Discover Pages</h3><div id="pagelist" class="mut">Loading…</div></div>`;backSettings();const {data,error}=await sb.from("pages").select("id,name,description,owner_id").order("created_at",{ascending:false}).limit(50);if(error){$("#pagelist").textContent=error.message;return}
+async function pagesPage(){if(!ON.pages)return;const v=$("#view");v.innerHTML=featureHead("Pages")+`<div style="padding:14px"><h3>Create a Page</h3><input id="pagename" maxlength="70" placeholder="Page name"><textarea id="pagedesc" maxlength="300" placeholder="Page description"></textarea><button class="go" id="pagecreate">Create page</button><div style="margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:16px"><b>🛍 Business page (Shop)</b><p style="margin:6px 0 10px;font-size:13px;color:var(--mute)">Product বিক্রি করতে Business page খুলুন ও order দেখুন।</p><button class="go" data-shop-business>Business page</button></div><h3 style="margin:18px 0 8px">Discover Pages</h3><div id="pagelist" class="mut">Loading…</div></div>`;backSettings();const {data,error}=await sb.from("pages").select("id,name,description,owner_id").order("created_at",{ascending:false}).limit(50);if(error){$("#pagelist").textContent=error.message;return}
 const {data:following}=await sb.from("page_followers").select("page_id").eq("user_id",me.id);const follows=new Set((following||[]).map(x=>String(x.page_id)));
 $("#pagelist").innerHTML=(data||[]).map(p=>`<div class="row"><div style="flex:1"><b>${esc(p.name)}</b><br><small>${esc(p.description||"")}</small></div><button data-pageopen="${p.id}" class="go" style="width:auto;padding:8px">Open</button></div>`).join("")||'<p class="mut">No pages yet.</p>';
 $("#pagecreate").onclick=async()=>{const name=$("#pagename").value.trim();if(!name)return toast("Enter a page name");const {error}=await sb.from("pages").insert({name,description:$("#pagedesc").value.trim(),owner_id:me.id});if(error)return toast(error.message);toast("Page created");pagesPage()};
 $("#pagelist").onclick=e=>{const b=e.target.closest("[data-pageopen]");if(b)pageDetail(b.dataset.pageopen)};
 }
-async function pageDetail(id){const v=$("#view");const [{data:p,error},{data:posts,error:pe}]=await Promise.all([sb.from("pages").select("*").eq("id",id).single(),sb.from("page_posts").select("id,body,created_at,owner_id").eq("page_id",id).order("created_at",{ascending:false}).limit(50)]);if(error)return toast(error.message);if(pe)return toast(pe.message);const own=p.owner_id===me.id;const {count}=await sb.from("page_followers").select("*",{count:"exact",head:true}).eq("page_id",id);
+async function pageDetail(id){if(!ON.pages)return;const v=$("#view");const [{data:p,error},{data:posts,error:pe}]=await Promise.all([sb.from("pages").select("*").eq("id",id).single(),sb.from("page_posts").select("id,body,created_at,owner_id").eq("page_id",id).order("created_at",{ascending:false}).limit(50)]);if(error)return toast(error.message);if(pe)return toast(pe.message);const own=p.owner_id===me.id;const {count}=await sb.from("page_followers").select("*",{count:"exact",head:true}).eq("page_id",id);
 v.innerHTML=featureHead(p.name)+`<div style="padding:14px"><p>${esc(p.description||"")}</p><p class="setting-note">${count||0} followers</p>${own?`<h3 style="margin:14px 0 8px">Publish as Page</h3><textarea id="pagepostbody" maxlength="1000" placeholder="Write a Page update"></textarea><button class="go" id="pagepostsend">Publish</button>`:""}<h3 style="margin:16px 0 8px">Page posts</h3>${(posts||[]).map(x=>`<div class="post" style="padding:12px 0"><p style="white-space:pre-wrap">${esc(x.body)}</p><small style="color:var(--mute)">${ago(x.created_at)}</small></div>`).join("")||'<p class="mut">No Page posts yet.</p>'}<button class="go alt" id="pagefollowbtn" style="margin-top:14px">${followsText(id)}</button></div>`;backSettings();
 function followsText(x){return "Follow / Unfollow Page"}
 $("#pagefollowbtn").onclick=async()=>{const {data:row}=await sb.from("page_followers").select("id").eq("page_id",id).eq("user_id",me.id).maybeSingle();const r=row?await sb.from("page_followers").delete().eq("id",row.id):await sb.from("page_followers").insert({page_id:id,user_id:me.id});if(r.error)return toast(r.error.message);toast(row?"Unfollowed Page":"Following Page");pageDetail(id)};
@@ -4028,7 +4043,7 @@ let HS={k:null,tab:null,id:null};
 const hcol=n=>["#5b2be0","#0f766e","#b45309","#be185d"][[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%4];
 const hubBar=()=>'<div class="moods"><button data-hx="list" data-k="groups" data-x="in">Groups</button><button data-hx="list" data-k="pages" data-x="in">Pages</button></div>';
 const hMsg=t=>`<p class="mut" style="padding:16px">${t}</p>`;
-async function hubList(k,tab){
+async function hubList(k,tab){if(!ON[k])return;
  homeSeq++;const T=HUB[k],v=$("#view");tab=tab||"in";HS={k,tab,id:null};v.innerHTML=hMsg("Loading…");
  const [a,b]=await Promise.all([sb.from(T.tbl).select("*,"+T.rel+"(count)").order("created_at",{ascending:false}).limit(60),sb.from(T.rel).select(T.fk).eq("user_id",me.id)]);
  if(HS.k!==k||HS.id)return;
@@ -4037,7 +4052,7 @@ async function hubList(k,tab){
  list=tab==="own"?list.filter(x=>x[T.own]===me.id):tab==="in"?list.filter(x=>mine.has(x.id)):list.filter(x=>!mine.has(x.id));
  v.innerHTML=`<div class="htop"><button class="hb alt" data-hx="home" aria-label="Back">‹</button><h2>${k==="groups"?"Groups":"Pages"}</h2><button class="hb" data-hx="new" data-k="${k}">+ Create</button></div><div class="moods">${T.tabs.map(t=>`<button data-hx="list" data-k="${k}" data-x="${t[0]}" class="${t[0]===tab?"on":""}">${t[1]}</button>`).join("")}</div>`
  +(list.map(x=>{const inn=mine.has(x.id);return `<div class="hx" data-hx="open" data-k="${k}" data-id="${x.id}"><div class="hav" style="background:${hcol(x.name)}">${esc(x.name[0].toUpperCase())}</div><div><b>${esc(x.name)}</b><br><small>${esc(x.description||"")}${x.description?" · ":""}${x[T.rel][0].count} ${T.count}</small></div><button class="hb ${inn?"alt":""}" data-hx="tog" data-k="${k}" data-id="${x.id}">${inn?T.on:T.off}</button></div>`}).join("")||hMsg("Nothing here yet. Tap + Create, or check Discover."))}
-async function hubOpen(k,id){
+async function hubOpen(k,id){if(!ON[k])return;
  homeSeq++;const T=HUB[k],v=$("#view");HS={k,tab:HS.tab,id};v.innerHTML=hMsg("Loading…");
  const [g,m,p]=await Promise.all([sb.from(T.tbl).select("*,"+T.rel+"(count)").eq("id",id).single(),sb.from(T.rel).select(T.fk).eq(T.fk,id).eq("user_id",me.id),sb.from(T.pt).select("*"+(k==="groups"?",profiles(id,username,full_name,avatar_url)":"")).eq(T.fk,id).order("created_at",{ascending:false}).limit(30)]);
  if(HS.id!==id)return;
@@ -4730,6 +4745,18 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 </script>
 <script src="live.js?v=video-call-3"></script>
 <script src="live-hub.js?v=2"></script>
+<script>
+/* blocks old links / notifications for switched-off features */
+(function(){const off=()=>toast("This feature is turned off for now");
+ const block=(on,names)=>{if(!on)names.forEach(n=>window[n]=off)};
+ block(ON.live||ON.podcast||ON.meeting,["aamoraLiveHub"]);
+ block(ON.live,["livePage"]);
+ block(ON.show,["liveDirectory"]);
+ block(ON.live||ON.show,["liveWatch"]);
+ block(ON.podcast,["aamoraPodcastPage"]);
+ block(ON.meeting,["aamoraMeetingPage"]);
+})();
+</script>
 <script src="face-verify.js?v=3"></script>
 <style>
 /* PC: reels header sits above a phone-shaped video card and never overlaps it */

@@ -4746,6 +4746,92 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 <script src="live.js?v=video-call-3"></script>
 <script src="live-hub.js?v=2"></script>
 <script>
+/* Extras: daily quiz (5 questions) and on-phone reminders */
+(function(){
+"use strict";
+const E=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const today=()=>new Date(Date.now()+6*36e5).toISOString().slice(0,10);
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
+function box(html){const o=document.createElement("div");
+ o.style.cssText="position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);overflow:auto;padding:16px 16px 40px";
+ o.innerHTML='<button type="button" class="go alt" data-x>← ফিরে যান</button><div style="max-width:480px;margin:12px auto">'+html+'</div>';
+ o.querySelector("[data-x]").onclick=()=>o.remove();document.body.appendChild(o);return o}
+/* question | correct | wrong | wrong */
+const Q=`বাংলাদেশের রাজধানী?|ঢাকা|চট্টগ্রাম|সিলেট
+স্বাধীনতা দিবস কবে?|২৬ মার্চ|১৬ ডিসেম্বর|২১ ফেব্রুয়ারি
+বিজয় দিবস কবে?|১৬ ডিসেম্বর|২৬ মার্চ|১৪ এপ্রিল
+আন্তর্জাতিক মাতৃভাষা দিবস কবে?|২১ ফেব্রুয়ারি|১ মে|৭ মার্চ
+বাংলাদেশের জাতীয় ফুল?|শাপলা|গোলাপ|পদ্ম
+বাংলাদেশের জাতীয় ফল?|কাঁঠাল|আম|লিচু
+বাংলাদেশের জাতীয় পাখি?|দোয়েল|ময়না|কোকিল
+বাংলাদেশের জাতীয় মাছ?|ইলিশ|রুই|কাতলা
+বিশ্বের সবচেয়ে বড় ম্যানগ্রোভ বন?|সুন্দরবন|আমাজন|কঙ্গো
+বাংলাদেশের জাতীয় কবি?|কাজী নজরুল ইসলাম|রবীন্দ্রনাথ ঠাকুর|জসীমউদ্‌দীন
+বাংলাদেশের জাতীয় সংগীতের রচয়িতা?|রবীন্দ্রনাথ ঠাকুর|কাজী নজরুল ইসলাম|লালন শাহ
+সৌরজগতের সবচেয়ে বড় গ্রহ?|বৃহস্পতি|শনি|পৃথিবী
+সূর্যের সবচেয়ে কাছের গ্রহ?|বুধ|শুক্র|মঙ্গল
+পানির রাসায়নিক সংকেত?|H₂O|CO₂|O₂
+সালোকসংশ্লেষণে গাছ কোন গ্যাস নেয়?|কার্বন ডাই-অক্সাইড|অক্সিজেন|হাইড্রোজেন
+লিপ ইয়ারে কত দিন?|৩৬৬|৩৬৫|৩৬৪
+সবচেয়ে বড় মহাসাগর?|প্রশান্ত|আটলান্টিক|ভারত
+সবচেয়ে বড় মহাদেশ?|এশিয়া|আফ্রিকা|ইউরোপ
+জাপানের রাজধানী?|টোকিও|ওসাকা|কিয়োটো
+ফ্রান্সের রাজধানী?|প্যারিস|লন্ডন|রোম
+পৃথিবীর সর্বোচ্চ পর্বতশৃঙ্গ?|এভারেস্ট|কে-টু|কাঞ্চনজঙ্ঘা
+১ কিলোমিটারে কত মিটার?|১০০০|১০০|১০০০০
+১২ × ১২ = কত?|১৪৪|১২৪|১৩২
+মানবদেহের সবচেয়ে বড় অঙ্গ?|ত্বক|যকৃৎ|ফুসফুস
+CPU-র পূর্ণরূপ?|Central Processing Unit|Computer Personal Unit|Central Power Unit`.split("\n").map(l=>l.split("|"));
+async function quiz(){
+ const d=today(),start=(Math.floor(Date.parse(d)/864e5)%5)*5,qs=Q.slice(start,start+5);
+ const o=box('<h2>🧠 আজকের Quiz</h2><div id="qz">লোড হচ্ছে…</div>'),el=o.querySelector("#qz");
+ const mine=await sb.from("quiz_scores").select("score").eq("user_id",me.id).eq("day",d).maybeSingle();
+ if(mine.error){el.textContent="Quiz খোলা যায়নি। পরে চেষ্টা করুন।";return}
+ if(mine.data)return board(el,d,mine.data.score);
+ let i=0,score=0;
+ const ask=()=>{const [q,...a]=qs[i],opts=a.map(x=>[Math.random(),x]).sort().map(x=>x[1]);
+  el.innerHTML=`<p>${i+1}/5</p><h3>${E(q)}</h3>`+opts.map(x=>`<button type="button" class="go alt" style="margin-top:8px" data-a="${E(x)}">${E(x)}</button>`).join("");
+  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{const ok=b.dataset.a===a[0];if(ok)score++;
+   toast(ok?"✅ সঠিক":"❌ সঠিক উত্তর: "+a[0]);
+   if(++i<5)return ask();
+   el.textContent="জমা হচ্ছে…";const r=await sb.from("quiz_scores").insert({day:d,score});
+   if(r.error&&r.error.code!=="23505")toast("Score জমা হয়নি");
+   board(el,d,score)})};
+ ask();
+}
+async function board(el,d,score){
+ const ids=[me.id,...(typeof CIRCLE!=="undefined"?CIRCLE:[])].slice(0,200);
+ const r=await sb.from("quiz_scores").select("score,profiles(username)").eq("day",d).in("user_id",ids).order("score",{ascending:false}).limit(20);
+ el.innerHTML=`<h3>আপনার score: ${score}/5</h3><p>কাল নতুন প্রশ্ন আসবে।</p>`+(r.data||[]).map((x,n)=>`<p>${n+1}. ${E(x.profiles?.username)} — ${x.score}/5</p>`).join("");
+}
+const key=()=>"aamora-rem-"+me.id;
+function isDue(r,d){if(r.rep==="none")return r.d<=d;if(d<r.d)return false;
+ const last=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate(),day=String(Math.min(+r.d.slice(8),last)).padStart(2,"0");
+ return r.rep==="month"?d.slice(8)===day:d.slice(5)===r.d.slice(5)}
+function reminders(){
+ const o=box('<h2>⏰ Reminder</h2><p>শুধু এই ফোনেই থাকবে। অ্যাপ খুললে মনে করাবে।</p><input id="rt" maxlength="80" placeholder="যেমন: বিদ্যুৎ বিল"><input id="rd" type="date"><select id="rr" class="go alt"><option value="none">একবার</option><option value="month">প্রতি মাসে</option><option value="year">প্রতি বছরে</option></select><button type="button" class="go" id="ra">যোগ করুন</button><div id="rl"></div>');
+ const q=s=>o.querySelector(s);
+ const paint=()=>{const l=get(key(),[]);q("#rl").innerHTML=l.map((r,i)=>`<p>${isDue(r,today())?"🔔 ":""}<b>${E(r.t)}</b> · ${E(r.d)} · ${({none:"একবার",month:"মাসিক",year:"বার্ষিক"})[r.rep]} <button type="button" data-i="${i}">🗑</button></p>`).join("");
+  o.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{l.splice(+b.dataset.i,1);set(key(),l);paint()})};
+ q("#ra").onclick=()=>{const t=q("#rt").value.trim(),d=q("#rd").value;if(!t||!d)return toast("নাম আর তারিখ দিন");
+  if(!set(key(),[...get(key(),[]),{t,d,rep:q("#rr").value}]))return toast("সেভ করা যায়নি");q("#rt").value="";paint()};
+ paint();
+}
+/* tiles in Create Studio */
+if(typeof create==="function"){const _c=create;create=function(kind){const r=_c.apply(this,arguments);
+ if(!kind){const g=document.querySelector(".studio-options");
+  if(g&&!g.querySelector("[data-extra]"))[["🧠","দৈনিক Quiz","প্রতিদিন ৫টা প্রশ্ন",quiz],["⏰","Reminder","বিল, জন্মদিন, কিস্তি",reminders]].forEach(([i,n,s,fn])=>{
+   const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.extra="1";
+   b.innerHTML=`<span>${i}</span><b>${n}</b><small>${s}</small>`;b.onclick=fn;g.appendChild(b)})}
+ return r}}
+/* once a day, show what is due */
+const t=setInterval(()=>{if(typeof me==="undefined"||!me)return;clearInterval(t);
+ const d=today(),due=get(key(),[]).filter(r=>isDue(r,d));
+ if(due.length&&get(key()+"-shown")!==d){set(key()+"-shown",d);box("<h2>🔔 আজ মনে রাখবেন</h2>"+due.map(r=>`<p><b>${E(r.t)}</b> (${E(r.d)})</p>`).join(""))}},3000);
+})();
+</script>
+<script>
 /* blocks old links / notifications for switched-off features */
 (function(){const off=()=>toast("This feature is turned off for now");
  const block=(on,names)=>{if(!on)names.forEach(n=>window[n]=off)};
@@ -5179,15 +5265,17 @@ const KINDS={
  rent:{e:"🏠",n:"বাড়ি ভাড়া",c:"#0ea5e9"},
  tuition:{e:"📚",n:"টিউশন",c:"#10b981"},
  helper:{e:"🛠️",n:"কাজের লোক",c:"#8b5cf6"},
- job:{e:"💼",n:"চাকরি",c:"#ec4899"}};
+ job:{e:"💼",n:"চাকরি",c:"#ec4899"},
+ power:{e:"⚡",n:"লোডশেডিং",c:"#eab308"}};
 const SUB={
  lost_found:[["lost","হারিয়েছে"],["found","পাওয়া গেছে"]],
  rent:[["offer","ভাড়া দেওয়া হবে"],["need","ভাড়া চাই"]],
  tuition:[["need","টিউটর চাই"],["offer","পড়াতে চাই"]],
  helper:[["need","কাজের লোক চাই"],["offer","আমি কাজ করি"]],
- job:[["offer","লোক নিয়োগ"],["need","চাকরি চাই"]]};
+ job:[["offer","লোক নিয়োগ"],["need","চাকরি চাই"]],
+ power:[["need","কারেন্ট নেই"],["offer","কারেন্ট এসেছে"]]};
 const SUBN={lost:"হারিয়েছে",found:"পাওয়া গেছে",need:"চাই",offer:"দেওয়া হবে"};
-const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"},helper:{need:"কাজের লোক চাই",offer:"আমি কাজ করি"},job:{offer:"লোক নিয়োগ",need:"চাকরি চাই"}};
+const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"},helper:{need:"কাজের লোক চাই",offer:"আমি কাজ করি"},job:{offer:"লোক নিয়োগ",need:"চাকরি চাই"},power:{need:"কারেন্ট নেই",offer:"কারেন্ট এসেছে"}};
 const BG=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
 const DIST=("Dhaka ঢাকা|Gazipur গাজীপুর|Narayanganj নারায়ণগঞ্জ|Narsingdi নরসিংদী|Munshiganj মুন্সীগঞ্জ|Manikganj মানিকগঞ্জ|Tangail টাঙ্গাইল|Kishoreganj কিশোরগঞ্জ|Faridpur ফরিদপুর|Madaripur মাদারীপুর|Shariatpur শরীয়তপুর|Rajbari রাজবাড়ী|Gopalganj গোপালগঞ্জ|"+
  "Chattogram চট্টগ্রাম|Cox's_Bazar কক্সবাজার|Cumilla কুমিল্লা|Brahmanbaria ব্রাহ্মণবাড়িয়া|Chandpur চাঁদপুর|Lakshmipur লক্ষ্মীপুর|Noakhali নোয়াখালী|Feni ফেনী|Khagrachhari খাগড়াছড়ি|Rangamati রাঙামাটি|Bandarban বান্দরবান|"+
@@ -5385,12 +5473,12 @@ function mohallaCreate(kind0){
   q("#mfKinds").innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${f.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("");
   const subs=SUB[f.kind];q("#mfSubW").hidden=!subs;
   if(subs){if(!subs.some(s=>s[0]===f.subtype))f.subtype=subs[0][0];
-   q("#mfSubL").textContent=f.kind==="lost_found"?"কোনটি?":"কী চান?";
+   q("#mfSubL").textContent=f.kind==="lost_found"?"কোনটি?":f.kind==="power"?"এখন অবস্থা কী?":"কী চান?";
    q("#mfSub").innerHTML=subs.map(s=>`<button type="button" data-s="${s[0]}" class="${f.subtype===s[0]?"on":""}">${s[1]}</button>`).join("")}
   else f.subtype="";
   q("#mfBgW").hidden=f.kind!=="blood";
   q("#mfBg").innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${f.bg===g?"on":""}">${g}</button>`).join("");
-  q("#mfTitleW").hidden=f.kind==="blood";
+  q("#mfTitleW").hidden=f.kind==="blood"||f.kind==="power";
   const L={lost_found:["কী হারিয়েছে / পেয়েছেন?","যেমন: কালো ওয়ালেট"],rent:["কী ভাড়া?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম"],helper:["কোন কাজ?","যেমন: ইলেকট্রিশিয়ান, প্লাম্বার"],job:["কোন পদ / কাজ?","যেমন: দোকানের সেলসম্যান"],tuition:["ক্লাস ও বিষয়","যেমন: ক্লাস ৮ · গণিত"]}[f.kind];
   if(L){q("#mfTitleL").textContent=L[0];q("#mfTitle").placeholder=L[1]}
   const PL={blood:"হাসপাতাল / কোথায় লাগবে",lost_found:"কোথায়, কখন?",rent:"ঠিকানা / ল্যান্ডমার্ক",job:"দোকান / অফিসের নাম"}[f.kind];
@@ -5409,6 +5497,7 @@ function mohallaCreate(kind0){
   const amtRaw=EN(q("#mfAmt").value).replace(/[,\s]/g,"");
   let title=q("#mfTitle").value.trim();
   if(f.kind==="blood"){if(!f.bg)return toast("রক্তের গ্রুপ বেছে নিন");title=f.bg+" রক্ত লাগবে"}
+  else if(f.kind==="power"){title=f.subtype==="offer"?"কারেন্ট এসেছে":"কারেন্ট নেই"}
   else if(title.length<3)return toast("কী সেটা অন্তত ৩ অক্ষরে লিখুন");
   if(!country)return toast("দেশের নাম লিখুন");
   if(district.length<2)return toast("শহর বা জেলার নাম লিখুন");
@@ -5435,7 +5524,7 @@ if(typeof create==="function"){const _c=create;create=function(kind){
  if(!kind){try{const grid=document.querySelector(".studio-options");
   if(grid&&!grid.querySelector("[data-mohalla]")){
    const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.mohalla="1";b.style.gridColumn="1 / -1";
-   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি — আপনার এলাকার জন্য</small>';
+   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি, লোডশেডিং — আপনার এলাকার জন্য</small>';
    b.onclick=()=>mohallaCreate("");
    const u=grid.querySelector("[data-utsob]");
    if(u)u.insertAdjacentElement("afterend",b);else grid.insertBefore(b,grid.firstChild);

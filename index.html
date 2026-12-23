@@ -5888,19 +5888,15 @@ th:{"🌅 আজকের ১০":"🌅 10 เรื่องวันนี้"
 };
 Object.assign(countryLang,{"South Korea":"ko",Vietnam:"vi",Netherlands:"nl",Poland:"pl",Iran:"fa",Afghanistan:"fa",Israel:"he",Tanzania:"sw",Nepal:"ne","Sri Lanka":"si",Ukraine:"uk",Romania:"ro",Greece:"el",Hungary:"hu","Czech Republic":"cs",Sweden:"sv",Norway:"no",Denmark:"da",Finland:"fi",Ethiopia:"am",Somalia:"so",Philippines:"fil"});
 const langs=["en","hi","ja","ar","zh","fr","es","de","pt","ru","tr","id","ms","ur","th"];
-/* Bangladesh => Bangla. Covers name variants, and a missing saved place (location denied / not set yet) via time zone or phone language. */
-const isBD=n=>/^(bd|bgd|bangladesh|people'?s republic of bangladesh|বাংলাদেশ)$/i.test(String(n||"").trim());
-function guessLang(name){if(name)return "en";try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";if(tz==="Asia/Dhaka"||/^bn(\b|-)/i.test(navigator.language||""))return "bn"}catch(_){}return "en"}
+/* Automatic language follows the device/browser preference, never country or IP location. */
 function getLang(){
  const override=localStorage.getItem("aamora-feature-language")||"auto";
  if(override!=="auto")return override;
- let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
- const G=window.AAMORA_GEO;
- const name=G?G.normalizeCountry(p.country):String(p.country||"").trim();
- const region=String(p.division||p.region||"").trim();
- /* state/province language first, then country language; unsupported languages fall back to English */
- const detected=isBD(name)?"bn":((G&&G.stateLang(name,region))||countryLang[name]||guessLang(name));
- return ["en","bn",...langs.slice(1)].includes(detected)?detected:"en";
+ try{
+  const prefs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];
+  for(const raw of prefs){const code=String(raw).toLowerCase().split("-")[0];if(["en","bn",...langs.slice(1)].includes(code))return code}
+ }catch(_){}
+ return "en";
 }
 function localize(){
  const lang=getLang(),idx=langs.indexOf(lang);
@@ -6019,11 +6015,12 @@ async function build(code){const m=await load(code);if(!m)return null;if(code===
 function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
 function doText(n){const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue)n.nodeValue=r}
 function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
-/* Only Today’s 10 and Mohalla change language. Nothing else in the app is translated. */ const SCOPE="#deck-strip,.dk,.moh,.moh-f,.mc,#moh-strip,#mc-shortcut,[data-mc-studio],#quietgroup"; function walk(root){if(!map||!root)return;
- if(root.nodeType===3){if(root.parentNode&&!SKIP.test(root.parentNode.nodeName))doText(root);return}
+/* Translate visible app UI throughout the app. Keep user-written content untouched. */ const SCOPE="#app"; const USER_CONTENT=".cap,.bio,.b,.info,.story span,.ph .who,.pf h2,.pf .h,[data-user-content]";
+function walk(root){if(!map||!root)return;
+ if(root.nodeType===3){if(root.parentNode&&!SKIP.test(root.parentNode.nodeName)&&!root.parentElement.closest(USER_CONTENT))doText(root);return}
  if(root.nodeType!==1||SKIP.test(root.nodeName))return;
  doEl(root);
- const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode&&SKIP.test(n.parentNode.nodeName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode&&(SKIP.test(n.parentNode.nodeName)||n.parentElement.closest(USER_CONTENT))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  const list=[];let n;while((n=w.nextNode()))list.push(n);list.forEach(doText);
  root.querySelectorAll("[placeholder],[aria-label],[title],[alt]").forEach(doEl)}
 const pending=new Set();let timer=0;
@@ -6036,7 +6033,7 @@ const obs=new MutationObserver(ms=>{if(!map)return;for(const m of ms){
 async function apply(){let code=wanted();if(!AVAILABLE[code])code="en";
  if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}document.querySelectorAll(SCOPE).forEach(walk)}
 function optionsHtml(){const codes=[...new Set([...Object.keys(NAMES),...Object.keys(AVAILABLE)])];
- return '<option value="auto">Automatic (state, then country)</option>'+codes.map(c=>'<option value="'+c+'">'+(NAMES[c]||AVAILABLE[c])+'</option>').join("")}
+ return '<option value="auto">Automatic (device language)</option>'+codes.map(c=>'<option value="'+c+'">'+(NAMES[c]||AVAILABLE[c])+'</option>').join("")}
 window.AAMORA_I18N={apply,optionsHtml,available:()=>Object.keys(AVAILABLE),current:()=>cur};
 function boot(){obs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});apply()}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();

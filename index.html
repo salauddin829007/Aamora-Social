@@ -4689,7 +4689,9 @@ async function closeFriendsSheet(){
 
 /* --- Bangla / English menus --- */
 const BN={"Home":"হোম","Profile":"প্রোফাইল","Message":"মেসেজ","Channel":"চ্যানেল","Like":"লাইক","Comment":"মন্তব্য","Share":"শেয়ার","Follow":"ফলো","Following":"ফলোয়িং","Settings":"সেটিংস","Post":"পোস্ট","Cancel":"বাতিল","Save":"সেভ","Delete":"মুছুন","Moments":"মুহূর্ত","Your Story":"আপনার স্টোরি","Edit profile":"প্রোফাইল এডিট","Change password":"পাসওয়ার্ড পরিবর্তন","Friends":"বন্ধুরা","Groups":"গ্রুপ","Pages":"পেজ","Events":"ইভেন্ট","Close friends":"ঘনিষ্ঠ বন্ধু","Notification settings":"নোটিফিকেশন সেটিংস","Private Vault":"প্রাইভেট ভল্ট","Verified badge":"ভেরিফাইড ব্যাজ","Language":"ভাষা","Daily limit":"দৈনিক সীমা","Bed time":"ঘুমের সময়","Digital wellbeing":"ডিজিটাল সুস্থতা","AAMORA tools":"AAMORA টুলস","People you may know":"যাদের আপনি চিনতে পারেন","Suggested posts":"প্রস্তাবিত পোস্ট","Suggested for you":"আপনার জন্য","Social features":"সোশ্যাল ফিচার","Privacy & safety":"প্রাইভেসি ও নিরাপত্তা","Create event":"ইভেন্ট তৈরি","Going":"যাচ্ছি","Maybe":"হয়তো","Can't go":"যেতে পারব না"};
-const lang=()=>{try{return localStorage.getItem("aamora-lang")||"en"}catch(_){return"en"}};
+/* First visit follows device preference. A manual Settings choice always wins. */
+ const deviceAppLang=()=>{try{const prefs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(const raw of prefs){const code=String(raw).toLowerCase().split("-")[0];if(code==="bn")return"bn";if(code==="en")return"en"}}catch(_){}return"en"};
+ const lang=()=>{try{const saved=localStorage.getItem("aamora-lang");return saved==="bn"||saved==="en"?saved:deviceAppLang()}catch(_){return deviceAppLang()}};
 function applyLang(){
   if(lang()!=="bn")return;
   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
@@ -5915,9 +5917,11 @@ function localize(){
 }
 let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(localize,40)});
 obs.observe(document.body,{childList:true,subtree:true,characterData:true});
-function detect(){let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
- const G=window.AAMORA_GEO,name=G?G.normalizeCountry(p.country):String(p.country||"").trim(),region=String(p.division||p.region||"").trim();
- return isBD(name)?"bn":((G&&G.stateLang(name,region))||countryLang[name]||guessLang(name))}
+/* Automatic language follows the device/browser preference, not country.
+     Unsupported languages fall back to English; manual feature-language choice still wins. */
+ function detect(){try{const prefs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];
+  for(const raw of prefs){const code=String(raw).toLowerCase().split("-")[0];if(["en","bn",...langs.slice(1)].includes(code))return code}
+ }catch(_){}return"en"}
 window.AamoraFeatureI18n={getLang,refresh:localize,detect};
 document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();

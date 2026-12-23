@@ -23,6 +23,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html live.js supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png www/
+          cp live-hub.js face-verify.js i18n-*.js www/
           cp creator.jpg www/ 2>/dev/null || echo "creator.jpg not found, skipping"
       - name: Create Android project
         run: npx cap add android
@@ -362,8 +363,10 @@ jobs:
           echo "Build failed 4 times. If you saw 429 Too Many Requests, run the workflow again in a few minutes."
           exit 1
       - name: Save APK
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: AAMORA-Social-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish APK release for in-app updates

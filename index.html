@@ -22,7 +22,7 @@ const ON={
  podcast:EXTRAS_ON,
  meeting:EXTRAS_ON,
  show:EXTRAS_ON,      /* AAMORA Show / AAMORA Live list */
- channel:EXTRAS_ON,   /* Channel (reels) tab */
+ channel:true,         /* Channel remains available on web; hidden from native APK navigation */
  groups:EXTRAS_ON,
  pages:EXTRAS_ON
 };
@@ -2688,7 +2688,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]];
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]].filter(n=>n[0]!=="reels"||!isNative());
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;

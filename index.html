@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="glass">
 <head>
 <meta charset="utf-8">
 <title>AAMORA Social</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#101522"><meta name="color-scheme" content="dark">
+<script>try{const t=localStorage.getItem("aamora-theme");if(["glass","violet","ocean"].includes(t))document.documentElement.dataset.theme=t}catch(_){}</script>
 <link rel="icon" href="favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="icon" href="icon-192.png?v=2" sizes="192x192" type="image/png">
@@ -22,7 +23,7 @@ const ON={
  podcast:EXTRAS_ON,
  meeting:EXTRAS_ON,
  show:EXTRAS_ON,      /* AAMORA Show / AAMORA Live list */
- channel:true,         /* Channel remains available on web; hidden from native APK navigation */
+ channel:EXTRAS_ON,   /* Channel (reels) tab */
  groups:EXTRAS_ON,
  pages:EXTRAS_ON
 };
@@ -33,7 +34,7 @@ const ON={
 <script>try{var d=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8,o=localStorage.getItem("aamora-lite");if(o==="1"||(o!=="0"&&(d<=4||c<=4)))document.documentElement.classList.add("lite")}catch(_){}</script>
 <style>
 :root{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb;--brand:#5b2be0;--brand2:#d63af9}
-@media(prefers-color-scheme:dark){:root{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}}
+@media all{:root{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}}
 :root[data-theme="light"]{--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb}
 :root[data-theme="dark"]{--bg:#0f0d22;--ink:#f3f1ff;--mute:#9c9ab8;--line:#26233f;--chip:#1d1a36}
 :root[data-theme="glass"]{color-scheme:light;--bg:#fff;--ink:#14122b;--mute:#6b6a80;--line:#ececf4;--chip:#f1effb;--brand:#5b2be0;--brand2:#d63af9}
@@ -1249,7 +1250,7 @@ html[data-theme="light"] body:has(.rt .reel-brand) .nav [data-t]:not(.on):not(.a
 html[data-theme="light"] body:has(.rt .reel-brand),html[data-theme="light"] body:has(.rt .reel-brand) #app{background:var(--bg)!important}
 html[data-theme="light"] #view:has(.reels),html[data-theme="light"] #view:has(.reels) .reels{background:var(--bg)!important}
 html[data-theme="light"] #view:has(.reels) .reel,html[data-theme="light"] #view:has(.reels) .reel video{background:var(--chip)!important}
-@media(prefers-color-scheme:light){
+@media not all{
 html:not([data-theme]) body:has(.rt .reel-brand) .nav{background:var(--glass)!important;border-color:var(--line)!important}
 html:not([data-theme]) body:has(.rt .reel-brand) .nav [data-t]:not(.on):not(.add){color:var(--mute)!important}
 html:not([data-theme]) body:has(.rt .reel-brand),html:not([data-theme]) body:has(.rt .reel-brand) #app{background:var(--bg)!important}
@@ -1458,6 +1459,16 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
 :root[data-theme="ocean"] .nav button.on,:root[data-theme="ocean"] .tabs .on,:root[data-theme="ocean"] .acts .liked{color:var(--brand)}
 </style>
 
+<style id="aamora-readable">
+:root{color-scheme:dark!important}
+input,select,textarea,option{color:var(--ink)!important}
+select,option{background-color:var(--bg)!important}
+.setting-row{flex-wrap:wrap}
+.setting-row .st{flex:1 1 0;min-width:0}
+.setting-row .st b{display:block;font-size:15px;line-height:1.35}
+.setting-row .st small{display:block;font-size:13px;line-height:1.45;color:var(--mute)}
+.setting-row select{flex:1 0 100%;width:100%;max-width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
@@ -2739,7 +2750,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]].filter(n=>n[0]!=="reels");
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]];
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;
@@ -4289,7 +4300,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-shop
 .sp-x{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--mute);font-size:13px;padding:4px}
 :root{--ok:#12805c;--warn:#b45309;--danger:#c62828;--accent:#13bfc0}
 :root[data-theme="dark"]{--ok:#4ade80;--warn:#fbbf24;--danger:#f87171}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ok:#4ade80;--warn:#fbbf24;--danger:#f87171}}
+@media all{:root:not([data-theme="light"]){--ok:#4ade80;--warn:#fbbf24;--danger:#f87171}}
 :root[data-theme="light"]{--mute:#4b5d77}
 .vtick{vertical-align:-3px;margin-left:4px}
 .trbtn{display:block;margin:2px 14px 8px;padding:0;border:0;background:none;color:#159da8;font-size:12.5px;font-weight:700}

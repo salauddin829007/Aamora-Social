@@ -248,6 +248,13 @@ Deno.serve(async (req) => {
       text = name + " is calling you";
       channel = "calls_ring";
       ttl = "30s";
+    } else if (kind === "call_end") {
+      // replaces the ringing notification (same tag), which stops the ringtone
+      const { data } = await admin.from("call_signals").select("id")
+        .eq("sender_id", caller).eq("receiver_id", to).eq("type", "invite").gt("created_at", since(90)).limit(1);
+      if (!data?.length) return json({ error: "No recent call" }, 400);
+      title = "Missed call";
+      text = name + " called you";
     } else if (kind === "test") {
       title = "AAMORA test notification";
       text = "Push notifications are working on this phone ✓";
@@ -303,7 +310,7 @@ Deno.serve(async (req) => {
               ttl,
               notification: kind === "call"
                 ? { channel_id: channel, sound: "ring", tag: "call", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true }
-                : { channel_id: channel, sound: "notify" },
+                : { channel_id: kind === "call_end" ? "alerts_tone" : channel, sound: "notify", ...(kind === "call_end" ? { tag: "call" } : {}) },
             },
           },
         }),

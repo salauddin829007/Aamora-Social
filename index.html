@@ -6175,5 +6175,44 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   saveGeoPlace(prof.country,prof.region||"",prof.district||"","profile");
  },700)})();
 </script>
+<script>
+/* AI design: text design card (free) and AI picture (3 per day) */
+(function(){
+"use strict";
+const URL_AI="https://aamora-ai-image.mdsalauddinhossen9007.workers.dev";
+const BG=[["#1cc8c8","#7b68ee"],["#ff512f","#dd2476"],["#0f2027","#2c5364"],["#11998e","#38ef7d"],["#f7971e","#ffd200"]];
+function use(input,blob){const dt=new DataTransfer();dt.items.add(new File([blob],"design.jpg",{type:"image/jpeg"}));input.files=dt.files;input.dispatchEvent(new Event("change"))}
+function card(text,n){const c=document.createElement("canvas");c.width=c.height=1080;const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,BG[n][0]);g.addColorStop(1,BG[n][1]);x.fillStyle=g;x.fillRect(0,0,1080,1080);
+ let size=84,lines;
+ do{x.font="bold "+size+"px sans-serif";lines=[];
+  for(const para of text.split("\n")){let l="";for(const w of para.split(" ")){const t=l?l+" "+w:w;if(l&&x.measureText(t).width>900){lines.push(l);l=w}else l=t}lines.push(l)}
+  size-=6}while(size>30&&(lines.length*size*1.5>900||lines.some(l=>x.measureText(l).width>900)));
+ const h=(size+6)*1.45;x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=12;
+ lines.forEach((l,i)=>x.fillText(l,540,540+(i-(lines.length-1)/2)*h,960));
+ return new Promise(r=>c.toBlob(r,"image/jpeg",.9))}
+async function ai(prompt){const {data}=await sb.auth.getSession();
+ const r=await fetch(URL_AI,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+data.session?.access_token},body:JSON.stringify({prompt})});
+ const j=await r.json();if(!j.image)throw new Error(j.error||"ছবি বানানো যায়নি");
+ return new Blob([Uint8Array.from(atob(j.image),c=>c.charCodeAt(0))],{type:"image/jpeg"})}
+function add(){
+ const cp=document.querySelector("#cp");if(!cp||document.querySelector("#aid"))return;
+ const cf=document.querySelector("#cf");if(cf&&!/image/.test(cf.accept))return;
+ const d=document.createElement("div");d.id="aid";
+ d.innerHTML='<div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="go alt" data-a="card">🎨 Design card</button><button type="button" class="go alt" data-a="ai">✨ AI ছবি</button></div>';
+ cp.insertAdjacentElement("afterend",d);
+ let n=0,busy=false;
+ d.onclick=async e=>{const b=e.target.closest("button");if(!b||busy)return;
+  if(!cf){const t=cp.value;create("photo");setTimeout(()=>{const x=document.querySelector("#cp");if(x)x.value=t},50);return toast("এখানে আবার বোতামটা চাপুন")}
+  const t=cp.value.trim();
+  if(b.dataset.a==="card"){if(!t)return toast("আগে উপরে লেখা দিন");return use(cf,await card(t,n++%BG.length))}
+  const p=window.prompt("কী ছবি চান? English-এ লিখলে ভালো হয়।\nযেমন: sunset over a river in Bangladesh");if(!p)return;
+  busy=true;b.textContent="বানাচ্ছি…";
+  try{use(cf,await ai(p))}catch(err){toast(err.message)}
+  busy=false;b.textContent="✨ AI ছবি"};
+}
+new MutationObserver(add).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>

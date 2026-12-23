@@ -4806,16 +4806,28 @@ async function board(el,d,score){
  el.innerHTML=`<h3>আপনার score: ${score}/5</h3><p>কাল নতুন প্রশ্ন আসবে।</p>`+(r.data||[]).map((x,n)=>`<p>${n+1}. ${E(x.profiles?.username)} — ${x.score}/5</p>`).join("");
 }
 const key=()=>"aamora-rem-"+me.id;
+/* Android app: schedule real notifications at 9 AM, so they arrive even when the app is closed */
+const LN=()=>window.Capacitor?.Plugins?.LocalNotifications;
+async function sync(ask){const n=LN();if(!n)return;
+ try{let p=await n.checkPermissions();if(p.display!=="granted"&&ask)p=await n.requestPermissions();
+  if(p.display!=="granted"){if(ask)toast("Notification অনুমতি দিন, না হলে মনে করাতে পারব না");return}
+  const old=await n.getPending();if(old.notifications.length)await n.cancel({notifications:old.notifications.map(x=>({id:x.id}))});
+  const list=[];get(key(),[]).forEach((r,i)=>{let c=0;
+   for(let k=0;k<800&&c<(r.rep==="none"?1:r.rep==="month"?6:2);k++){
+    const d=r.rep==="none"?r.d:new Date(Date.parse(today())+k*864e5).toISOString().slice(0,10);
+    if(r.rep!=="none"&&!isDue(r,d))continue;c++;
+    const at=new Date(d+"T09:00:00");if(at>new Date())list.push({id:(i+1)*100+c,title:"⏰ Reminder",body:r.t,schedule:{at,allowWhileIdle:true}})}});
+  if(list.length)await n.schedule({notifications:list.slice(0,60)})}catch(e){console.warn("reminder",e);if(ask)toast("Notification সেট করা যায়নি")}}
 function isDue(r,d){if(r.rep==="none")return r.d<=d;if(d<r.d)return false;
  const last=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate(),day=String(Math.min(+r.d.slice(8),last)).padStart(2,"0");
  return r.rep==="month"?d.slice(8)===day:d.slice(5)===r.d.slice(5)}
 function reminders(){
- const o=box('<h2>⏰ Reminder</h2><p>শুধু এই ফোনেই থাকবে। অ্যাপ খুললে মনে করাবে।</p><input id="rt" maxlength="80" placeholder="যেমন: বিদ্যুৎ বিল"><input id="rd" type="date"><select id="rr" class="go alt"><option value="none">একবার</option><option value="month">প্রতি মাসে</option><option value="year">প্রতি বছরে</option></select><button type="button" class="go" id="ra">যোগ করুন</button><div id="rl"></div>');
+ const o=box('<h2>⏰ Reminder</h2><p>শুধু এই ফোনেই থাকবে। Android অ্যাপে সকাল ৯টায় notification আসবে; website-এ অ্যাপ খুললে মনে করাবে।</p><input id="rt" maxlength="80" placeholder="যেমন: বিদ্যুৎ বিল"><input id="rd" type="date"><select id="rr" class="go alt"><option value="none">একবার</option><option value="month">প্রতি মাসে</option><option value="year">প্রতি বছরে</option></select><button type="button" class="go" id="ra">যোগ করুন</button><div id="rl"></div>');
  const q=s=>o.querySelector(s);
  const paint=()=>{const l=get(key(),[]);q("#rl").innerHTML=l.map((r,i)=>`<p>${isDue(r,today())?"🔔 ":""}<b>${E(r.t)}</b> · ${E(r.d)} · ${({none:"একবার",month:"মাসিক",year:"বার্ষিক"})[r.rep]} <button type="button" data-i="${i}">🗑</button></p>`).join("");
-  o.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{l.splice(+b.dataset.i,1);set(key(),l);paint()})};
+  o.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{l.splice(+b.dataset.i,1);set(key(),l);paint();sync()})};
  q("#ra").onclick=()=>{const t=q("#rt").value.trim(),d=q("#rd").value;if(!t||!d)return toast("নাম আর তারিখ দিন");
-  if(!set(key(),[...get(key(),[]),{t,d,rep:q("#rr").value}]))return toast("সেভ করা যায়নি");q("#rt").value="";paint()};
+  if(!set(key(),[...get(key(),[]),{t,d,rep:q("#rr").value}]))return toast("সেভ করা যায়নি");q("#rt").value="";paint();sync(true)};
  paint();
 }
 /* tiles in Create Studio */
@@ -4826,7 +4838,7 @@ if(typeof create==="function"){const _c=create;create=function(kind){const r=_c.
    b.innerHTML=`<span>${i}</span><b>${n}</b><small>${s}</small>`;b.onclick=fn;g.appendChild(b)})}
  return r}}
 /* once a day, show what is due */
-const t=setInterval(()=>{if(typeof me==="undefined"||!me)return;clearInterval(t);
+const t=setInterval(()=>{if(typeof me==="undefined"||!me)return;clearInterval(t);sync();
  const d=today(),due=get(key(),[]).filter(r=>isDue(r,d));
  if(due.length&&get(key()+"-shown")!==d){set(key()+"-shown",d);box("<h2>🔔 আজ মনে রাখবেন</h2>"+due.map(r=>`<p><b>${E(r.t)}</b> (${E(r.d)})</p>`).join(""))}},3000);
 })();

@@ -1,7 +1,5 @@
 name: Build Android APK
 on:
-  push:
-    branches: [future-glass-redesign]
   workflow_dispatch:
 permissions:
   contents: write

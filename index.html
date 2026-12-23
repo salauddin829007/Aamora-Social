@@ -1410,7 +1410,55 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
 :root[data-theme="light"] #mc-shortcut{background:#dff5f7!important;color:#0f5a62!important;border-color:rgba(24,150,160,.4)!important}
 :root[data-theme="light"] #moh-strip{background:#fff!important}
 </style>
-<style>.side .rx-emoji{display:block;font-size:30px;line-height:1.1;height:30px}</style></head>
+<style>.side .rx-emoji{display:block;font-size:30px;line-height:1.1;height:30px}</style>
+<style id="aamora-three-theme-fix">
+/* Three fixed AAMORA themes. These overrides intentionally come after all older visual layers. */
+:root[data-theme="glass"]{
+ color-scheme:dark;
+ --bg:#101522;--ink:#edf4ff;--mute:#9aa9c1;--line:rgba(174,199,235,.18);
+ --chip:rgba(135,165,210,.12);--brand:#18d6d0;--brand2:#9877ff;
+ --card:rgba(27,40,62,.82);--accent:#18bfc5;--glass:rgba(20,32,52,.82);
+}
+:root[data-theme="violet"]{
+ color-scheme:dark;
+ --bg:#17102b;--ink:#f7f1ff;--mute:#c2b4dc;--line:rgba(194,164,255,.22);
+ --chip:rgba(171,132,235,.14);--brand:#c084fc;--brand2:#6366f1;
+ --card:rgba(48,31,77,.88);--accent:#a78bfa;--glass:rgba(35,22,59,.88);
+}
+:root[data-theme="ocean"]{
+ color-scheme:dark;
+ --bg:#071d24;--ink:#e8fffb;--mute:#9bc7c1;--line:rgba(89,211,197,.22);
+ --chip:rgba(53,166,157,.14);--brand:#2dd4bf;--brand2:#38a4e8;
+ --card:rgba(13,53,61,.88);--accent:#2dd4bf;--glass:rgba(7,39,48,.9);
+}
+:root[data-theme="glass"] body{background:radial-gradient(900px 560px at 8% -8%,rgba(24,214,208,.20),transparent 62%),radial-gradient(900px 600px at 100% 5%,rgba(152,119,255,.24),transparent 60%),#090f1b}
+:root[data-theme="violet"] body{background:radial-gradient(900px 560px at 8% -8%,rgba(192,132,252,.23),transparent 62%),radial-gradient(900px 600px at 100% 5%,rgba(99,102,241,.25),transparent 60%),#10091f}
+:root[data-theme="ocean"] body{background:radial-gradient(900px 560px at 8% -8%,rgba(45,212,191,.22),transparent 62%),radial-gradient(900px 600px at 100% 5%,rgba(56,164,232,.22),transparent 60%),#04151c}
+:root[data-theme="glass"] #app,:root[data-theme="violet"] #app,:root[data-theme="ocean"] #app{background:var(--bg);color:var(--ink)}
+:root[data-theme="glass"] #view,:root[data-theme="violet"] #view,:root[data-theme="ocean"] #view{background:linear-gradient(180deg,var(--chip),transparent 260px)}
+:root[data-theme="glass"] .top,:root[data-theme="violet"] .top,:root[data-theme="ocean"] .top,
+:root[data-theme="glass"] .nav,:root[data-theme="violet"] .nav,:root[data-theme="ocean"] .nav,
+:root[data-theme="glass"] .nav.dark,:root[data-theme="violet"] .nav.dark,:root[data-theme="ocean"] .nav.dark{background:var(--glass);color:var(--ink);border-color:var(--line)}
+:root[data-theme="glass"] .post,:root[data-theme="violet"] .post,:root[data-theme="ocean"] .post,
+:root[data-theme="glass"] .row,:root[data-theme="violet"] .row,:root[data-theme="ocean"] .row,
+:root[data-theme="glass"] .hcard,:root[data-theme="violet"] .hcard,:root[data-theme="ocean"] .hcard,
+:root[data-theme="glass"] .setting-group,:root[data-theme="violet"] .setting-group,:root[data-theme="ocean"] .setting-group,
+:root[data-theme="glass"] .stories-shell,:root[data-theme="violet"] .stories-shell,:root[data-theme="ocean"] .stories-shell{background:var(--card);border-color:var(--line);color:var(--ink)}
+:root[data-theme="glass"] .sheet>div,:root[data-theme="violet"] .sheet>div,:root[data-theme="ocean"] .sheet>div,
+:root[data-theme="glass"] .auth,:root[data-theme="violet"] .auth,:root[data-theme="ocean"] .auth{background:var(--bg);border-color:var(--line);color:var(--ink)}
+:root[data-theme="glass"] .setting-row,:root[data-theme="violet"] .setting-row,:root[data-theme="ocean"] .setting-row,
+:root[data-theme="glass"] .setting-note,:root[data-theme="violet"] .setting-note,:root[data-theme="ocean"] .setting-note{color:var(--ink);border-color:var(--line)}
+:root[data-theme="glass"] .setting-row small,:root[data-theme="violet"] .setting-row small,:root[data-theme="ocean"] .setting-row small,
+:root[data-theme="glass"] .mut,:root[data-theme="violet"] .mut,:root[data-theme="ocean"] .mut{color:var(--mute)}
+:root[data-theme="glass"] .b:not(.me),:root[data-theme="violet"] .b:not(.me),:root[data-theme="ocean"] .b:not(.me){background:var(--chip);color:var(--ink)}
+:root[data-theme="glass"] .cover-wrap,:root[data-theme="glass"] .hcover{background:linear-gradient(125deg,#123c55,#493b83 58%,#146c72)}
+:root[data-theme="violet"] .cover-wrap,:root[data-theme="violet"] .hcover{background:linear-gradient(125deg,#43206d,#5944a8 58%,#25275e)}
+:root[data-theme="ocean"] .cover-wrap,:root[data-theme="ocean"] .hcover{background:linear-gradient(125deg,#07535a,#126a78 58%,#174b78)}
+:root[data-theme="violet"] .nav button.on,:root[data-theme="violet"] .tabs .on,:root[data-theme="violet"] .acts .liked{color:var(--brand)}
+:root[data-theme="ocean"] .nav button.on,:root[data-theme="ocean"] .tabs .on,:root[data-theme="ocean"] .acts .liked{color:var(--brand)}
+</style>
+
+</head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
 <div id="creator-splash"><img class="lg" src="icon.svg" alt=""><div class="ap">AAMORA Social</div><div class="by">Created by</div><div class="ph">SH<img src="creator.jpg" alt="" onerror="this.remove()"></div><div class="nm">Salauddin Hossen</div></div>

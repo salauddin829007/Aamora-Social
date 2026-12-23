@@ -2688,7 +2688,7 @@ finally{btn.disabled=false;btn.textContent=su?"Create account":"Log in";}
 }}
 
 /* ---------- shell ---------- */
-const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]].filter(n=>n[0]!=="reels"||!isNative());
+const NAV=[["me","Profile","user"],["chat","Message","inbox"],["create","","plus"],["reels","Channel","reels"],["home","Home","home"]].filter(n=>n[0]!=="reels");
 function refreshProf(){
  sb.from("profiles").select("*").eq("id",me.id).single().then(async({data,error})=>{
   if(error||!data)return;

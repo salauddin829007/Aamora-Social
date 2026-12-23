@@ -6191,7 +6191,7 @@ function card(text,n){const c=document.createElement("canvas");c.width=c.height=
  const h=(size+6)*1.45;x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=12;
  lines.forEach((l,i)=>x.fillText(l,540,540+(i-(lines.length-1)/2)*h,960));
  return new Promise(r=>c.toBlob(r,"image/jpeg",.9))}
-async function small(file){const i=await loadImg(file),k=Math.min(1,768/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");
+async function small(file){const i=await loadImg(file),k=Math.min(1,480/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");
  c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)}
 async function ai(prompt,image){const {data}=await sb.auth.getSession();
  const r=await fetch(URL_AI,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+data.session?.access_token},body:JSON.stringify({prompt,image})});

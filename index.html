@@ -6235,12 +6235,18 @@ function add(){
   if(b.dataset.a==="card"){if(!t)return toast("আগে উপরে লেখা দিন");return use(cf,await card(t,n++%BG.length))}
   let box=d.querySelector("#aibox");if(box){box.remove();return}
   box=document.createElement("div");box.id="aibox";
-  box.innerHTML='<textarea id="aip" maxlength="400" placeholder="কী ছবি চান? যেমন: রাতের বেলা নদীর পাড়"></textarea><button type="button" class="go" id="aigo">বানাও</button>';
+  box.innerHTML='<textarea id="aip" maxlength="400" placeholder="কী ছবি চান? যেমন: রাতের বেলা নদীর পাড়"></textarea><div style="margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🖼️ Reference Photo (ঐচ্ছিক)</b><p class="setting-note" style="margin:5px 0 9px">মুখের পরিচয় যতটা সম্ভব ঠিক রাখতে একটি ছবি দিন।</p><input id="aip-ref" type="file" accept="image/jpeg,image/png,image/webp" style="width:100%"><div id="aip-ref-preview" style="margin-top:8px"></div><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="aip-face" type="checkbox" checked> মুখের পরিচয় ঠিক রাখার চেষ্টা করুন</label></div><button type="button" class="go" id="aigo">বানাও</button>';
   d.appendChild(box);
-  const go=box.querySelector("#aigo");
-  go.onclick=async ev=>{ev.stopPropagation();const p=box.querySelector("#aip").value.trim();
-   if(busy)return;if(!p)return toast("কী চান লিখুন");busy=true;go.textContent="বানাচ্ছি…";
-   try{use(cf,await ai(p));box.remove()}catch(err){toast(err.message);go.textContent="বানাও"}
+  const go=box.querySelector("#aigo"),refInput=box.querySelector("#aip-ref"),preview=box.querySelector("#aip-ref-preview");
+  refInput.onchange=()=>{preview.innerHTML="";const file=refInput.files?.[0];if(!file)return;
+   if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8*1024*1024){refInput.value="";return toast("JPG, PNG বা WebP ছবি দিন, সর্বোচ্চ 8 MB")};
+   const img=document.createElement("img");img.src=URL.createObjectURL(file);img.style.cssText="width:92px;height:92px;object-fit:cover;border-radius:10px";preview.appendChild(img);
+   const remove=document.createElement("button");remove.type="button";remove.className="go alt";remove.style.cssText="width:auto;margin-left:8px";remove.textContent="বাদ দিন";remove.onclick=()=>{refInput.value="";preview.innerHTML=""};preview.appendChild(remove);
+  };
+  go.onclick=async ev=>{ev.stopPropagation();const p=box.querySelector("#aip").value.trim(),file=refInput.files?.[0];
+   if(busy)return;if(!p)return toast("কী চান লিখুন");busy=true;go.textContent="বানাচ্ছি…";go.disabled=true;
+   try{const ref=file?await small(file):null;const prompt=file&&box.querySelector("#aip-face").checked?"Use the supplied reference image as the identity reference. Preserve the person's face, facial features and identity as closely as possible. "+p:p;use(cf,await ai(prompt,ref));box.remove()}
+   catch(err){toast(err.message);go.textContent="বানাও";go.disabled=false}
    busy=false};
  };
 }

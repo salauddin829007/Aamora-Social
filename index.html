@@ -4914,14 +4914,21 @@ document.addEventListener("click",e=>{const b=e.target.closest("#chatmore");if(!
   const p=await fetch(r.data.uploadUrl,{method:"PUT",headers:r.data.headers,body:file});
   if(!p.ok)throw new Error("R2 "+p.status);return r.data.publicUrl}
  /* shrink large photos before upload; keeps the original if anything fails */
-  async function shrink(file,type){
-   if(!/^image\/(jpeg|png|webp)$/.test(type)||file.size<300*1024)return file;
-   try{const img=await loadImg(file),k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
-    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    const b=await new Promise(r=>c.toBlob(r,type==="image/jpeg"?"image/jpeg":"image/webp",.8));
-    return b&&b.size<file.size?b:file}catch(_){return file}}
+  async function shrink(file,type){ /* photos always end up at 1 MB or less; null = could not */
+   const MAX=1024*1024;
+   if(!/^image\//.test(type))return file;
+   const keep=file.size<=MAX?file:null;
+   if(type==="image/gif"||type==="image/svg+xml"||file.size<300*1024)return keep;
+   try{const img=await loadImg(file),out=type==="image/png"||type==="image/webp"?"image/webp":"image/jpeg";
+    for(const side of [1280,1080,900,720,560,400])for(const q of [.8,.65,.5]){
+     const k=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
+     c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+     const x=await new Promise(r=>c.toBlob(r,out,q));
+     if(x&&x.size<=MAX)return keep&&keep.size<=x.size?keep:x}
+   }catch(_){}
+   return keep}
   const wrapMedia=b=>new Proxy(b,{get(t,k){
-  if(k==="upload")return async(path,file,opts)=>{let type=(opts&&opts.contentType)||file.type||"application/octet-stream";const small=await shrink(file,type);if(small!==file){file=small;type=small.type;opts={...opts,contentType:type}}
+  if(k==="upload")return async(path,file,opts)=>{let type=(opts&&opts.contentType)||file.type||"application/octet-stream";const small=await shrink(file,type);if(!small)return{data:null,error:{message:"ছবিটা ১ MB-এর মধ্যে আনা গেল না। অন্য ছবি দিন।"}};if(small!==file){file=small;type=small.type;opts={...opts,contentType:type}}
    if(!off){try{const u=await toR2(path,file,type);urls.set(path,u);fails=0;return{data:{path},error:null}}
     catch(e){console.warn("R2 upload failed, using Supabase",e&&e.message);if(++fails>=2)off=true}}
    return t.upload(path,file,{cacheControl:"31536000",...opts})};

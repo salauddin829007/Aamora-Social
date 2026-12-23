@@ -6197,26 +6197,50 @@ async function ai(prompt,image){const {data}=await sb.auth.getSession();
  const r=await fetch(URL_AI,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+data.session?.access_token},body:JSON.stringify({prompt,image})});
  const j=await r.json();if(!j.image)throw new Error(j.error||"ছবি বানানো যায়নি");
  return new Blob([Uint8Array.from(atob(j.image),c=>c.charCodeAt(0))],{type:"image/jpeg"})}
+async function edit(d,file,done){
+ let img;try{img=await loadImg(file)}catch(_){return toast("ছবিটা খোলা যায়নি")}
+ const F=[["আসল","none"],["উজ্জ্বল","brightness(1.15) saturate(1.3)"],["সাদা-কালো","grayscale(1)"],["পুরনো","sepia(.6)"],["ঠান্ডা","hue-rotate(15deg) saturate(1.1)"],["গাঢ়","contrast(1.3)"]],R=[null,"#fff","#ffd200","#1cc8c8","#dd2476"];
+ let f=0,r=0,pos=.88,col="#fff";
+ const box=document.createElement("div");box.id="edbox";
+ const btn=(k,t)=>`<button type="button" class="go alt" style="width:auto;margin:3px" data-k="${k}">${t}</button>`;
+ box.innerHTML='<canvas style="width:100%;border-radius:12px"></canvas><div>'+F.map((x,i)=>btn("f"+i,x[0])).join("")+'</div><input id="edt" maxlength="80" placeholder="ছবির ওপর লেখা"><div>'+btn("pos","↕️ লেখার জায়গা")+btn("col","🎨 লেখার রং")+btn("fr","🖼️ Frame")+btn("ok","✅ ব্যবহার করুন")+'</div>';
+ d.appendChild(box);
+ const c=box.querySelector("canvas"),x=c.getContext("2d"),k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+ c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+ const paint=()=>{const W=c.width,H=c.height;x.filter=F[f][1];x.drawImage(img,0,0,W,H);x.filter="none";
+  if(R[r]){const w=Math.min(W,H)*.04;x.strokeStyle=R[r];x.lineWidth=w;x.strokeRect(w/2,w/2,W-w,H-w)}
+  const t=box.querySelector("#edt").value;if(!t)return;
+  let z=W*.09;x.font="bold "+z+"px sans-serif";while(z>12&&x.measureText(t).width>W*.88){z-=2;x.font="bold "+z+"px sans-serif"}
+  x.textAlign="center";x.textBaseline="middle";x.lineWidth=z*.14;x.strokeStyle=col==="#000"?"#fff":"#000";x.strokeText(t,W/2,H*pos);x.fillStyle=col;x.fillText(t,W/2,H*pos)};
+ box.querySelector("#edt").oninput=paint;
+ box.onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;e.stopPropagation();const k=b.dataset.k;
+  if(k==="pos")pos=pos>.8?.12:pos<.2?.5:.88;else if(k==="col"){const C=["#fff","#ffd200","#000","#ff4d6d"];col=C[(C.indexOf(col)+1)%4]}
+  else if(k==="fr")r=(r+1)%R.length;else if(k==="ok")return c.toBlob(v=>{done(v);box.remove()},"image/jpeg",.9);else f=+k.slice(1);
+  paint()};
+ paint();
+}
 function add(){
  const cp=document.querySelector("#cp");if(!cp||document.querySelector("#aid"))return;
  const cf=document.querySelector("#cf");if(cf&&!/image/.test(cf.accept))return;
  const d=document.createElement("div");d.id="aid";
- d.innerHTML='<div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="go alt" data-a="card">🎨 Design card</button><button type="button" class="go alt" data-a="ai">✨ AI ছবি</button></div>';
+ d.innerHTML='<div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="go alt" data-a="card">🎨 Design card</button><button type="button" class="go alt" data-a="ai">✨ AI ছবি</button><button type="button" class="go alt" data-a="edit">🖌️ ছবি সাজান</button></div>';
  cp.insertAdjacentElement("afterend",d);
- let n=0,busy=false;
+ let n=0,busy=false,orig=null;
+ if(cf)cf.addEventListener("change",e=>{if(e.isTrusted){orig=null;d.querySelector("#edbox")?.remove()}});
  d.onclick=async e=>{const b=e.target.closest("button");if(!b||busy)return;
   if(!cf){const t=cp.value;create("photo");setTimeout(()=>{const x=document.querySelector("#cp");if(x)x.value=t},50);return toast("এখানে আবার বোতামটা চাপুন")}
   const t=cp.value.trim();
+  if(b.dataset.a==="edit"){const old=d.querySelector("#edbox");if(old)return old.remove();
+   orig=orig||cf.files[0];if(!orig)return toast("আগে একটা ছবি বেছে নিন");return edit(d,orig,blob=>use(cf,blob))}
   if(b.dataset.a==="card"){if(!t)return toast("আগে উপরে লেখা দিন");return use(cf,await card(t,n++%BG.length))}
   let box=d.querySelector("#aibox");if(box){box.remove();return}
   box=document.createElement("div");box.id="aibox";
-  box.innerHTML='<textarea id="aip" maxlength="400" placeholder="কী ছবি চান? যেমন: এই রকম, তবে রাতের বেলা"></textarea><label class="pick">🖼️ Reference ছবি (ঐচ্ছিক)<input id="air" type="file" accept="image/*" hidden></label><div id="ain" class="setting-note"></div><button type="button" class="go" id="aigo">বানাও</button>';
+  box.innerHTML='<textarea id="aip" maxlength="400" placeholder="কী ছবি চান? যেমন: রাতের বেলা নদীর পাড়"></textarea><button type="button" class="go" id="aigo">বানাও</button>';
   d.appendChild(box);
-  const file=box.querySelector("#air");file.onchange=()=>box.querySelector("#ain").textContent=file.files[0]?"✅ "+file.files[0].name:"";
   const go=box.querySelector("#aigo");
-  go.onclick=async ev=>{ev.stopPropagation();const p=box.querySelector("#aip").value.trim(),f=file.files[0];
-   if(busy)return;if(!p&&!f)return toast("কী চান লিখুন বা ছবি দিন");busy=true;go.textContent="বানাচ্ছি…";
-   try{use(cf,await ai(p,f?await small(f):undefined));box.remove()}catch(err){toast(err.message);go.textContent="বানাও"}
+  go.onclick=async ev=>{ev.stopPropagation();const p=box.querySelector("#aip").value.trim();
+   if(busy)return;if(!p)return toast("কী চান লিখুন");busy=true;go.textContent="বানাচ্ছি…";
+   try{use(cf,await ai(p));box.remove()}catch(err){toast(err.message);go.textContent="বানাও"}
    busy=false};
  };
 }

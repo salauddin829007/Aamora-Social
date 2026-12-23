@@ -1,6 +1,6 @@
 // AAMORA Social service worker: opens instantly and keeps working on a weak connection.
 // Change VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION="v177";
+const VERSION="v178";
 const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media-"+VERSION;
 const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","favicon.ico","favicon-32.png","apple-touch-icon.png","creator.jpg","live.js","face-verify.js","privacy.html","terms.html","i18n-en.js","i18n-bn.js"];
 
@@ -33,7 +33,7 @@ self.addEventListener("fetch",e=>{
   // the app page itself: always try the newest copy first (4 seconds), use the saved copy only when offline
   if(r.mode==="navigate"||u.pathname.endsWith("/")||u.pathname.endsWith("index.html")){
     e.respondWith((async()=>{const c=await caches.open(SHELL);
-      try{const res=await Promise.race([fetch(r.url,{cache:"no-cache"}),new Promise((_,no)=>setTimeout(no,8000))]);if(res&&res.ok){c.put(r,res.clone());return res}return (await c.match(r,{ignoreSearch:true}))||res}
+      try{const res=await Promise.race([fetch(r.url,{cache:"no-cache"}),new Promise((_,no)=>setTimeout(no,4000))]);if(res&&res.ok){c.put(r,res.clone());return res}return (await c.match(r,{ignoreSearch:true}))||res}
       catch(_){return (await c.match(r,{ignoreSearch:true}))||Response.error()}})());
     return}
   // app files: show the saved copy at once, refresh it in the background

@@ -3440,7 +3440,7 @@ function navOrbInit(){
   const cy=Math.min(Math.max(oy,lim),innerHeight-lim-16),cx=ox;
   const act=document.querySelector("#nav [data-t].on"),at=act?act.dataset.t:"";
   a=document.createElement("div");a.id="navarc";
-  a.innerHTML=NAV.map((n,i)=>{const ang=(-76+i*38)*Math.PI/180,x=cx+side*R*Math.cos(ang),y=cy+R*Math.sin(ang);
+  a.innerHTML=NAV.filter(n=>n[0]!=="reels"||ON.channel).map((n,i,all)=>{const ang=(-76+i*(152/(all.length-1)))*Math.PI/180,x=cx+side*R*Math.cos(ang),y=cy+R*Math.sin(ang);
    return `<button type="button" class="arcb${n[0]===at?" on":""}${n[0]==="create"?" add":""}" data-at="${n[0]}" aria-label="${n[1]||"Create post"}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--dx:${(ox-x).toFixed(1)}px;--dy:${(oy-y).toFixed(1)}px;transition-delay:${i*28}ms"><i>${ic(n[2])}${n[0]==="chat"&&typeof unread!=="undefined"&&unread>0?"<em></em>":""}</i><small>${n[1]||"Create"}</small></button>`}).join("");
   a.addEventListener("click",e=>{const b=e.target.closest("[data-at]");setOpen(false);if(!b)return;const nb=document.querySelector('#nav [data-t="'+b.dataset.at+'"]');if(nb)nb.click()});
   root.insertBefore(a,o);requestAnimationFrame(()=>requestAnimationFrame(()=>a.classList.add("show")))}

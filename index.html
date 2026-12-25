@@ -2859,37 +2859,54 @@ async function getAamoraScopeIds(scope){
  if(scope==="world")return null;
  const place=readAamoraPlace(),country=String(place.country||"").trim(),city=String(place.city||place.district||"").trim();
  if(!country)return [];
- let q=sb.from("profiles").select("id").eq("country",country).limit(5000);
- if(scope==="country"){const {data,error}=await q;if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
+ const countryProfiles=()=>sb.from("profiles").select("id").ilike("country",country).limit(5000);
+ if(scope==="country"){const {data,error}=await countryProfiles();if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
  if(!city)return [];
- q=q.eq("city",city);
- const {data,error}=await q;if(error)throw error;
- const ids=(data||[]).map(x=>x.id).filter(Boolean);
- const upazila=String(place.upazila||"").trim();
+ const [byCity,byLocation]=await Promise.all([
+  countryProfiles().ilike("city",city),
+  countryProfiles().ilike("location","%"+city+"%")
+ ]);
+ if(byCity.error)throw byCity.error;if(byLocation.error)throw byLocation.error;
+ const ids=[...(byCity.data||[]),...(byLocation.data||[])].map(x=>x.id).filter(Boolean);
+ let upazila=String(place.upazila||"").trim();
+ if(!upazila){
+  const ownArea=await sb.from("user_area").select("upazila").eq("user_id",me.id).maybeSingle();
+  if(ownArea.error&&ownArea.error.code!=="PGRST116")throw ownArea.error;
+  upazila=String(ownArea.data&&ownArea.data.upazila||"").trim();
+ }
  if(upazila){
-  const area=await sb.from("user_area").select("user_id").eq("upazila",upazila).limit(5000);
+  const area=await sb.from("user_area").select("user_id").ilike("upazila",upazila).limit(5000);
   if(area.error)throw area.error;
   const areaIds=[...new Set((area.data||[]).map(x=>x.user_id).filter(Boolean))];
   if(areaIds.length){
-   const sameCountry=await sb.from("profiles").select("id").eq("country",country).in("id",areaIds).limit(5000);
+   const sameCountry=await countryProfiles().in("id",areaIds);
    if(sameCountry.error)throw sameCountry.error;
    ids.push(...(sameCountry.data||[]).map(x=>x.id).filter(Boolean));
   }
  }
  return [...new Set(ids)];
 }
-window.setAamoraFeedScope=scope=>{if(!["local","country","world"].includes(scope))return;const p=readAamoraPlace();if((scope!=="world"&&!p.country)||(scope==="local"&&!(p.city||p.district))){toast("আগে আপনার দেশ ও শহর Save করুন");worldHub();return}
- const I=window.AAMORA_I18N,before=I?I.wanted():"";aamoraFeedScope=scope;try{localStorage.setItem("aamora-feed-scope-"+me.id,scope);localStorage.setItem("aamora-scope",scope)}catch(_){}
+window.setAamoraFeedScope=scope=>{
+ if(!["local","country","world"].includes(scope))return;
+ const p=readAamoraPlace();
+ if((scope!=="world"&&!p.country)||(scope==="local"&&!(p.city||p.district))){toast("আগে আপনার দেশ ও শহর Save করুন");worldHub();return}
+ const I=window.AAMORA_I18N,before=I?I.wanted():"";
+ aamoraFeedScope=scope;
+ try{localStorage.setItem("aamora-feed-scope-"+me.id,scope);localStorage.setItem("aamora-scope",scope)}catch(_){}
  if(I&&I.wanted()!==before){location.reload();return}
- document.querySelectorAll("[data-feed-scope]").forEach(b=>b.classList.toggle("on",b.dataset.feedScope===scope));homeMain().catch(e=>{console.warn("feed scope",e);toast("Feed লোড করা যায়নি: "+(e&&e.message||"আবার চেষ্টা করুন"))})};
+ document.querySelectorAll("[data-feed-scope]").forEach(b=>b.classList.toggle("on",b.dataset.feedScope===scope));
+ const v=$("#view");if(v){v.scrollTop=0;v.innerHTML=FEED_SKEL}
+ feedRest=[];feedOff=FEED_WIN;feedFull=false;
+ homeMain().catch(e=>{console.warn("feed scope",e);toast("Feed লোড করা যায়নি: "+(e&&e.message||"আবার চেষ্টা করুন"))});
+};
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
- const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
+ const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><div class="feed-scope-caption">${aamoraFeedScope==="local"?"Showing public posts from "+esc(readAamoraPlace().district||readAamoraPlace().city||"your area"):aamoraFeedScope==="country"?"Showing public posts from "+esc(readAamoraPlace().country||"your country"):"Showing public posts worldwide"}</div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  /* keep the home strips across a repaint so they do not blink */
  const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
- v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):`<p class="mut">${aamoraFeedScope==="local"?"এলাকায় এখনো কোনো Public পোস্ট নেই।":"এই পরিসরে এখনো কোনো Public পোস্ট নেই।"} ${aamoraFeedScope==="world"?"Be the first to share something!":"অন্য পরিসর দেখতে Country বা Worldwide চাপুন।"}</p>`)+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
  if(!shared)setTimeout(()=>feedScopeTrending().catch(()=>{}),0);
   if(!shared)setTimeout(()=>feedScopeCreators().catch(()=>{}),80);

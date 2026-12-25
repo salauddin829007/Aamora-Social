@@ -1,6 +1,6 @@
 // AAMORA Social service worker: opens instantly and keeps working on a weak connection.
 // Change VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION="v206";
+const VERSION="v207";
 const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media";
 const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","favicon.ico","favicon-32.png","apple-touch-icon.png","creator.jpg","live.js","live-hub.js","face-verify.js","privacy.html","terms.html","i18n-en.js","i18n-bn.js"];
 

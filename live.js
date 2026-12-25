@@ -761,14 +761,17 @@ const oReady=window.geoReady,oLabel=window.geoLabel,oInit=window.initWorldLocati
 window.geoReady=function(){let r=false;try{r=oReady?!!oReady():false}catch(_){}return r||skipped()};
 window.geoLabel=function(){let r="";try{r=oLabel?oLabel():""}catch(_){}return r||(skipped()?t("nolabel"):"")};
 if(typeof oInit==="function")window.initWorldLocationPermission=function(){if(skipped())return Promise.resolve();return oInit.apply(this,arguments)};
+const LIST={en:["📍 Allow location","Allow location to get:","📰 Local news and Mohalla in your area","🩸 Blood donor alerts (when you turn them on)","👥 AAMORA users near you","🆘 Emergency numbers for your country","🕌 Correct prayer quiet times"],
+bn:["📍 লোকেশন অনুমতি","লোকেশন চালু করলে পাবেন:","📰 আপনার এলাকার খবর ও মহল্লা","🩸 রক্তদাতার অ্যালার্ট (আপনি চালু করলে)","👥 কাছাকাছি AAMORA ব্যবহারকারী","🆘 আপনার দেশের জরুরি নম্বর","🕌 নামাজের সঠিক নীরব সময়"]};
 function gate(next){
  const app=document.getElementById("app");if(!app)return;
  const G=window.AAMORA_GEO||{countries:[],states:{}},lg=dev(),rtl=lg==="ar"||lg==="ur";
- app.innerHTML='<div class="auth" dir="'+(rtl?"rtl":"ltr")+'"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><h3>'+E(t("title"))+'</h3>'
-  +'<p id="geoWhy" style="text-align:center">'+E(t("why"))+'</p>'
+ app.innerHTML='<div class="auth" dir="'+(rtl?"rtl":"ltr")+'"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><h3>'+E(LIST[lg]?LIST[lg][0]:t("title"))+'</h3>'
+  +'<p id="geoWhy" style="text-align:center">'+E(LIST[lg]?LIST[lg][1]:t("why"))+'</p>'
+  +(LIST[lg]?'<ul style="text-align:start;list-style:none;padding:0;margin:0 0 14px;line-height:2">'+LIST[lg].slice(2).map(x=>'<li>'+E(x)+'</li>').join("")+'</ul>':'')
   +'<button class="go" id="geoAllow">'+E(t("allow"))+'</button>'
   +'<button class="go alt" id="geoSkip" style="margin-top:8px">'+E(t("skip"))+'</button>'
-  +'<p id="geoNote" style="text-align:center;font-size:12px;opacity:.75;margin:10px 0 6px">'+E(t("note"))+'</p>'
+  +(LIST[lg]?'':'<p id="geoNote" style="text-align:center;font-size:12px;opacity:.75;margin:10px 0 6px">'+E(t("note"))+'</p>')
   +'<div class="sw"><b id="geoMan">'+E(t("manual"))+'</b></div>'
   +'<div id="geoManual" style="display:none;width:100%"><label class="gl" for="geoCountry">'+E(t("country"))+'</label><select id="geoCountry"><option value="">'+E(t("selc"))+'</option>'+(G.countries||[]).map(c=>'<option>'+E(c)+'</option>').join("")+'</select><div id="geoStateBox"></div><button class="go alt" id="geoSave" style="margin-top:10px">'+E(t("cont"))+'</button></div></div>';
  const $=id=>document.getElementById(id),box=$("geoStateBox"),man=$("geoManual");

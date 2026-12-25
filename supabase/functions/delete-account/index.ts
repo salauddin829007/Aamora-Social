@@ -1,3 +1,4 @@
+import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const cors = {
@@ -45,6 +46,26 @@ Deno.serve(async (req) => {
       if (files.length) await admin.storage.from("media").remove(files);
     }
     await removeFolder(userId);
+    // Cloudflare R2 media. If this fails, the account is kept so the user can try again.
+    const acct = Deno.env.get("R2_ACCOUNT_ID"), keyId = Deno.env.get("R2_ACCESS_KEY_ID"),
+      secret = Deno.env.get("R2_SECRET_ACCESS_KEY"), bucket = Deno.env.get("R2_BUCKET");
+    if (acct && keyId && secret && bucket) {
+      const aws = new AwsClient({ accessKeyId: keyId, secretAccessKey: secret, service: "s3", region: "auto" });
+      const base = `https://${acct}.r2.cloudflarestorage.com/${bucket}`;
+      let more = true;
+      for (let round = 0; more && round < 50; round++) {
+        const list = await aws.fetch(`${base}?list-type=2&prefix=${encodeURIComponent(userId + "/")}`);
+        if (!list.ok) throw new Error("R2 list failed");
+        const xml = await list.text();
+        const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]);
+        for (const k of keys) {
+          const del = await aws.fetch(`${base}/${k.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+          if (!del.ok) throw new Error("R2 delete failed");
+        }
+        more = xml.includes("<IsTruncated>true</IsTruncated>");
+      }
+      if (more) throw new Error("R2 files remain; try again");
+    }
     // Also clear the private vault bucket (no error if it does not exist).
     try {
       const { data: vault } = await admin.storage.from("vault").list(userId, { limit: 1000 });

@@ -5581,7 +5581,7 @@ const CSS=`
 if(!document.getElementById("moh-css")){const st=document.createElement("style");st.id="moh-css";st.textContent=CSS;document.head.appendChild(st)}
 
 /* ===================== browse ===================== */
-const S={kind:"",dist:"",area:"",bg:"",mine:false,page:0,req:0,shown:0};
+const S={kind:"",dist:"",area:"",bg:"",text:"",max:"",mine:false,page:0,req:0,shown:0};
 
 async function mohallaView(opts){
  const v=q("#view");if(!v)return;
@@ -5626,6 +5626,10 @@ function paintChips(){
  const k=q("#mohKinds");if(!k)return;
  k.innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${!S.mine&&S.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")+`<button type="button" data-k="__mine" class="${S.mine?"on":""}">👤 ${M("আমার কার্ড")}</button>`;
  q(".moh-filters").hidden=S.mine;
+ if(!q("#mohFind")){q("#mohBg").insertAdjacentHTML("afterend",`<div id="mohFind" style="display:flex;gap:8px;margin:6px 0"><input id="mohText" type="search" maxlength="60" placeholder="🔍 ${isBn()?"খুঁজুন":"Search"}" value="${E(S.text)}" style="flex:2;min-width:0"><input id="mohMax" type="number" inputmode="numeric" min="0" placeholder="${isBn()?"সর্বোচ্চ ৳":"Max amount"}" value="${E(S.max)}" style="flex:1;min-width:0"></div>`);
+  let t;q("#mohFind").oninput=()=>{clearTimeout(t);t=setTimeout(()=>{if(!q("#mohText"))return;S.text=q("#mohText").value;S.max=q("#mohMax").value;load(true)},400)}}
+ q("#mohFind").style.display=S.mine?"none":"flex";
+ q("#mohMax").hidden=!!S.kind&&!["rent","tuition","helper","job"].includes(S.kind);
  const b=q("#mohBg");b.hidden=!(S.kind==="blood"&&!S.mine);
  b.innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${S.bg===g?"on":""}">${g}</button>`).join("");
 }
@@ -5643,6 +5647,10 @@ async function load(reset){
   if(S.bg&&S.kind==="blood")qq=qq.eq("blood_group",S.bg);
   const a=S.area.trim().replace(/[%_\\,()*]/g," ").trim();
   if(a)qq=qq.ilike("area","%"+a+"%");
+  const t=S.text.replace(/[%_\\,()*"]/g," ").trim();
+  if(t)qq=qq.or(`title.ilike."%${t}%",details.ilike."%${t}%"`);
+  const max=Number(S.max);
+  if(max>0&&(!S.kind||["rent","tuition","helper","job"].includes(S.kind)))qq=qq.lte("amount",max);
  }
  const {data,error}=await qq.order("created_at",{ascending:false}).range(S.page*PAGE,S.page*PAGE+PAGE-1);
  if(my!==S.req||!q("#mohList"))return;

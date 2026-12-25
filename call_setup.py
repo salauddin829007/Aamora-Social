@@ -40,7 +40,7 @@ public class CallService extends MessagingService {
             nm.createNotificationChannel(c);
         }
         String text = d.get("body") == null ? "Incoming call" : d.get("body");
-        Intent screen = new Intent(this, IncomingCallActivity.class).putExtra("text", text)
+        Intent screen = new Intent(this, IncomingCallActivity.class).putExtra("text", text).putExtra("photo", d.get("photo"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 1, screen, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, "aamora_call")
@@ -78,6 +78,22 @@ public class IncomingCallActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setPadding(60, 60, 60, 60);
         box.setBackgroundColor(Color.rgb(16, 21, 34));
+        ImageView face = new ImageView(this);
+        face.setLayoutParams(new LinearLayout.LayoutParams(360, 360));
+        face.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        face.setClipToOutline(true);
+        face.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        face.setImageResource(getApplicationInfo().icon);
+        box.addView(face);
+        final String photo = getIntent().getStringExtra("photo");
+        if (photo != null && photo.startsWith("https://")) new Thread(() -> {
+            try (java.io.InputStream in = new java.net.URL(photo).openStream()) {
+                final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
+                if (bm != null) runOnUiThread(() -> face.setImageBitmap(bm));
+            } catch (Exception ignored) { }
+        }).start();
         TextView t = new TextView(this);
         t.setText(getIntent().getStringExtra("text"));
         t.setTextColor(Color.WHITE);

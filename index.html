@@ -1469,6 +1469,11 @@ select,option{background-color:var(--bg)!important}
 .setting-row .st small{display:block;font-size:13px;line-height:1.45;color:var(--mute)}
 .setting-row select{flex:1 0 100%;width:100%;max-width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
 </style>
+<style>
+#callui .callav .av{width:120px!important;height:120px!important;font-size:48px;border-radius:50%;object-fit:cover}
+#callui #cpeer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#callui #cpeer[hidden]{display:none}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
@@ -4019,8 +4024,9 @@ function ensureCallAudio(){let a=gid("caudio");if(!a){a=document.createElement("
 function syncCallMedia(){if(!call)return;const local=gid("clocal"),remote=gid("cremote");if(local&&call.stream){local.srcObject=call.stream;local.muted=true;local.play().catch(()=>{})}if(remote&&call.remoteStream){remote.srcObject=call.remoteStream;remote.muted=false;remote.play().catch(()=>{})}}
 function callUI(status,incoming){ensureCallAudio();let d=gid("callui");if(!d){d=document.createElement("div");d.id="callui";document.body.append(d)}
  const controls=incoming?'<button id="cdec" class="cr">Decline</button><button id="cacc" class="cg">Accept</button>':'<button id="cmute" class="cm">Mute</button>'+(call.video?'<button id="ccam" class="cm">Camera Off</button>':'')+(window.AamoraAudio?'<button id="cspk" class="cm">'+(call.spk?"Earpiece":"Speaker")+'</button>':"")+'<button id="cend" class="cr">End</button>';
- d.innerHTML=(call.video?'<div class="vcall-stage"><video id="cremote" autoplay playsinline></video><video id="clocal" autoplay muted playsinline></video></div>':'<div style="zoom:2.6;margin-bottom:18px">'+call.av+'</div>')+'<h2 style="margin:0">@'+esc(call.name)+'</h2><p id="cst" style="margin:0;opacity:.8">'+status+'</p><div class="cbtns">'+controls+'</div>';
+ d.innerHTML=(call.video?'<div class="vcall-stage"><video id="cremote" autoplay playsinline></video><div id="cpeer" class="callav">'+call.av+'</div><video id="clocal" autoplay muted playsinline></video></div>':'<div class="callav" style="margin-bottom:8px">'+call.av+'</div>')+'<h2 style="margin:0">@'+esc(call.name)+'</h2><p id="cst" style="margin:0;opacity:.8">'+status+'</p><div class="cbtns">'+controls+'</div>';
  if(gid("cend"))gid("cend").onclick=()=>endCall(true,"Call ended");
+ if(gid("cpeer"))gid("cremote").onplaying=()=>{const c=gid("cpeer");if(c)c.hidden=true};
  if(gid("cmute"))gid("cmute").onclick=e=>{const t=call.stream&&call.stream.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;e.target.textContent=t.enabled?"Mute":"Unmute"};
  if(gid("ccam"))gid("ccam").onclick=e=>{const t=call.stream&&call.stream.getVideoTracks()[0];if(!t)return;t.enabled=!t.enabled;e.target.textContent=t.enabled?"Camera Off":"Camera On"};
  if(gid("cspk"))gid("cspk").onclick=e=>{call.spk=!call.spk;setRoute(call.spk?"speaker":"earpiece");e.target.textContent=call.spk?"Earpiece":"Speaker"};

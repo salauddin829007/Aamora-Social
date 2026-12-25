@@ -2834,7 +2834,7 @@ function injectAds(v){adsLoad().then(async all=>{const hid=adHidden(),list=all.f
 function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}" data-ts="${p.created_at||""}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url&&!/[?&]post=\d+/.test(p.caption)?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${watermarkedMedia(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes?.[0]?.count??0}</span></span><span>${p.comments?.[0]?.count??0} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
 let aamoraFeedScope="world";
-function aamoraScopeLang(){try{const sc=localStorage.getItem("aamora-scope");if(!sc)return "";if(sc==="world")return "en";const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||""),nat=(window.AAMORA_COUNTRY_LANG||{})[c]||"",ok=window.AAMORA_I18N?AAMORA_I18N.available():[];const pick=x=>ok.includes(x)?x:"";if(sc==="country")return pick(nat);const own=localStorage.getItem("aamora-feature-language")||"auto";if(own!=="auto")return own;return pick(G?G.stateLang(c,p.division||""):"")||pick(nat)}catch(_){return ""}}
+function aamoraScopeLang(){try{const sc=localStorage.getItem("aamora-scope");if(sc==="world")return "en";const own=localStorage.getItem("aamora-feature-language")||"auto";if(!sc&&own!=="auto")return own;const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||""),nat=(window.AAMORA_COUNTRY_LANG||{})[c]||"",ok=window.AAMORA_I18N?AAMORA_I18N.available():[];const pick=x=>ok.includes(x)?x:"";if(!sc)return nat==="bn"?"bn":"";if(sc==="country")return pick(nat);return pick(G?G.stateLang(c,p.division||""):"")||pick(nat)}catch(_){return ""}}
 /* [label, number]. Public emergency numbers; check against official sources when editing. */
 const AAMORA_SOS=(()=>{const one=n=>[["Emergency",n]],three=(p,a,f)=>[["Police",p],["Ambulance",a],["Fire",f]];const m={
 Bangladesh:[["National Emergency (Police/Fire/Ambulance)","999"],["Fire Service","102"],["Women & Children Helpline","109"],["Child Helpline","1098"],["Disaster Early Warning","1090"],["Health Advice","16263"],["Government Information","333"]],
@@ -6572,8 +6572,10 @@ new MutationObserver(pins).observe(document.body,{childList:true,subtree:true});
 (function(){"use strict";
 const NEED=5;
 const scope=()=>typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
+/* Bangla text in Bangla, English everywhere else */
+const T=(bn,en)=>window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?en:bn;
 async function open(){
- const s=sheet(`<h3>📰 এলাকার খবর</h3><textarea id="lnText" maxlength="500" placeholder="আপনার শহরে কী হচ্ছে? (কমপক্ষে ১০ অক্ষর)"></textarea><button type="button" class="go" id="lnAdd">খবর দিন</button><p class="setting-note">"নিশ্চিত" মানে শহরের ${NEED} জন বলেছেন সত্যি। AAMORA যাচাই করেনি।</p><div id="lnList"><p class="mut">লোড হচ্ছে…</p></div>`);
+ const s=sheet(`<h3>📰 ${T("এলাকার খবর","Local News")}</h3><textarea id="lnText" maxlength="500" placeholder="${T("আপনার শহরে কী হচ্ছে? (কমপক্ষে ১০ অক্ষর)","What is happening in your city? (at least 10 characters)")}"></textarea><button type="button" class="go" id="lnAdd">${T("খবর দিন","Post news")}</button><p class="setting-note">${T(`"নিশ্চিত" মানে শহরের ${NEED} জন বলেছেন সত্যি। AAMORA যাচাই করেনি।`,`"Confirmed" means ${NEED} people from the city said it is true. AAMORA has not verified it.`)}</p><div id="lnList"><p class="mut">${T("লোড হচ্ছে…","Loading…")}</p></div>`);
  const el=id=>s.querySelector(id);
  async function load(){
   const p=readAamoraPlace(),sc=scope();
@@ -6582,22 +6584,22 @@ async function open(){
   if(sc!=="world"&&p.country)r=r.ilike("country",exact(p.country));
   if(sc==="local"&&(p.district||p.city))r=r.ilike("district",exact(p.district||p.city));
   const {data,error}=await r;
-  if(error){el("#lnList").innerHTML='<p class="mut">খবর লোড হয়নি।</p>';return}
+  if(error){el("#lnList").innerHTML=`<p class="mut">${T("খবর লোড হয়নি।","Could not load news.")}</p>`;return}
   const v=await sb.from("local_news_votes").select("news_id"),done=new Set((v.data||[]).map(x=>x.news_id));
-  el("#lnList").innerHTML=(data||[]).map(n=>`<div class="setting-group" data-id="${n.id}"><b>${n.confirms>=NEED&&n.confirms>n.reports?"✅ নিশ্চিত":"⏳ অনিশ্চিত"}</b> <small>${esc(n.district)}, ${esc(n.country)} · ${new Date(n.created_at).toLocaleString()}</small><p data-user-content style="white-space:pre-wrap">${esc(n.body)}</p><small>👍 ${n.confirms} · 🚩 ${n.reports}</small><br>${n.user_id===me.id?'<button type="button" class="go alt" data-ln="del">মুছুন</button>':done.has(n.id)?"":'<button type="button" class="go alt" data-ln="1">সত্যি</button><button type="button" class="go alt" data-ln="-1">ভুল খবর</button>'}</div>`).join("")||'<p class="mut">এখনো কোনো খবর নেই।</p>';
+  el("#lnList").innerHTML=(data||[]).map(n=>`<div class="setting-group" data-id="${n.id}"><b>${n.confirms>=NEED&&n.confirms>n.reports?T("✅ নিশ্চিত","✅ Confirmed"):T("⏳ অনিশ্চিত","⏳ Unconfirmed")}</b> <small>${esc(n.district)}, ${esc(n.country)} · ${new Date(n.created_at).toLocaleString()}</small><p data-user-content style="white-space:pre-wrap">${esc(n.body)}</p><small>👍 ${n.confirms} · 🚩 ${n.reports}</small><br>${n.user_id===me.id?'<button type="button" class="go alt" data-ln="del">'+T("মুছুন","Delete")+'</button>':done.has(n.id)?"":'<button type="button" class="go alt" data-ln="1">'+T("সত্যি","True")+'</button><button type="button" class="go alt" data-ln="-1">'+T("ভুল খবর","False news")+'</button>'}</div>`).join("")||`<p class="mut">${T("এখনো কোনো খবর নেই।","No news yet.")}</p>`;
  }
  el("#lnAdd").onclick=async()=>{const p=readAamoraPlace(),body=el("#lnText").value.trim(),district=p.district||p.city;
-  if(!p.country||!district){s.remove();toast("আগে আপনার দেশ ও শহর Save করুন");return worldHub()}
-  if(body.length<10)return toast("কমপক্ষে ১০ অক্ষর লিখুন");
+  if(!p.country||!district){s.remove();toast(T("আগে আপনার দেশ ও শহর Save করুন","Save your country and city first"));return worldHub()}
+  if(body.length<10)return toast(T("কমপক্ষে ১০ অক্ষর লিখুন","Write at least 10 characters"));
   const b=el("#lnAdd");b.disabled=true;const r=await sb.from("local_news").insert({country:p.country,district,body});b.disabled=false;
-  if(r.error)return toast(r.error.message);el("#lnText").value="";toast("খবর দেওয়া হলো ✅");load()};
+  if(r.error)return toast(r.error.message);el("#lnText").value="";toast(T("খবর দেওয়া হলো ✅","News posted ✅"));load()};
  el("#lnList").onclick=async e=>{const b=e.target.closest("[data-ln]");if(!b)return;const id=+b.closest("[data-id]").dataset.id;b.disabled=true;
   const r=b.dataset.ln==="del"?await sb.from("local_news").delete().eq("id",id):await sb.from("local_news_votes").insert({news_id:id,vote:+b.dataset.ln});
-  if(r.error){b.disabled=false;return toast(/row-level/.test(r.error.message)?"শুধু ওই শহরের মানুষ মত দিতে পারবেন":r.error.message)}load()};
+  if(r.error){b.disabled=false;return toast(/row-level/.test(r.error.message)?T("শুধু ওই শহরের মানুষ মত দিতে পারবেন","Only people from that city can vote"):r.error.message)}load()};
  load();
 }
 function paint(){const v=document.getElementById("view");if(!v||document.getElementById("news-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
- const d=document.createElement("div");d.id="news-strip";d.style.margin="8px 12px";d.innerHTML='<button type="button" class="go alt" style="width:100%">📰 এলাকার খবর ›</button>';d.firstChild.onclick=open;a.insertAdjacentElement("afterend",d)}
+ const d=document.createElement("div");d.id="news-strip";d.style.margin="8px 12px";d.innerHTML='<button type="button" class="go alt" style="width:100%">📰 '+T("এলাকার খবর","Local News")+' ›</button>';d.firstChild.onclick=open;a.insertAdjacentElement("afterend",d)}
 let t=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(t);t=setTimeout(paint,150)}).observe(v,{childList:true,subtree:true})})();
 })();
 </script>

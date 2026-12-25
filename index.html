@@ -6132,8 +6132,8 @@ function load(code){if(code in cache)return Promise.resolve(cache[code]);
 /* every language except en/bn sits on top of the English catalog, so Bengali-only strings show in English instead of Bengali */
 async function build(code){const m=await load(code);if(!m)return null;if(code==="en"||code==="bn")return m;const base=await load("en");return base?Object.assign({},base,m):m}
 function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
-const written=new WeakMap(); /* never re-translate our own output: a two-way catalog entry would loop forever */
-function doText(n){if(written.get(n)===n.nodeValue)return;const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue){written.set(n,r);n.nodeValue=r}}
+/* in Bangla mode never turn Bangla text back into English (a two-way catalog entry did that, over and over) */
+function doText(n){const r=tr(n.nodeValue),BA=/[\u0980-\u09FF]/;if(r==null||r===n.nodeValue||(cur==="bn"&&BA.test(n.nodeValue)&&!BA.test(r)))return;n.nodeValue=r}
 function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
 /* Translate visible app UI throughout the app. Keep user-written content untouched. */ const SCOPE="#app"; const USER_CONTENT=".cap,.bio,.b,.info,.story span,.ph .who,.pf h2,.pf .h,[data-user-content]";
 function walk(root){if(!map||!root)return;
@@ -6622,7 +6622,7 @@ const opts=(list,cur,first)=>`<option value="">${first}</option>`+list.map(x=>`<
 function openLocation(){
   const p=readAamoraPlace(),countries=(window.AAMORA_GEO&&AAMORA_GEO.countries)||["Bangladesh"];
   const cur=find(countries,p.country)||p.country||"Bangladesh";
-  const s=sheet(`<h3>📍 Location</h3><label>Country</label><select id="locC">${opts(countries,cur,"Select country")}</select><div id="locBox"></div><button type="button" class="go alt" id="locGps">বর্তমান location দিয়ে বসান</button><button type="button" class="go" id="locSave">Save</button><p class="mut" id="locNote"></p>`);
+  const s=sheet(`<h3>📍 Location</h3><label>Country</label><select id="locC">${opts(countries,cur,"Select country")}</select><div id="locBox"></div><button type="button" class="go alt" id="locGps">বর্তমান location দিয়ে বসান</button><button type="button" class="go" id="locSave">Save</button><button type="button" class="go alt" id="locSkip">Not now</button><p class="mut" id="locNote"></p>`);
   const el=q=>s.querySelector(q);
   function fields(pl){
     const box=el("#locBox");
@@ -6645,13 +6645,16 @@ function openLocation(){
       el("#locC").value=c;fields({country:c,division:parts.pop(),district:parts.join(", ")});
       note.textContent="মিলিয়ে দেখে upazila বেছে Save করুন।";
     }catch(_){note.textContent="Location পাওয়া যায়নি। নিজে বেছে নিন।"}};
+  el("#locSkip").onclick=()=>s.remove();
   el("#locSave").onclick=async()=>{
     const country=el("#locC").value,division=el("#locD").value.trim(),district=el("#locZ").value.trim(),upazila=el("#locU")?el("#locU").value:"";
-    if(!country||!district)return toast("Country ও district দিন");
+    if(!country||!district){s.remove();return toast("Location set করা হয়নি")}
     const b=el("#locSave");b.disabled=true;
     const {error}=await sb.from("profiles").update({country,region:division||null,city:district,location:[district,division,country].filter(Boolean).join(", "),location_source:"manual",location_updated_at:new Date().toISOString()}).eq("id",me.id);
     if(error){b.disabled=false;return toast(error.message)}
     try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division,district,upazila,detected:[upazila,district,division,country].filter(Boolean).join(", "),source:"manual"}))}catch(_){b.disabled=false;return toast("এই ফোনে save করা যায়নি")}
+    /* show the country feed (Bangla for Bangladesh) unless a language was picked by hand */
+    try{if((localStorage.getItem("aamora-feature-language")||"auto")==="auto"){localStorage.setItem("aamora-scope","country");localStorage.setItem("aamora-feed-scope-"+me.id,"country")}}catch(_){}
     toast("Location save হয়েছে ✅");setTimeout(()=>location.reload(),700);
   };
 }

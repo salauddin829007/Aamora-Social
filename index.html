@@ -2869,7 +2869,12 @@ async function getAamoraScopeIds(scope){
  if(upazila){
   const area=await sb.from("user_area").select("user_id").eq("upazila",upazila).limit(5000);
   if(area.error)throw area.error;
-  ids.push(...(area.data||[]).map(x=>x.user_id).filter(Boolean));
+  const areaIds=[...new Set((area.data||[]).map(x=>x.user_id).filter(Boolean))];
+  if(areaIds.length){
+   const sameCountry=await sb.from("profiles").select("id").eq("country",country).in("id",areaIds).limit(5000);
+   if(sameCountry.error)throw sameCountry.error;
+   ids.push(...(sameCountry.data||[]).map(x=>x.id).filter(Boolean));
+  }
  }
  return [...new Set(ids)];
 }

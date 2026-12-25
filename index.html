@@ -3201,6 +3201,7 @@ function settings(){
 const theme=prof?.theme||localStorage.getItem("aamora-theme")||"glass";
 const notif=typeof Notification!=="undefined"?Notification.permission:"unsupported";
 const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA · PERSONAL CONTROL CENTER</span><h2>Make Aamora yours.</h2><p>Your space, your boundaries, your experience.</p><div class="control-orbit" aria-hidden="true"><i></i><i></i><i></i></div><div class="control-tags"><span>PRIVACY</span><span>STYLE</span><span>CONTROL</span></div></section><div class="settings-head"><h2>Settings & privacy</h2><button class="settings-close" id="sc" aria-label="Close">×</button></div>
+<div class="setting-group"><h4>Location</h4><button type="button" class="go alt" data-open-location>📍 Country, district, upazila</button></div>
 <div class="setting-group"><h4>Your account</h4>
 <button class="setting-row" id="se"><span class="si">${ic("user")}</span><span class="st"><b>Edit profile</b><small>Change your name and bio</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="account"><span class="si">✉</span><span class="st"><b>Account information</b><small>${esc(me.email||"Email not available")}</small></span><span class="arr">›</span></button>
@@ -5667,7 +5668,7 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span>📍 মহল্লা</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.innerHTML=`<h4><span data-user-content>${window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?"📍 Mohalla":"📍 মহল্লা"}</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;mohallaView({kind:b.dataset.k})};
  anchor.insertAdjacentElement("afterend",sec);
 }
@@ -6131,7 +6132,8 @@ function load(code){if(code in cache)return Promise.resolve(cache[code]);
 /* every language except en/bn sits on top of the English catalog, so Bengali-only strings show in English instead of Bengali */
 async function build(code){const m=await load(code);if(!m)return null;if(code==="en"||code==="bn")return m;const base=await load("en");return base?Object.assign({},base,m):m}
 function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
-function doText(n){const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue)n.nodeValue=r}
+const written=new WeakMap(); /* never re-translate our own output: a two-way catalog entry would loop forever */
+function doText(n){if(written.get(n)===n.nodeValue)return;const r=tr(n.nodeValue);if(r!=null&&r!==n.nodeValue){written.set(n,r);n.nodeValue=r}}
 function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
 /* Translate visible app UI throughout the app. Keep user-written content untouched. */ const SCOPE="#app"; const USER_CONTENT=".cap,.bio,.b,.info,.story span,.ph .who,.pf h2,.pf .h,[data-user-content]";
 function walk(root){if(!map||!root)return;
@@ -6597,6 +6599,63 @@ async function open(){
 function paint(){const v=document.getElementById("view");if(!v||document.getElementById("news-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
  const d=document.createElement("div");d.id="news-strip";d.style.margin="8px 12px";d.innerHTML='<button type="button" class="go alt" style="width:100%">📰 এলাকার খবর ›</button>';d.firstChild.onclick=open;a.insertAdjacentElement("afterend",d)}
 let t=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(t);t=setTimeout(paint,150)}).observe(v,{childList:true,subtree:true})})();
+})();
+</script>
+<script id="aamora-location">
+/* Settings > Location: country, division, district, upazila. The upazila stays on this device only. */
+(function(){
+const BD={
+Barishal:"Barguna:Amtali,Bamna,Barguna Sadar,Betagi,Patharghata,Taltali;Barishal:Agailjhara,Babuganj,Bakerganj,Banaripara,Barishal Sadar,Gaurnadi,Hizla,Mehendiganj,Muladi,Wazirpur;Bhola:Bhola Sadar,Borhanuddin,Char Fasson,Daulatkhan,Lalmohan,Manpura,Tazumuddin;Jhalokati:Jhalokati Sadar,Kathalia,Nalchity,Rajapur;Patuakhali:Bauphal,Dashmina,Dumki,Galachipa,Kalapara,Mirzaganj,Patuakhali Sadar,Rangabali;Pirojpur:Bhandaria,Indurkani,Kawkhali,Mathbaria,Nazirpur,Nesarabad,Pirojpur Sadar",
+Chattogram:"Bandarban:Alikadam,Bandarban Sadar,Lama,Naikhongchhari,Rowangchhari,Ruma,Thanchi;Brahmanbaria:Akhaura,Ashuganj,Bancharampur,Bijoynagar,Brahmanbaria Sadar,Kasba,Nabinagar,Nasirnagar,Sarail;Chandpur:Chandpur Sadar,Faridganj,Haimchar,Haziganj,Kachua,Matlab Dakshin,Matlab Uttar,Shahrasti;Chattogram:Anwara,Banshkhali,Boalkhali,Chandanaish,Fatikchhari,Hathazari,Karnaphuli,Lohagara,Mirsharai,Patiya,Rangunia,Raozan,Sandwip,Satkania,Sitakunda,Kotwali,Panchlaish,Double Mooring,Pahartali;Cox's Bazar:Chakaria,Cox's Bazar Sadar,Eidgaon,Kutubdia,Maheshkhali,Pekua,Ramu,Teknaf,Ukhiya;Cumilla:Barura,Brahmanpara,Burichang,Chandina,Chauddagram,Cumilla Adarsha Sadar,Cumilla Sadar Dakshin,Daudkandi,Debidwar,Homna,Laksam,Lalmai,Meghna,Monohorgonj,Muradnagar,Nangalkot,Titas;Feni:Chhagalnaiya,Daganbhuiyan,Feni Sadar,Fulgazi,Parshuram,Sonagazi;Khagrachhari:Dighinala,Guimara,Khagrachhari Sadar,Lakshmichhari,Mahalchhari,Manikchhari,Matiranga,Panchhari,Ramgarh;Lakshmipur:Kamalnagar,Lakshmipur Sadar,Raipur,Ramganj,Ramgati;Noakhali:Begumganj,Chatkhil,Companiganj,Hatiya,Kabirhat,Noakhali Sadar,Senbagh,Sonaimuri,Subarnachar;Rangamati:Baghaichhari,Barkal,Belaichhari,Juraichhari,Kaptai,Kawkhali,Langadu,Naniarchar,Rajasthali,Rangamati Sadar",
+Dhaka:"Dhaka:Dhamrai,Dohar,Keraniganj,Nawabganj,Savar,Adabor,Badda,Cantonment,Demra,Dhanmondi,Gulshan,Jatrabari,Khilgaon,Lalbagh,Mirpur,Mohammadpur,Motijheel,Pallabi,Ramna,Sutrapur,Tejgaon,Uttara;Faridpur:Alfadanga,Bhanga,Boalmari,Charbhadrasan,Faridpur Sadar,Madhukhali,Nagarkanda,Sadarpur,Saltha;Gazipur:Gazipur Sadar,Kaliakair,Kaliganj,Kapasia,Sreepur;Gopalganj:Gopalganj Sadar,Kashiani,Kotalipara,Muksudpur,Tungipara;Kishoreganj:Austagram,Bajitpur,Bhairab,Hossainpur,Itna,Karimganj,Katiadi,Kishoreganj Sadar,Kuliarchar,Mithamain,Nikli,Pakundia,Tarail;Madaripur:Dasar,Kalkini,Madaripur Sadar,Rajoir,Shibchar;Manikganj:Daulatpur,Ghior,Harirampur,Manikganj Sadar,Saturia,Shivalaya,Singair;Munshiganj:Gazaria,Louhajang,Munshiganj Sadar,Sirajdikhan,Sreenagar,Tongibari;Narayanganj:Araihazar,Bandar,Narayanganj Sadar,Rupganj,Sonargaon;Narsingdi:Belabo,Monohardi,Narsingdi Sadar,Palash,Raipura,Shibpur;Rajbari:Baliakandi,Goalanda,Kalukhali,Pangsha,Rajbari Sadar;Shariatpur:Bhedarganj,Damudya,Gosairhat,Naria,Shariatpur Sadar,Zajira;Tangail:Basail,Bhuapur,Delduar,Dhanbari,Ghatail,Gopalpur,Kalihati,Madhupur,Mirzapur,Nagarpur,Sakhipur,Tangail Sadar",
+Khulna:"Bagerhat:Bagerhat Sadar,Chitalmari,Fakirhat,Kachua,Mollahat,Mongla,Morrelganj,Rampal,Sarankhola;Chuadanga:Alamdanga,Chuadanga Sadar,Damurhuda,Jibannagar;Jashore:Abhaynagar,Bagherpara,Chaugachha,Jashore Sadar,Jhikargachha,Keshabpur,Manirampur,Sharsha;Jhenaidah:Harinakunda,Jhenaidah Sadar,Kaliganj,Kotchandpur,Maheshpur,Shailkupa;Khulna:Batiaghata,Dacope,Dighalia,Dumuria,Koyra,Paikgachha,Phultala,Rupsha,Terokhada,Khalishpur,Sonadanga,Daulatpur;Kushtia:Bheramara,Daulatpur,Khoksa,Kumarkhali,Kushtia Sadar,Mirpur;Magura:Magura Sadar,Mohammadpur,Shalikha,Sreepur;Meherpur:Gangni,Meherpur Sadar,Mujibnagar;Narail:Kalia,Lohagara,Narail Sadar;Satkhira:Assasuni,Debhata,Kalaroa,Kaliganj,Satkhira Sadar,Shyamnagar,Tala",
+Mymensingh:"Jamalpur:Bakshiganj,Dewanganj,Islampur,Jamalpur Sadar,Madarganj,Melandaha,Sarishabari;Mymensingh:Bhaluka,Dhobaura,Fulbaria,Gafargaon,Gauripur,Haluaghat,Ishwarganj,Muktagachha,Mymensingh Sadar,Nandail,Phulpur,Tarakanda,Trishal;Netrokona:Atpara,Barhatta,Durgapur,Kalmakanda,Kendua,Khaliajuri,Madan,Mohanganj,Netrokona Sadar,Purbadhala;Sherpur:Jhenaigati,Nakla,Nalitabari,Sherpur Sadar,Sreebardi",
+Rajshahi:"Bogura:Adamdighi,Bogura Sadar,Dhunat,Dhupchanchia,Gabtali,Kahaloo,Nandigram,Sariakandi,Shajahanpur,Sherpur,Shibganj,Sonatala;Chapainawabganj:Bholahat,Chapainawabganj Sadar,Gomastapur,Nachole,Shibganj;Joypurhat:Akkelpur,Joypurhat Sadar,Kalai,Khetlal,Panchbibi;Naogaon:Atrai,Badalgachhi,Dhamoirhat,Manda,Mohadevpur,Naogaon Sadar,Niamatpur,Patnitala,Porsha,Raninagar,Sapahar;Natore:Bagatipara,Baraigram,Gurudaspur,Lalpur,Naldanga,Natore Sadar,Singra;Pabna:Atgharia,Bera,Bhangura,Chatmohar,Faridpur,Ishwardi,Pabna Sadar,Santhia,Sujanagar;Rajshahi:Bagha,Bagmara,Charghat,Durgapur,Godagari,Mohanpur,Paba,Puthia,Tanore,Boalia,Motihar;Sirajganj:Belkuchi,Chauhali,Kamarkhanda,Kazipur,Raiganj,Shahjadpur,Sirajganj Sadar,Tarash,Ullahpara",
+Rangpur:"Dinajpur:Birampur,Birganj,Biral,Bochaganj,Chirirbandar,Dinajpur Sadar,Phulbari,Ghoraghat,Hakimpur,Kaharole,Khansama,Nawabganj,Parbatipur;Gaibandha:Fulchhari,Gaibandha Sadar,Gobindaganj,Palashbari,Sadullapur,Saghata,Sundarganj;Kurigram:Bhurungamari,Char Rajibpur,Chilmari,Phulbari,Kurigram Sadar,Nageshwari,Rajarhat,Raomari,Ulipur;Lalmonirhat:Aditmari,Hatibandha,Kaliganj,Lalmonirhat Sadar,Patgram;Nilphamari:Dimla,Domar,Jaldhaka,Kishoreganj,Nilphamari Sadar,Saidpur;Panchagarh:Atwari,Boda,Debiganj,Panchagarh Sadar,Tetulia;Rangpur:Badarganj,Gangachara,Kaunia,Mithapukur,Pirgachha,Pirganj,Rangpur Sadar,Taraganj;Thakurgaon:Baliadangi,Haripur,Pirganj,Ranisankail,Thakurgaon Sadar",
+Sylhet:"Habiganj:Ajmiriganj,Bahubal,Baniachong,Chunarughat,Habiganj Sadar,Lakhai,Madhabpur,Nabiganj,Shayestaganj;Moulvibazar:Barlekha,Juri,Kamalganj,Kulaura,Moulvibazar Sadar,Rajnagar,Sreemangal;Sunamganj:Bishwambarpur,Chhatak,Derai,Dharampasha,Dowarabazar,Jagannathpur,Jamalganj,Madhyanagar,Sullah,Shantiganj,Sunamganj Sadar,Tahirpur;Sylhet:Balaganj,Beanibazar,Bishwanath,Companiganj,Dakshin Surma,Fenchuganj,Golapganj,Gowainghat,Jaintiapur,Kanaighat,Osmani Nagar,Sylhet Sadar,Zakiganj"};
+const tree={};for(const d in BD){tree[d]={};BD[d].split(";").forEach(x=>{const [n,u]=x.split(":");tree[d][n]=u.split(",").sort()})}
+const ALIAS={chittagong:"chattogram",comilla:"cumilla",barisal:"barishal",jessore:"jashore",bogra:"bogura"};
+const norm=v=>{const k=String(v||"").toLowerCase().replace(/\s+(district|division|upazila)$/,"").trim();return ALIAS[k]||k};
+const find=(list,v)=>list.find(x=>norm(x)===norm(v))||"";
+const opts=(list,cur,first)=>`<option value="">${first}</option>`+list.map(x=>`<option value="${esc(x)}"${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+
+function openLocation(){
+  const p=readAamoraPlace(),countries=(window.AAMORA_GEO&&AAMORA_GEO.countries)||["Bangladesh"];
+  const cur=find(countries,p.country)||p.country||"Bangladesh";
+  const s=sheet(`<h3>📍 Location</h3><label>Country</label><select id="locC">${opts(countries,cur,"Select country")}</select><div id="locBox"></div><button type="button" class="go alt" id="locGps">বর্তমান location দিয়ে বসান</button><button type="button" class="go" id="locSave">Save</button><p class="mut" id="locNote"></p>`);
+  const el=q=>s.querySelector(q);
+  function fields(pl){
+    const box=el("#locBox");
+    if(el("#locC").value!=="Bangladesh"){
+      box.innerHTML=`<label>State / Division</label><input id="locD" value="${esc(pl.division||"")}"><label>District / City</label><input id="locZ" value="${esc(pl.district||"")}">`;return}
+    let div=find(Object.keys(tree),pl.division),dist="";
+    for(const d in tree){const f=find(Object.keys(tree[d]),pl.district);if(f){dist=f;div=d;break}}
+    box.innerHTML=`<label>Division</label><select id="locD"></select><label>District</label><select id="locZ"></select><label>Upazila / Thana</label><select id="locU"></select>`;
+    el("#locD").innerHTML=opts(Object.keys(tree),div,"Select division");
+    const up=sel=>{const list=(tree[el("#locD").value]||{})[el("#locZ").value]||[];el("#locU").innerHTML=opts(list,find(list,sel),"Select upazila / thana")};
+    const ds=(sel,u)=>{el("#locZ").innerHTML=opts(Object.keys(tree[el("#locD").value]||{}).sort(),sel,"Select district");up(u)};
+    ds(dist,pl.upazila);
+    el("#locD").onchange=()=>ds("","");el("#locZ").onchange=()=>up("");
+  }
+  fields(p);
+  el("#locC").onchange=()=>fields({});
+  el("#locGps").onclick=async()=>{const note=el("#locNote");note.textContent="Location খোঁজা হচ্ছে…";
+    try{const parts=String(await getPlace()).split(",").map(x=>x.trim()).filter(Boolean),c=find(countries,parts.pop());
+      if(!c)throw new Error("not found");
+      el("#locC").value=c;fields({country:c,division:parts.pop(),district:parts.join(", ")});
+      note.textContent="মিলিয়ে দেখে upazila বেছে Save করুন।";
+    }catch(_){note.textContent="Location পাওয়া যায়নি। নিজে বেছে নিন।"}};
+  el("#locSave").onclick=async()=>{
+    const country=el("#locC").value,division=el("#locD").value.trim(),district=el("#locZ").value.trim(),upazila=el("#locU")?el("#locU").value:"";
+    if(!country||!district)return toast("Country ও district দিন");
+    const b=el("#locSave");b.disabled=true;
+    const {error}=await sb.from("profiles").update({country,region:division||null,city:district,location:[district,division,country].filter(Boolean).join(", "),location_source:"manual",location_updated_at:new Date().toISOString()}).eq("id",me.id);
+    if(error){b.disabled=false;return toast(error.message)}
+    try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division,district,upazila,detected:[upazila,district,division,country].filter(Boolean).join(", "),source:"manual"}))}catch(_){b.disabled=false;return toast("এই ফোনে save করা যায়নি")}
+    toast("Location save হয়েছে ✅");setTimeout(()=>location.reload(),700);
+  };
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-open-location]"))openLocation()});
 })();
 </script>
 </body>

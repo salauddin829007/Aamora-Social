@@ -338,6 +338,7 @@ jobs:
           print("MainActivity written for", pkg)
           PY
           ls -la android/app/src/main/res/raw
+          if [ -f android/app/google-services.json ]; then python3 call_setup.py; fi
       - name: Remember downloaded Gradle files (fewer downloads next time)
         uses: actions/cache@v4
         with:

@@ -2892,6 +2892,7 @@ function paintFeed(v,data,shared){
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
  if(!shared)setTimeout(()=>feedScopeTrending().catch(()=>{}),0);
+  if(!shared)setTimeout(()=>feedScopeCreators().catch(()=>{}),80);
  if(!shared)injectAds(v);
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
@@ -4657,6 +4658,39 @@ async function feedScopeTrending(){
   row.innerHTML=tags.map(([tag,n])=>'<button type="button" class="tchip" data-feed-tag="'+esc(tag)+'">'+esc(tag)+' <small>'+n+'</small></button>').join("");
   row.querySelectorAll("[data-feed-tag]").forEach(btn=>btn.onclick=()=>{searchSheet();setTimeout(()=>{const input=document.querySelector(".sheet #sq"),tab=document.querySelector('.sheet [data-sk="tags"]');if(tab)tab.click();if(input){input.value=btn.dataset.feedTag.replace(/^#/,"");input.dispatchEvent(new Event("input",{bubbles:true}))}},40)});
  }catch(e){console.warn("feed trends",e);wrap.remove()}
+}
+/* --- scope-aware creator discovery --- */
+async function feedScopeCreators(){
+ const box=document.querySelector("#view .stories-shell");
+ if(!box||document.getElementById("feed-scope-creators"))return;
+ const scope=typeof aamoraFeedScope==="string"?aamoraFeedScope:"world";
+ const place=readAamoraPlace();
+ const bn=window.AAMORA_I18N&&AAMORA_I18N.wanted()==="bn";
+ const title=scope==="local"?(bn?"আপনার এলাকার ক্রিয়েটর":"Creators near you"):scope==="country"?(bn?"দেশের জনপ্রিয় ক্রিয়েটর":"Popular creators in "+(place.country||"your country")):(bn?"বিশ্বজুড়ে ক্রিয়েটর":"Creators around the world");
+ const wrap=document.createElement("section");
+ wrap.id="feed-scope-creators";wrap.className="trend";wrap.style.margin="8px 12px";
+ wrap.innerHTML="<b>✦ "+esc(title)+"</b><div class=\"creator-discovery-row\" style=\"display:flex;gap:10px;overflow-x:auto;padding:10px 0 4px\"><span class=\"mut\">"+(bn?"লোড হচ্ছে…":"Loading…")+"</span></div>";
+ box.insertAdjacentElement("afterend",wrap);
+ try{
+  let ids=null;if(scope!=="world")ids=await getAamoraScopeIds(scope);
+  let posts=sb.from("posts").select("user_id").eq("visibility","public").eq("archived",false).gt("created_at",new Date(Date.now()-30*864e5).toISOString()).order("created_at",{ascending:false}).limit(1000);
+  if(ids!==null)posts=ids.length?posts.in("user_id",ids):null;
+  const pr=posts?await posts:{data:[],error:null};if(pr.error)throw pr.error;
+  const postCounts=new Map();(pr.data||[]).forEach(x=>{if(x.user_id)postCounts.set(x.user_id,(postCounts.get(x.user_id)||0)+1)});
+  const userIds=[...postCounts.keys()].slice(0,100);
+  if(!userIds.length){wrap.remove();return}
+  const [people,followers]=await Promise.all([
+   sb.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id",userIds).limit(100),
+   sb.from("follows").select("following").in("following",userIds).limit(10000)
+  ]);
+  if(people.error)throw people.error;if(followers.error)throw followers.error;
+  const followerCounts=new Map();(followers.data||[]).forEach(x=>followerCounts.set(x.following,(followerCounts.get(x.following)||0)+1));
+  const creators=(people.data||[]).filter(x=>x.id!==me.id).sort((a,b)=>(followerCounts.get(b.id)||0)-(followerCounts.get(a.id)||0)||(postCounts.get(b.id)||0)-(postCounts.get(a.id)||0)).slice(0,8);
+  if(!creators.length){wrap.remove();return}
+  const row=wrap.querySelector(".creator-discovery-row");
+  row.innerHTML=creators.map(p=>'<button type="button" data-scope-creator="'+esc(p.id)+'" style="flex:none;width:116px;padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:var(--chip);text-align:center">'+av(p)+'<b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;font-size:12px">'+esc(p.full_name||p.username||"AAMORA user")+(p.is_verified?" ✓":"")+'</b><small style="color:var(--mute)">'+(followerCounts.get(p.id)||0).toLocaleString()+' '+(bn?"ফলোয়ার":"followers")+'</small></button>').join("");
+  row.querySelectorAll("[data-scope-creator]").forEach(b=>b.onclick=()=>profile(b.dataset.scopeCreator));
+ }catch(e){console.warn("scope creators",e);wrap.remove()}
 }
 async function addTrending(){
   const sq=document.querySelector(".sheet #sq");if(!sq||document.getElementById("trend"))return;

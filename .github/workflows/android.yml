@@ -20,7 +20,7 @@ jobs:
       - name: Collect web files
         run: |
           mkdir -p www
-          cp index.html live.js supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png www/
+          cp offline.html index.html live.js supabase.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png www/
           cp live-hub.js face-verify.js i18n-*.js www/
           cp creator.jpg www/ 2>/dev/null || echo "creator.jpg not found, skipping"
       - name: Create Android project

@@ -2891,6 +2891,7 @@ function paintFeed(v,data,shared){
  const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
+ if(!shared)setTimeout(()=>feedScopeTrending().catch(()=>{}),0);
  if(!shared)injectAds(v);
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
@@ -4638,6 +4639,24 @@ async function trendingTags(){
   const {data}=await sb.from("posts").select("caption").eq("visibility","public").gt("created_at",since).order("created_at",{ascending:false}).limit(400);
   const m=new Map();(data||[]).forEach(p=>{new Set((String(p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu))||[]).forEach(t=>m.set(t,(m.get(t)||0)+1))});
   return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
+}
+async function feedScopeTrending(){
+ const box=document.querySelector("#view .stories-shell");if(!box||document.getElementById("feed-scope-trending"))return;
+ const scope=typeof aamoraFeedScope==="string"?aamoraFeedScope:"world";
+ const place=readAamoraPlace(),label=scope==="local"?"Trending near you":scope==="country"?"Trending in "+(place.country||"your country"):"Worldwide trending";
+ const wrap=document.createElement("section");wrap.id="feed-scope-trending";wrap.className="trend";wrap.style.margin="8px 12px";wrap.innerHTML="<b>🔥 "+esc(label)+"</b><div class=\"trow\"><span class=\"mut\">Loading…</span></div>";
+ box.insertAdjacentElement("afterend",wrap);
+ try{
+  let ids=null;if(scope!=="world")ids=await getAamoraScopeIds(scope);
+  let q=sb.from("posts").select("caption,user_id").eq("visibility","public").eq("archived",false).gt("created_at",new Date(Date.now()-7*864e5).toISOString()).order("created_at",{ascending:false}).limit(500);
+  if(ids!==null)q=ids.length?q.in("user_id",ids):null;
+  const result=q?await q:{data:[],error:null};if(result.error)throw result.error;
+  const counts=new Map();(result.data||[]).forEach(p=>{for(const tag of new Set((String(p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu))||[]))counts.set(tag,(counts.get(tag)||0)+1)});
+  const tags=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),row=wrap.querySelector(".trow");
+  if(!tags.length){wrap.remove();return}
+  row.innerHTML=tags.map(([tag,n])=>'<button type="button" class="tchip" data-feed-tag="'+esc(tag)+'">'+esc(tag)+' <small>'+n+'</small></button>').join("");
+  row.querySelectorAll("[data-feed-tag]").forEach(btn=>btn.onclick=()=>{searchSheet();setTimeout(()=>{const input=document.querySelector(".sheet #sq"),tab=document.querySelector('.sheet [data-sk="tags"]');if(tab)tab.click();if(input){input.value=btn.dataset.feedTag.replace(/^#/,"");input.dispatchEvent(new Event("input",{bubbles:true}))}},40)});
+ }catch(e){console.warn("feed trends",e);wrap.remove()}
 }
 async function addTrending(){
   const sq=document.querySelector(".sheet #sq");if(!sq||document.getElementById("trend"))return;

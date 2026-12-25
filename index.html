@@ -5489,29 +5489,32 @@ document.addEventListener("click",e=>{
 <script>
 /* ---------- Mohalla card: blood / lost-found / rent / tuition by area (added module) ---------- */
 (function(){
+const MEN={"রক্ত":"Blood","হারানো-পাওয়া":"Lost & found","বাড়ি ভাড়া":"House rent","টিউশন":"Tuition","কাজের লোক":"Helpers","চাকরি":"Jobs","লোডশেডিং":"Power cuts","হারিয়েছে":"Lost","পাওয়া গেছে":"Found","ভাড়া দেওয়া হবে":"For rent","ভাড়া চাই":"Looking to rent","টিউটর চাই":"Need a tutor","পড়াতে চাই":"Want to teach","কাজের লোক চাই":"Need a helper","আমি কাজ করি":"I offer work","লোক নিয়োগ":"Hiring","চাকরি চাই":"Looking for a job","কারেন্ট নেই":"Power is out","কারেন্ট এসেছে":"Power is back","চাই":"Wanted","দেওয়া হবে":"Offered","এইমাত্র":"Just now","মিনিট আগে":"min ago","ঘণ্টা আগে":"h ago","দিন আগে":"days ago","মহল্লা":"Mohalla","কার্ড":"Card","আমি রক্ত দিতে চাই":"I want to donate blood","দেশ":"Country","শহর":"City","জেলা":"District","এলাকা":"Area","অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।":"Never send money in advance to strangers. A card is hidden for now after 3 separate reports. Do not treat information as verified until an admin checks it.","এই feature এখনো চালু হয়নি":"This feature is not available yet","রক্তদাতা":"Blood donor","আপনার শহরে মিলবে এমন রক্ত লাগলে notification পাবেন। আপনার নম্বর কাউকে দেখানো হবে না। বয়স ১৮ বা বেশি হলেই চালু করুন।":"Get a notification when matching blood is needed in your city. Your number is not shown to anyone. Turn on only if you are 18 or older.","চালু করুন":"Turn on","বন্ধ করুন":"Turn off","আগে আপনার দেশ ও শহর Save করুন":"Save your country and city first","রক্তদাতা হিসেবে চালু হলো ✅":"You are now a blood donor ✅","বন্ধ করা হলো":"Turned off","আমার কার্ড":"My cards","লোড হচ্ছে…":"Loading…","লোড করা যায়নি":"Could not load","আপনি এখনো কোনো কার্ড দেননি।":"You have not posted a card yet.","দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":": no open Mohalla cards yet.","এই ফিল্টারে এখনো কোনো কার্ড নেই।":"No cards for this filter yet.","প্রথম কার্ডটি আপনিই দিন।":"Post the first one.","মহল্লা কার্ড দিন":"Post a Mohalla card","আরও দেখুন":"See more","হয়ে গেছে":"Done","রিপোর্টে সাময়িকভাবে লুকানো":"Hidden for now after reports","মেয়াদ শেষ":"Expired","মাস":"month","মেসেজ":"Message","কল":"Call","মুছুন":"Delete","রিপোর্ট":"Report","মেসেজ খোলা যায়নি":"Could not open messages","আপডেট করা যায়নি":"Could not update","ধন্যবাদ! কার্ডটি বন্ধ করা হয়েছে":"Thanks! The card is closed","কার্ডটি মুছে ফেলবেন?":"Delete this card?","মোছা যায়নি":"Could not delete","মুছে ফেলা হয়েছে":"Deleted","রিপোর্ট করুন":"Report","ভুয়া বা প্রতারণা":"Fake or scam","স্প্যাম বা বিজ্ঞাপন":"Spam or advertising","অনুপযুক্ত কথা":"Inappropriate content","ইতিমধ্যে হয়ে গেছে":"Already done","আপনি আগেই রিপোর্ট করেছেন":"You already reported this","নিজের কার্ড রিপোর্ট করা যাবে না":"You cannot report your own card","রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ":"Report sent. Thank you","কিসের কার্ড?":"What kind of card?","রক্তের গ্রুপ":"Blood group","যেমন: ১২০০০":"e.g. 12000","বিস্তারিত (ঐচ্ছিক)":"Details (optional)","ফোন নম্বর (ঐচ্ছিক)":"Phone number (optional)","নম্বর দিলে অ্যাপের সবাই দেখতে পাবে। না চাইলে ফাঁকা রাখুন, মেসেজে যোগাযোগ করা যাবে।":"Everyone on the app can see this number. Leave it empty to be contacted by message.","কার্ড দিন":"Post card","কোনটি?":"Which one?","এখন অবস্থা কী?":"What is the status now?","কী চান?":"What do you need?","কী হারিয়েছে / পেয়েছেন?":"What was lost or found?","যেমন: কালো ওয়ালেট":"e.g. black wallet","কী ভাড়া?":"What is for rent?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম":"e.g. 2-bedroom flat, seat, room","কোন কাজ?":"What work?","যেমন: ইলেকট্রিশিয়ান, প্লাম্বার":"e.g. electrician, plumber","কোন পদ / কাজ?":"Which role or job?","যেমন: দোকানের সেলসম্যান":"e.g. shop salesperson","ক্লাস ও বিষয়":"Class and subject","যেমন: ক্লাস ৮ · গণিত":"e.g. Class 8 · Maths","হাসপাতাল / কোথায় লাগবে":"Hospital / where it is needed","কোথায়, কখন?":"Where and when?","ঠিকানা / ল্যান্ডমার্ক":"Address / landmark","দোকান / অফিসের নাম":"Shop / office name","ঐচ্ছিক)":"optional)","ভাড়া (টাকা / মাস)":"Rent (per month)","বেতন (টাকা / মাস)":"Pay (per month)","মজুরি (টাকা)":"Wage","রক্তের গ্রুপ বেছে নিন":"Choose a blood group","রক্ত লাগবে":"blood needed","কী সেটা অন্তত ৩ অক্ষরে লিখুন":"Describe it in at least 3 characters","দেশের নাম লিখুন":"Enter the country","শহর বা জেলার নাম লিখুন":"Enter the city or district","এলাকার নাম লিখুন":"Enter the area","ফোন নম্বর ঠিক নয়":"The phone number is not valid","টাকার পরিমাণ ঠিক নয়":"The amount is not valid","পাঠানো হচ্ছে…":"Sending…","কার্ড দেওয়া হয়েছে ✅":"Card posted ✅","পাঠানো যায়নি":"Could not send","দের alert গেছে ✅":" donors alerted ✅","কাছাকাছি কোনো donor-এর phone পাওয়া যায়নি":"No nearby donor phone found","মহল্লা কার্ড · Mohalla":"Mohalla cards","রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি, লোডশেডিং — আপনার এলাকার জন্য":"Blood, lost & found, rent, tuition, helpers, jobs, power cuts for your area","সব দেখুন ›":"See all ›","দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":": no open Mohalla cards yet."};
+const isBn=()=>{try{const c=localStorage.getItem("aamora-feature-language");if(c&&c!=="auto")return c==="bn";const p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}");return p.country==="Bangladesh"||String(navigator.language||"").toLowerCase().startsWith("bn")}catch(_){return false}};
+const M=s=>isBn()?s:String(s).replace(/[\u0980-\u09ff][^"'`<>${}]*/g,r=>{const k=r.trim();return MEN[k]===undefined?r:r.replace(k,()=>MEN[k])});
 "use strict";
 const q=s=>document.querySelector(s);
 const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const BND="০১২৩৪৫৬৭৮৯";
-const BN=n=>String(n).replace(/\d/g,d=>BND[d]);
+const BN=n=>!isBn()?String(n):String(n).replace(/\d/g,d=>BND[d]);
 const EN=s=>String(s).replace(/[০-৯]/g,d=>BND.indexOf(d));
 const KINDS={
- blood:{e:"🩸",n:"রক্ত",c:"#ef4444"},
- lost_found:{e:"🔎",n:"হারানো-পাওয়া",c:"#f59e0b"},
- rent:{e:"🏠",n:"বাড়ি ভাড়া",c:"#0ea5e9"},
- tuition:{e:"📚",n:"টিউশন",c:"#10b981"},
- helper:{e:"🛠️",n:"কাজের লোক",c:"#8b5cf6"},
- job:{e:"💼",n:"চাকরি",c:"#ec4899"},
- power:{e:"⚡",n:"লোডশেডিং",c:"#eab308"}};
+ blood:{e:"🩸",n:M("রক্ত"),c:"#ef4444"},
+ lost_found:{e:"🔎",n:M("হারানো-পাওয়া"),c:"#f59e0b"},
+ rent:{e:"🏠",n:M("বাড়ি ভাড়া"),c:"#0ea5e9"},
+ tuition:{e:"📚",n:M("টিউশন"),c:"#10b981"},
+ helper:{e:"🛠️",n:M("কাজের লোক"),c:"#8b5cf6"},
+ job:{e:"💼",n:M("চাকরি"),c:"#ec4899"},
+ power:{e:"⚡",n:M("লোডশেডিং"),c:"#eab308"}};
 const SUB={
- lost_found:[["lost","হারিয়েছে"],["found","পাওয়া গেছে"]],
- rent:[["offer","ভাড়া দেওয়া হবে"],["need","ভাড়া চাই"]],
- tuition:[["need","টিউটর চাই"],["offer","পড়াতে চাই"]],
- helper:[["need","কাজের লোক চাই"],["offer","আমি কাজ করি"]],
- job:[["offer","লোক নিয়োগ"],["need","চাকরি চাই"]],
- power:[["need","কারেন্ট নেই"],["offer","কারেন্ট এসেছে"]]};
-const SUBN={lost:"হারিয়েছে",found:"পাওয়া গেছে",need:"চাই",offer:"দেওয়া হবে"};
-const SUBN_BY={rent:{need:"ভাড়া চাই",offer:"ভাড়া দেওয়া হবে"},tuition:{need:"টিউটর চাই",offer:"পড়াতে চাই"},helper:{need:"কাজের লোক চাই",offer:"আমি কাজ করি"},job:{offer:"লোক নিয়োগ",need:"চাকরি চাই"},power:{need:"কারেন্ট নেই",offer:"কারেন্ট এসেছে"}};
+ lost_found:[["lost",M("হারিয়েছে")],["found",M("পাওয়া গেছে")]],
+ rent:[["offer",M("ভাড়া দেওয়া হবে")],["need",M("ভাড়া চাই")]],
+ tuition:[["need",M("টিউটর চাই")],["offer",M("পড়াতে চাই")]],
+ helper:[["need",M("কাজের লোক চাই")],["offer",M("আমি কাজ করি")]],
+ job:[["offer",M("লোক নিয়োগ")],["need",M("চাকরি চাই")]],
+ power:[["need",M("কারেন্ট নেই")],["offer",M("কারেন্ট এসেছে")]]};
+const SUBN={lost:M("হারিয়েছে"),found:M("পাওয়া গেছে"),need:M("চাই"),offer:M("দেওয়া হবে")};
+const SUBN_BY={rent:{need:M("ভাড়া চাই"),offer:M("ভাড়া দেওয়া হবে")},tuition:{need:M("টিউটর চাই"),offer:M("পড়াতে চাই")},helper:{need:M("কাজের লোক চাই"),offer:M("আমি কাজ করি")},job:{offer:M("লোক নিয়োগ"),need:M("চাকরি চাই")},power:{need:M("কারেন্ট নেই"),offer:M("কারেন্ট এসেছে")}};
 const BG=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
 const DIST=("Dhaka ঢাকা|Gazipur গাজীপুর|Narayanganj নারায়ণগঞ্জ|Narsingdi নরসিংদী|Munshiganj মুন্সীগঞ্জ|Manikganj মানিকগঞ্জ|Tangail টাঙ্গাইল|Kishoreganj কিশোরগঞ্জ|Faridpur ফরিদপুর|Madaripur মাদারীপুর|Shariatpur শরীয়তপুর|Rajbari রাজবাড়ী|Gopalganj গোপালগঞ্জ|"+
  "Chattogram চট্টগ্রাম|Cox's_Bazar কক্সবাজার|Cumilla কুমিল্লা|Brahmanbaria ব্রাহ্মণবাড়িয়া|Chandpur চাঁদপুর|Lakshmipur লক্ষ্মীপুর|Noakhali নোয়াখালী|Feni ফেনী|Khagrachhari খাগড়াছড়ি|Rangamati রাঙামাটি|Bandarban বান্দরবান|"+
@@ -5526,7 +5529,7 @@ const DKEY="aamora-moh-dist";
 const getDist=()=>{try{return localStorage.getItem(DKEY)||""}catch(_){return""}};
 const setDist=v=>{try{localStorage.setItem(DKEY,v)}catch(_){}};
 const distOpts=(sel,first)=>(first?`<option value="">${E(first)}</option>`:"")+DIST.map(d=>`<option value="${E(d[0])}"${d[0]===sel?" selected":""}>${E(d[1])} · ${E(d[0])}</option>`).join("");
-const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?"এইমাত্র":s<3600?BN(Math.floor(s/60))+" মিনিট আগে":s<86400?BN(Math.floor(s/3600))+" ঘণ্টা আগে":BN(Math.floor(s/86400))+" দিন আগে"};
+const ago=t=>{const s=(Date.now()-new Date(t))/1e3;return s<60?M("এইমাত্র"):s<3600?BN(Math.floor(s/60))+M(" মিনিট আগে"):s<86400?BN(Math.floor(s/3600))+M(" ঘণ্টা আগে"):BN(Math.floor(s/86400))+M(" দিন আগে")};
 const taka=n=>"৳"+BN(Number(n).toLocaleString("en-IN"));
 const missing=err=>!!err&&(err.code==="42P01"||err.code==="PGRST205"||/does not exist|schema cache|Could not find the table/i.test(err.message||""));
 const MISSING_MSG="মহল্লা এখনো চালু হয়নি — Supabase-এ 20261222_mohalla.sql চালাতে হবে";
@@ -5587,13 +5590,13 @@ async function mohallaView(opts){
  const sc=typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
  Object.assign(S,{kind:"",country:sc==="world"?"":worldSaved.country||"",dist:sc==="local"?worldSaved.district||"":"",area:"",bg:"",mine:false,page:0,shown:0},opts||{});
  v.innerHTML=`<div class="moh">
-  <div class="moh-head"><button type="button" aria-label="Back" id="mohBack">←</button><h2>📍 মহল্লা</h2><button type="button" class="moh-new" id="mohNew">+ কার্ড</button></div>
-  <button type="button" class="go alt" id="mohDonor" style="margin:6px 0 10px">🩸 আমি রক্ত দিতে চাই</button>
+  <div class="moh-head"><button type="button" aria-label="Back" id="mohBack">←</button><h2>📍 ${M("মহল্লা")}</h2><button type="button" class="moh-new" id="mohNew">+ ${M("কার্ড")}</button></div>
+  <button type="button" class="go alt" id="mohDonor" style="margin:6px 0 10px">🩸 ${M("আমি রক্ত দিতে চাই")}</button>
    <div class="moh-chips" id="mohKinds"></div>
   <div class="moh-chips bg" id="mohBg" hidden></div>
-  <div class="moh-filters"><input id="mohCountry" list="aamora-countries" type="search" aria-label="দেশ" placeholder="Country / দেশ" value="${E(S.country||"")}"><input id="mohDist" type="search" aria-label="শহর" placeholder="City / জেলা" value="${E(S.dist||"")}"><input id="mohArea" type="search" placeholder="Area / এলাকা" value="${E(S.area)}"></div>
+  <div class="moh-filters"><input id="mohCountry" list="aamora-countries" type="search" aria-label="${M("দেশ")}" placeholder="Country / ${M("দেশ")}" value="${E(S.country||"")}"><input id="mohDist" type="search" aria-label="${M("শহর")}" placeholder="City / ${M("জেলা")}" value="${E(S.dist||"")}"><input id="mohArea" type="search" placeholder="Area / ${M("এলাকা")}" value="${E(S.area)}"></div>
   <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
-  <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।</p></div>`;
+  <p class="moh-note">⚠️ ${M("অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।")}</p></div>`;
  paintChips();
  q("#mohBack").onclick=()=>go("home");
  q("#mohDonor").onclick=donorSheet;
@@ -5611,17 +5614,17 @@ async function mohallaView(opts){
 }
 async function donorSheet(){
  const {data,error}=await sb.from("blood_donors").select("blood_group").eq("user_id",me.id).maybeSingle();
- if(error)return toast("এই feature এখনো চালু হয়নি");
- const s=sheet(`<h3>🩸 রক্তদাতা</h3><p class="setting-note">আপনার শহরে মিলবে এমন রক্ত লাগলে notification পাবেন। আপনার নম্বর কাউকে দেখানো হবে না। বয়স ১৮ বা বেশি হলেই চালু করুন।</p><select id="dnGroup">${BG.map(g=>`<option ${data&&data.blood_group===g?"selected":""}>${g}</option>`).join("")}</select><button type="button" class="go" id="dnOn">${data?"Save":"চালু করুন"}</button>${data?'<button type="button" class="go alt" id="dnOff">বন্ধ করুন</button>':""}`);
- s.querySelector("#dnOn").onclick=async()=>{const p=readAamoraPlace();if(!p.country||!(p.district||p.city)){s.remove();toast("আগে আপনার দেশ ও শহর Save করুন");return worldHub()}
+ if(error)return toast(M("এই feature এখনো চালু হয়নি"));
+ const s=sheet(`<h3>🩸 ${M("রক্তদাতা")}</h3><p class="setting-note">${M("আপনার শহরে মিলবে এমন রক্ত লাগলে notification পাবেন। আপনার নম্বর কাউকে দেখানো হবে না। বয়স ১৮ বা বেশি হলেই চালু করুন।")}</p><select id="dnGroup">${BG.map(g=>`<option ${data&&data.blood_group===g?"selected":""}>${g}</option>`).join("")}</select><button type="button" class="go" id="dnOn">${data?"Save":M("চালু করুন")}</button>${data?M('<button type="button" class="go alt" id="dnOff">বন্ধ করুন</button>'):""}`);
+ s.querySelector("#dnOn").onclick=async()=>{const p=readAamoraPlace();if(!p.country||!(p.district||p.city)){s.remove();toast(M("আগে আপনার দেশ ও শহর Save করুন"));return worldHub()}
   const up=await sb.from("profiles").update({country:p.country,city:p.district||p.city}).eq("id",me.id);
   const r=up.error?up:await sb.from("blood_donors").upsert({user_id:me.id,blood_group:s.querySelector("#dnGroup").value,updated_at:new Date().toISOString()});
-  if(r.error)return toast(r.error.message);s.remove();toast("রক্তদাতা হিসেবে চালু হলো ✅")};
- const off=s.querySelector("#dnOff");if(off)off.onclick=async()=>{const r=await sb.from("blood_donors").delete().eq("user_id",me.id);if(r.error)return toast(r.error.message);s.remove();toast("বন্ধ করা হলো")};
+  if(r.error)return toast(r.error.message);s.remove();toast(M("রক্তদাতা হিসেবে চালু হলো ✅"))};
+ const off=s.querySelector("#dnOff");if(off)off.onclick=async()=>{const r=await sb.from("blood_donors").delete().eq("user_id",me.id);if(r.error)return toast(r.error.message);s.remove();toast(M("বন্ধ করা হলো"))};
 }
 function paintChips(){
  const k=q("#mohKinds");if(!k)return;
- k.innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${!S.mine&&S.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")+`<button type="button" data-k="__mine" class="${S.mine?"on":""}">👤 আমার কার্ড</button>`;
+ k.innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${!S.mine&&S.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")+`<button type="button" data-k="__mine" class="${S.mine?"on":""}">👤 ${M("আমার কার্ড")}</button>`;
  q(".moh-filters").hidden=S.mine;
  const b=q("#mohBg");b.hidden=!(S.kind==="blood"&&!S.mine);
  b.innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${S.bg===g?"on":""}">${g}</button>`).join("");
@@ -5629,7 +5632,7 @@ function paintChips(){
 async function load(reset){
  const list=q("#mohList"),more=q("#mohMore");if(!list)return;
  const my=++S.req;
- if(reset){S.page=0;S.shown=0;list.innerHTML='<p class="mut">লোড হচ্ছে…</p>';more.innerHTML=""}
+ if(reset){S.page=0;S.shown=0;list.innerHTML=M('<p class="mut">লোড হচ্ছে…</p>');more.innerHTML=""}
  let qq=sb.from("mohalla_posts").select("id,user_id,kind,subtype,country,region,district,area,place,title,details,amount,blood_group,phone,status,expires_at,created_at,profiles(id,username,full_name,avatar_url)");
  if(S.mine){qq=qq.eq("user_id",me.id)}
  else{
@@ -5644,20 +5647,20 @@ async function load(reset){
  const {data,error}=await qq.order("created_at",{ascending:false}).range(S.page*PAGE,S.page*PAGE+PAGE-1);
  if(my!==S.req||!q("#mohList"))return;
  if(reset)list.innerHTML="";
- if(error){list.innerHTML=`<p class="mut">${E(missing(error)?MISSING_MSG:(error.message||"লোড করা যায়নি"))}</p>`;more.innerHTML="";return}
+ if(error){list.innerHTML=`<p class="mut">${E(missing(error)?MISSING_MSG:(error.message||M("লোড করা যায়নি")))}</p>`;more.innerHTML="";return}
  const rows=data||[];S.shown+=rows.length;
  if(!S.shown){
-  list.innerHTML=`<p class="mut">${S.mine?"আপনি এখনো কোনো কার্ড দেননি।":(S.country?"“"+E(S.country)+"” দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":"এই ফিল্টারে এখনো কোনো কার্ড নেই।")}<br>প্রথম কার্ডটি আপনিই দিন।</p><div style="text-align:center"><button class="go" id="mohEmpty" style="width:auto;padding:12px 22px">+ মহল্লা কার্ড দিন</button></div>`;
+  list.innerHTML=`<p class="mut">${S.mine?M("আপনি এখনো কোনো কার্ড দেননি।"):(S.country?"“"+E(S.country)+M("” দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।"):M("এই ফিল্টারে এখনো কোনো কার্ড নেই।"))}<br>${M("প্রথম কার্ডটি আপনিই দিন।")}</p><div style="text-align:center"><button class="go" id="mohEmpty" style="width:auto;padding:12px 22px">+ ${M("মহল্লা কার্ড দিন")}</button></div>`;
   q("#mohEmpty").onclick=()=>mohallaCreate(S.kind||"");more.innerHTML="";return}
  list.insertAdjacentHTML("beforeend",rows.map(card).join(""));
- more.innerHTML=rows.length===PAGE?'<button class="go alt" style="width:auto;padding:11px 22px;margin:6px 0">আরও দেখুন</button>':"";
+ more.innerHTML=rows.length===PAGE?M('<button class="go alt" style="width:auto;padding:11px 22px;margin:6px 0">আরও দেখুন</button>'):"";
 }
 function card(p){
  const k=KINDS[p.kind]||KINDS.lost_found,own=p.user_id===me.id,pr=p.profiles||{};
  const sub=p.kind==="lost_found"?SUBN[p.subtype]:(SUBN_BY[p.kind]||{})[p.subtype];
  const expired=new Date(p.expires_at)<new Date();
- const state=p.status==="done"?"✅ হয়ে গেছে":p.status==="hidden"?"🚫 রিপোর্টে সাময়িকভাবে লুকানো":(expired?"⌛ মেয়াদ শেষ":"");
- const unit=["rent","tuition","job"].includes(p.kind)?"/মাস":"";
+ const state=p.status==="done"?M("✅ হয়ে গেছে"):p.status==="hidden"?M("🚫 রিপোর্টে সাময়িকভাবে লুকানো"):(expired?M("⌛ মেয়াদ শেষ"):"");
+ const unit=["rent","tuition","job"].includes(p.kind)?M("/মাস"):"";
  const meta=[`<span>📍 <b>${E(p.area)}</b>, ${E(p.district)}${p.region?", "+E(p.region):""}${p.country?", "+E(p.country):""}</span>`,
   p.place?`<span>${p.kind==="blood"?"🏥":"📌"} ${E(p.place)}</span>`:"",
   p.amount!=null?`<span>💰 <b>${taka(p.amount)}</b>${unit}</span>`:""].join("");
@@ -5669,31 +5672,31 @@ function card(p){
   ${p.details?`<p>${E(p.details)}</p>`:""}
   <div class="moh-by">${pr.avatar_url?`<img class="av" loading="lazy" src="${E(pr.avatar_url)}" alt="">`:""}<span>${E(pr.full_name||pr.username||"")}</span></div>
   <div class="moh-act">
-   ${!own&&open?`<button type="button" class="main" data-mact="msg">💬 মেসেজ</button>`:""}
-   ${!own&&open&&p.phone?`<a href="tel:${E(p.phone.replace(/[^0-9+]/g,""))}">📞 কল</a>`:""}
-   ${own&&open?`<button type="button" class="main" data-mact="done">✅ হয়ে গেছে</button>`:""}
-   ${own?`<button type="button" class="quiet" data-mact="del">🗑 মুছুন</button>`:open?`<button type="button" class="quiet" data-mact="report">⚑ রিপোর্ট</button>`:""}
+   ${!own&&open?`<button type="button" class="main" data-mact="msg">💬 ${M("মেসেজ")}</button>`:""}
+   ${!own&&open&&p.phone?`<a href="tel:${E(p.phone.replace(/[^0-9+]/g,""))}">📞 ${M("কল")}</a>`:""}
+   ${own&&open?`<button type="button" class="main" data-mact="done">✅ ${M("হয়ে গেছে")}</button>`:""}
+   ${own?`<button type="button" class="quiet" data-mact="del">🗑 ${M("মুছুন")}</button>`:open?`<button type="button" class="quiet" data-mact="report">⚑ ${M("রিপোর্ট")}</button>`:""}
   </div></article>`;
 }
 async function onAct(e){
  const b=e.target.closest("[data-mact]");if(!b)return;
  const c=b.closest(".moh-card"),id=+c.dataset.id,a=b.dataset.mact;
- if(a==="msg"){notBack();if(typeof openChat==="function")openChat(c.dataset.uid);else toast("মেসেজ খোলা যায়নি");return}
+ if(a==="msg"){notBack();if(typeof openChat==="function")openChat(c.dataset.uid);else toast(M("মেসেজ খোলা যায়নি"));return}
  if(a==="done"){b.disabled=true;
   const {data,error}=await sb.from("mohalla_posts").update({status:"done"}).eq("id",id).select("id");
-  if(error||!data||!data.length){b.disabled=false;return toast(error?error.message:"আপডেট করা যায়নি")}
-  toast("ধন্যবাদ! কার্ডটি বন্ধ করা হয়েছে");if(S.mine)load(true);else c.remove();return}
- if(a==="del"){if(!confirm("কার্ডটি মুছে ফেলবেন?"))return;
+  if(error||!data||!data.length){b.disabled=false;return toast(error?error.message:M("আপডেট করা যায়নি"))}
+  toast(M("ধন্যবাদ! কার্ডটি বন্ধ করা হয়েছে"));if(S.mine)load(true);else c.remove();return}
+ if(a==="del"){if(!confirm(M("কার্ডটি মুছে ফেলবেন?")))return;
   const {data,error}=await sb.from("mohalla_posts").delete().eq("id",id).select("id");
-  if(error||!data||!data.length)return toast(error?error.message:"মোছা যায়নি");
-  c.remove();toast("মুছে ফেলা হয়েছে");return}
+  if(error||!data||!data.length)return toast(error?error.message:M("মোছা যায়নি"));
+  c.remove();toast(M("মুছে ফেলা হয়েছে"));return}
  if(a==="report"){
-  const s=sheet(`<h3 style="margin:0 0 10px">রিপোর্ট করুন</h3>${["ভুয়া বা প্রতারণা","স্প্যাম বা বিজ্ঞাপন","অনুপযুক্ত কথা","ইতিমধ্যে হয়ে গেছে"].map(r=>`<button type="button" class="go alt" data-r="${E(r)}" style="margin-bottom:8px">${r}</button>`).join("")}`);
+  const s=sheet(`<h3 style="margin:0 0 10px">${M("রিপোর্ট করুন")}</h3>${[M("ভুয়া বা প্রতারণা"),M("স্প্যাম বা বিজ্ঞাপন"),M("অনুপযুক্ত কথা"),M("ইতিমধ্যে হয়ে গেছে")].map(r=>`<button type="button" class="go alt" data-r="${E(r)}" style="margin-bottom:8px">${r}</button>`).join("")}`);
   s.onclick=async ev=>{if(ev.target===s)return s.remove();const rb=ev.target.closest("[data-r]");if(!rb)return;
    s.remove();
    const {error}=await sb.from("mohalla_reports").insert({post_id:id,reason:rb.dataset.r});
-   if(error)return toast(error.code==="23505"?"আপনি আগেই রিপোর্ট করেছেন":/নিজের কার্ড|নিজের পোস্ট|report your own/i.test(error.message||"")?"নিজের কার্ড রিপোর্ট করা যাবে না":error.message);
-   toast("রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ");c.style.opacity=".45"};
+   if(error)return toast(error.code==="23505"?M("আপনি আগেই রিপোর্ট করেছেন"):/নিজের কার্ড|নিজের পোস্ট|report your own/i.test(error.message||"")?M("নিজের কার্ড রিপোর্ট করা যাবে না"):error.message);
+   toast(M("রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ"));c.style.opacity=".45"};
  }
 }
 
@@ -5703,37 +5706,37 @@ function mohallaCreate(kind0){
  notBack();clearNav();
  const f={kind:KINDS[kind0]?kind0:"blood",subtype:"",bg:""};
  v.innerHTML=`<div class="moh moh-f">
-  <div class="moh-head"><button type="button" aria-label="Back" id="mfBack">←</button><h2>📍 মহল্লা কার্ড দিন</h2></div>
-  <label>কিসের কার্ড?</label><div class="moh-chips" id="mfKinds"></div>
+  <div class="moh-head"><button type="button" aria-label="Back" id="mfBack">←</button><h2>📍 ${M("মহল্লা কার্ড দিন")}</h2></div>
+  <label>${M("কিসের কার্ড?")}</label><div class="moh-chips" id="mfKinds"></div>
   <div id="mfSubW"><label id="mfSubL"></label><div class="moh-chips" id="mfSub"></div></div>
-  <div id="mfBgW"><label>রক্তের গ্রুপ</label><div class="moh-chips bg" id="mfBg"></div></div>
+  <div id="mfBgW"><label>${M("রক্তের গ্রুপ")}</label><div class="moh-chips bg" id="mfBg"></div></div>
   <div id="mfTitleW"><label id="mfTitleL"></label><input id="mfTitle" maxlength="100"></div>
-  <label>Country / দেশ</label><input id="mfCountry" list="aamora-countries" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").country||"Bangladesh"}catch(_){return "Bangladesh"}})())}" placeholder="Country">
+  <label>Country / ${M("দেশ")}</label><input id="mfCountry" list="aamora-countries" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").country||"Bangladesh"}catch(_){return "Bangladesh"}})())}" placeholder="Country">
   <label>State / Division / Region</label><input id="mfRegion" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").division||""}catch(_){return ""}})())}" placeholder="State / Division / Region">
   <label>City / District</label><input id="mfDist" maxlength="80" value="${E((()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}").district||""}catch(_){return ""}})())}" placeholder="City / District">
   <label>Area / Locality</label><input id="mfArea" maxlength="80" placeholder="Area / Locality">
   <div id="mfPlaceW"><label id="mfPlaceL"></label><input id="mfPlace" maxlength="100"></div>
-  <div id="mfAmtW"><label id="mfAmtL"></label><input id="mfAmt" inputmode="numeric" maxlength="9" placeholder="যেমন: ১২০০০"></div>
-  <label>বিস্তারিত (ঐচ্ছিক)</label><textarea id="mfDet" maxlength="600"></textarea>
-  <label>ফোন নম্বর (ঐচ্ছিক)</label><input id="mfPhone" inputmode="tel" maxlength="20" placeholder="01XXXXXXXXX">
-  <p class="moh-note" style="margin-top:6px">নম্বর দিলে অ্যাপের সবাই দেখতে পাবে। না চাইলে ফাঁকা রাখুন, মেসেজে যোগাযোগ করা যাবে।</p>
-  <button type="button" class="go" id="mfGo">কার্ড দিন</button></div>`;
+  <div id="mfAmtW"><label id="mfAmtL"></label><input id="mfAmt" inputmode="numeric" maxlength="9" placeholder="${M("যেমন: ১২০০০")}"></div>
+  <label>${M("বিস্তারিত (ঐচ্ছিক)")}</label><textarea id="mfDet" maxlength="600"></textarea>
+  <label>${M("ফোন নম্বর (ঐচ্ছিক)")}</label><input id="mfPhone" inputmode="tel" maxlength="20" placeholder="01XXXXXXXXX">
+  <p class="moh-note" style="margin-top:6px">${M("নম্বর দিলে অ্যাপের সবাই দেখতে পাবে। না চাইলে ফাঁকা রাখুন, মেসেজে যোগাযোগ করা যাবে।")}</p>
+  <button type="button" class="go" id="mfGo">${M("কার্ড দিন")}</button></div>`;
  const paint=()=>{
   q("#mfKinds").innerHTML=Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" class="${f.kind===x?"on":""}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("");
   const subs=SUB[f.kind];q("#mfSubW").hidden=!subs;
   if(subs){if(!subs.some(s=>s[0]===f.subtype))f.subtype=subs[0][0];
-   q("#mfSubL").textContent=f.kind==="lost_found"?"কোনটি?":f.kind==="power"?"এখন অবস্থা কী?":"কী চান?";
+   q("#mfSubL").textContent=f.kind==="lost_found"?M("কোনটি?"):f.kind==="power"?M("এখন অবস্থা কী?"):M("কী চান?");
    q("#mfSub").innerHTML=subs.map(s=>`<button type="button" data-s="${s[0]}" class="${f.subtype===s[0]?"on":""}">${s[1]}</button>`).join("")}
   else f.subtype="";
   q("#mfBgW").hidden=f.kind!=="blood";
   q("#mfBg").innerHTML=BG.map(g=>`<button type="button" data-g="${g}" class="${f.bg===g?"on":""}">${g}</button>`).join("");
   q("#mfTitleW").hidden=f.kind==="blood"||f.kind==="power";
-  const L={lost_found:["কী হারিয়েছে / পেয়েছেন?","যেমন: কালো ওয়ালেট"],rent:["কী ভাড়া?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম"],helper:["কোন কাজ?","যেমন: ইলেকট্রিশিয়ান, প্লাম্বার"],job:["কোন পদ / কাজ?","যেমন: দোকানের সেলসম্যান"],tuition:["ক্লাস ও বিষয়","যেমন: ক্লাস ৮ · গণিত"]}[f.kind];
+  const L={lost_found:[M("কী হারিয়েছে / পেয়েছেন?"),M("যেমন: কালো ওয়ালেট")],rent:[M("কী ভাড়া?"),M("যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম")],helper:[M("কোন কাজ?"),M("যেমন: ইলেকট্রিশিয়ান, প্লাম্বার")],job:[M("কোন পদ / কাজ?"),M("যেমন: দোকানের সেলসম্যান")],tuition:[M("ক্লাস ও বিষয়"),M("যেমন: ক্লাস ৮ · গণিত")]}[f.kind];
   if(L){q("#mfTitleL").textContent=L[0];q("#mfTitle").placeholder=L[1]}
-  const PL={blood:"হাসপাতাল / কোথায় লাগবে",lost_found:"কোথায়, কখন?",rent:"ঠিকানা / ল্যান্ডমার্ক",job:"দোকান / অফিসের নাম"}[f.kind];
-  q("#mfPlaceW").hidden=!PL;if(PL){q("#mfPlaceL").textContent=PL+" (ঐচ্ছিক)"}
-  const AL={rent:"ভাড়া (টাকা / মাস)",tuition:"বেতন (টাকা / মাস)",helper:"মজুরি (টাকা)",job:"বেতন (টাকা / মাস)"}[f.kind];
-  q("#mfAmtW").hidden=!AL;if(AL)q("#mfAmtL").textContent=AL+" (ঐচ্ছিক)";
+  const PL={blood:M("হাসপাতাল / কোথায় লাগবে"),lost_found:M("কোথায়, কখন?"),rent:M("ঠিকানা / ল্যান্ডমার্ক"),job:M("দোকান / অফিসের নাম")}[f.kind];
+  q("#mfPlaceW").hidden=!PL;if(PL){q("#mfPlaceL").textContent=PL+M(" (ঐচ্ছিক)")}
+  const AL={rent:M("ভাড়া (টাকা / মাস)"),tuition:M("বেতন (টাকা / মাস)"),helper:M("মজুরি (টাকা)"),job:M("বেতন (টাকা / মাস)")}[f.kind];
+  q("#mfAmtW").hidden=!AL;if(AL)q("#mfAmtL").textContent=AL+M(" (ঐচ্ছিক)");
  };
  paint();
  q("#mfBack").onclick=()=>mohallaView(f.kind?{kind:f.kind}:{});
@@ -5745,23 +5748,23 @@ function mohallaCreate(kind0){
   const phone=EN(q("#mfPhone").value.trim()),place=q("#mfPlace").value.trim();
   const amtRaw=EN(q("#mfAmt").value).replace(/[,\s]/g,"");
   let title=q("#mfTitle").value.trim();
-  if(f.kind==="blood"){if(!f.bg)return toast("রক্তের গ্রুপ বেছে নিন");title=f.bg+" রক্ত লাগবে"}
-  else if(f.kind==="power"){title=f.subtype==="offer"?"কারেন্ট এসেছে":"কারেন্ট নেই"}
-  else if(title.length<3)return toast("কী সেটা অন্তত ৩ অক্ষরে লিখুন");
-  if(!country)return toast("দেশের নাম লিখুন");
-  if(district.length<2)return toast("শহর বা জেলার নাম লিখুন");
-  if(area.length<2)return toast("এলাকার নাম লিখুন");
-  if(phone&&!/^[0-9+ -]{6,20}$/.test(phone))return toast("ফোন নম্বর ঠিক নয়");
-  if(amtRaw&&!/^\d{1,8}$/.test(amtRaw))return toast("টাকার পরিমাণ ঠিক নয়");
+  if(f.kind==="blood"){if(!f.bg)return toast(M("রক্তের গ্রুপ বেছে নিন"));title=f.bg+M(" রক্ত লাগবে")}
+  else if(f.kind==="power"){title=f.subtype==="offer"?M("কারেন্ট এসেছে"):M("কারেন্ট নেই")}
+  else if(title.length<3)return toast(M("কী সেটা অন্তত ৩ অক্ষরে লিখুন"));
+  if(!country)return toast(M("দেশের নাম লিখুন"));
+  if(district.length<2)return toast(M("শহর বা জেলার নাম লিখুন"));
+  if(area.length<2)return toast(M("এলাকার নাম লিখুন"));
+  if(phone&&!/^[0-9+ -]{6,20}$/.test(phone))return toast(M("ফোন নম্বর ঠিক নয়"));
+  if(amtRaw&&!/^\d{1,8}$/.test(amtRaw))return toast(M("টাকার পরিমাণ ঠিক নয়"));
   const row={kind:f.kind,subtype:SUB[f.kind]?f.subtype:null,country,region:region||null,district,area,title,details:det,
    place:place||null,amount:["rent","tuition","helper","job"].includes(f.kind)&&amtRaw?+amtRaw:null,
    blood_group:f.kind==="blood"?f.bg:null,phone:phone||null};
-  const b=q("#mfGo");b.disabled=true;b.textContent="পাঠানো হচ্ছে…";
+  const b=q("#mfGo");b.disabled=true;b.textContent=M("পাঠানো হচ্ছে…");
   const {data:made,error}=await sb.from("mohalla_posts").insert(row).select("id").single();
-  if(error){b.disabled=false;b.textContent="কার্ড দিন";return toast(missing(error)?MISSING_MSG:error.message)}
+  if(error){b.disabled=false;b.textContent=M("কার্ড দিন");return toast(missing(error)?MISSING_MSG:error.message)}
   try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division:region,district,source:"manual"}))}catch(_){}
-  toast("কার্ড দেওয়া হয়েছে ✅");
-  if(row.kind==="blood"&&made)sb.functions.invoke("send-push",{body:{kind:"blood",post_id:made.id}}).then(r=>{if(r.error)toast("Donor alert পাঠানো যায়নি");else toast(r.data&&r.data.sent?"Donor-দের alert গেছে ✅":"কাছাকাছি কোনো donor-এর phone পাওয়া যায়নি")},()=>toast("Donor alert পাঠানো যায়নি"));
+  toast(M("কার্ড দেওয়া হয়েছে ✅"));
+  if(row.kind==="blood"&&made)sb.functions.invoke("send-push",{body:{kind:"blood",post_id:made.id}}).then(r=>{if(r.error)toast(M("Donor alert পাঠানো যায়নি"));else toast(r.data&&r.data.sent?M("Donor-দের alert গেছে ✅"):M("কাছাকাছি কোনো donor-এর phone পাওয়া যায়নি"))},()=>toast(M("Donor alert পাঠানো যায়নি")));
   mohallaView({kind:f.kind,country,dist:district});
  };
 }
@@ -5774,7 +5777,7 @@ if(typeof create==="function"){const _c=create;create=function(kind){
  if(!kind){try{const grid=document.querySelector(".studio-options");
   if(grid&&!grid.querySelector("[data-mohalla]")){
    const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.mohalla="1";b.style.gridColumn="1 / -1";
-   b.innerHTML='<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি, লোডশেডিং — আপনার এলাকার জন্য</small>';
+   b.innerHTML=M('<span>📍</span><b>মহল্লা কার্ড · Mohalla</b><small>রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি, লোডশেডিং — আপনার এলাকার জন্য</small>');
    b.onclick=()=>mohallaCreate("");
    const u=grid.querySelector("[data-utsob]");
    if(u)u.insertAdjacentElement("afterend",b);else grid.insertBefore(b,grid.firstChild);
@@ -5785,7 +5788,7 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":"📍 মহল্লা"}</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;mohallaView({kind:b.dataset.k})};
  anchor.insertAdjacentElement("afterend",sec);
 }

@@ -6091,9 +6091,9 @@ th:{"🌅 আজকের ১০":"🌅 10 เรื่องวันนี้"
 };
 Object.assign(countryLang,{"South Korea":"ko",Vietnam:"vi",Netherlands:"nl",Poland:"pl",Iran:"fa",Afghanistan:"fa",Israel:"he",Tanzania:"sw",Nepal:"ne","Sri Lanka":"si",Ukraine:"uk",Romania:"ro",Greece:"el",Hungary:"hu","Czech Republic":"cs",Sweden:"sv",Norway:"no",Denmark:"da",Finland:"fi",Ethiopia:"am",Somalia:"so",Philippines:"fil"});
 const langs=["en","hi","ja","ar","zh","fr","es","de","pt","ru","tr","id","ms","ur","th"];
-/* Automatic language follows the device/browser preference, never country or IP location. */
-function getLang(){
- const sl=aamoraScopeLang();if(sl)return sl;
+/* Feature language is location-based for Today’s 10 in Local/Country and for Mohalla.
+   The user's App Language remains independent and is used for Worldwide / other app UI. */
+function appLang(){
  const override=localStorage.getItem("aamora-feature-language")||"auto";
  if(override!=="auto")return override;
  try{
@@ -6102,26 +6102,48 @@ function getLang(){
  }catch(_){}
  return "en";
 }
+function countryLanguage(){
+ const p=typeof readAamoraPlace==="function"?readAamoraPlace():{};
+ const G=window.AAMORA_GEO;
+ const country=G&&G.normalizeCountry?G.normalizeCountry(p.country||""):String(p.country||"").trim();
+ return countryLang[country]||"en";
+}
+function getLang(root){
+ const isMohalla=!!(root&&root.matches&&root.matches(".mc,.moh,.moh-f"));
+ const scope=typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
+ if(isMohalla||(root&&root.matches&&root.matches(".dk")&&(scope==="local"||scope==="country")))return countryLanguage();
+ return appLang();
+}
+const originalText=new WeakMap(),originalAttrs=new WeakMap();
 function localize(){
- const lang=getLang(),idx=langs.indexOf(lang);
- if(lang==="bn")return;
  const roots=document.querySelectorAll(".dk,.mc,.moh,.moh-f,#quietgroup");
  roots.forEach(root=>{
+  const lang=getLang(root),idx=langs.indexOf(lang);
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  nodes.forEach(n=>{const raw=n.nodeValue.trim();if(!raw)return;const translated=extra[lang]?.[raw]||dict[raw]?.[idx]||dict[raw]?.[0];if(translated)n.nodeValue=n.nodeValue.replace(raw,translated);});
+  nodes.forEach(n=>{
+   if(!originalText.has(n))originalText.set(n,n.nodeValue);
+   const source=originalText.get(n),raw=source.trim();if(!raw)return;
+   const translated=extra[lang]?.[raw]||dict[raw]?.[idx]||dict[raw]?.[0];
+   if(translated){const next=source.replace(raw,translated);if(n.nodeValue!==next)n.nodeValue=next}
+   else if(n.nodeValue!==source)n.nodeValue=source;
+  });
   root.querySelectorAll("[placeholder],[aria-label],[title],[alt]").forEach(el=>{
-   ["placeholder","aria-label","title","alt"].forEach(attr=>{const key=el.getAttribute(attr);if(!key)return;const translated=extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0];if(translated)el.setAttribute(attr,translated)});
+   ["placeholder","aria-label","title","alt"].forEach(attr=>{
+    const current=el.getAttribute(attr);if(!originalAttrs.has(el))originalAttrs.set(el,{});
+    const attrs=originalAttrs.get(el);if(!(attr in attrs))attrs[attr]=current;
+    const key=attrs[attr];if(!key)return;
+    const translated=extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0];
+    if(translated&&current!==translated)el.setAttribute(attr,translated);
+    else if(!translated&&current!==key)el.setAttribute(attr,key);
+   });
   });
  });
 }
 let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(localize,40)});
-obs.observe(document.body,{childList:true,subtree:true,characterData:true});
-/* Automatic language follows the device/browser preference, not country.
-     Unsupported languages fall back to English; manual feature-language choice still wins. */
- function detect(){try{const prefs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];
-  for(const raw of prefs){const code=String(raw).toLowerCase().split("-")[0];if(["en","bn",...langs.slice(1)].includes(code))return code}
- }catch(_){}return"en"}
+obs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder","aria-label","title","alt"]});
+/* Browser language is only a fallback when App Language is set to Automatic. */
+function detect(){return appLang()}
 window.AamoraFeatureI18n={getLang,refresh:localize,detect};
 document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();

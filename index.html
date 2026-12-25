@@ -1401,7 +1401,7 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
  :root[data-theme="light"] #app{background:linear-gradient(180deg,#f7f9fd,#edf2fa)!important;border-color:var(--line)!important}
  :root[data-theme="light"] .top{background:rgba(255,255,255,.92)!important;border-bottom-color:var(--line)!important}
  :root[data-theme="light"] .nav{background:rgba(255,255,255,.94)!important;border-color:var(--line)!important}
- html body #view:has(.stories-shell) :is(.feed-intro,.stories-shell,.post,#deck-strip,#moh-strip,#mc-shortcut,.sp-box){
+ html body #view:has(.stories-shell) :is(.feed-intro,.stories-shell,.post,#deck-strip,#moh-strip,#mc-shortcut,#news-strip,#capsule-strip,.fest,.sp-box){
   width:min(100%,760px)!important;max-width:760px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
  html body #view:has(.stories-shell) #mc-shortcut{display:flex!important;justify-content:center;margin-top:0!important;margin-bottom:12px!important}
 }
@@ -2872,7 +2872,10 @@ function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
  const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
+ /* keep the home strips across a repaint so they do not blink */
+ const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
+ if(kept.length)v.querySelector(".stories-shell").after(...kept);
  if(!shared)injectAds(v);
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});

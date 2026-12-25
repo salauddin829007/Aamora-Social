@@ -357,14 +357,13 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: {
             token: t.token,
-            notification: { title, body: text },
-            data: { type: kind, from_id: caller },
+            // calls are data-only so the app's own service can open the full-screen call page
+            ...(kind === "call" || kind === "call_end" ? {} : { notification: { title, body: text } }),
+            data: { type: kind, from_id: caller, title, body: text },
             android: {
               priority: "HIGH",
               ttl,
-              notification: kind === "call"
-                ? { channel_id: channel, sound: "ring", tag: "call", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true }
-                : { channel_id: kind === "call_end" ? "alerts_tone" : channel, sound: "notify", ...(kind === "call_end" ? { tag: "call" } : {}) },
+              ...(kind === "call" || kind === "call_end" ? {} : { notification: { channel_id: channel, sound: "notify" } }),
             },
           },
         }),

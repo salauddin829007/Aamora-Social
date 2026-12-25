@@ -348,6 +348,13 @@ Deno.serve(async (req) => {
     if (!sa) return json({ error: "The Firebase key saved in Supabase is missing or not valid. In Supabase > Edge Functions > Secrets, save the FULL contents of the Firebase private key .json file as FIREBASE_SERVICE_ACCOUNT (and delete FIREBASE_SERVICE_ACCOUNT_B64)." }, 500);
     const accessToken = await googleAccessToken(sa);
 
+    // caller's photo for the full-screen call page
+    let photo = "";
+    if (kind === "call") {
+      const { data: who } = await admin.from("profiles").select("avatar_url").eq("id", caller).single();
+      photo = String(who?.avatar_url || "");
+    }
+
     let sent = 0;
     const failed: string[] = [];
     for (const t of tokens) {
@@ -359,7 +366,7 @@ Deno.serve(async (req) => {
             token: t.token,
             // calls are data-only so the app's own service can open the full-screen call page
             ...(kind === "call" || kind === "call_end" ? {} : { notification: { title, body: text } }),
-            data: { type: kind, from_id: caller, title, body: text },
+            data: { type: kind, from_id: caller, title, body: text, photo },
             android: {
               priority: "HIGH",
               ttl,

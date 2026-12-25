@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://hkjclwfvxvkelwgswxgt.supabase.co" crossorigin>
 <script>
 /* Shop on/off switch. false = hidden from everyone (data stays safe). Change to true to show it again. */
-const SHOP_ON=false;
+const SHOP_ON=true;
 /* Extra features on/off. Change false to true here to bring them ALL back (data stays safe).
    To bring back only one, write true on that line, e.g. channel:true */
 const EXTRAS_ON=false;
@@ -2835,6 +2835,25 @@ function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_
 let homeSeq=0;
 let aamoraFeedScope="world";
 function aamoraScopeLang(){try{const sc=localStorage.getItem("aamora-scope");if(!sc)return "";if(sc==="world")return "en";const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||""),nat=(window.AAMORA_COUNTRY_LANG||{})[c]||"",ok=window.AAMORA_I18N?AAMORA_I18N.available():[];const pick=x=>ok.includes(x)?x:"";if(sc==="country")return pick(nat);const own=localStorage.getItem("aamora-feature-language")||"auto";if(own!=="auto")return own;return pick(G?G.stateLang(c,p.division||""):"")||pick(nat)}catch(_){return ""}}
+/* [label, number]. Public emergency numbers; check against official sources when editing. */
+const AAMORA_SOS=(()=>{const one=n=>[["Emergency",n]],three=(p,a,f)=>[["Police",p],["Ambulance",a],["Fire",f]];const m={
+Bangladesh:[["National Emergency (Police/Fire/Ambulance)","999"],["Fire Service","102"],["Women & Children Helpline","109"],["Child Helpline","1098"],["Disaster Early Warning","1090"],["Health Advice","16263"],["Government Information","333"]],
+India:one("112"),Pakistan:[["Police","15"],["Rescue / Ambulance","1122"],["Fire","16"]],Nepal:three("100","102","101"),"Sri Lanka":[["Police","119"],["Ambulance","1990"]],
+"Saudi Arabia":three("999","997","998"),"United Arab Emirates":three("999","998","997"),Qatar:one("999"),Kuwait:one("112"),Oman:one("9999"),Bahrain:one("999"),
+Malaysia:[["Police / Ambulance","999"],["Fire","994"]],Singapore:[["Police","999"],["Ambulance / Fire","995"]],Japan:[["Police","110"],["Ambulance / Fire","119"]],China:three("110","120","119"),"South Korea":[["Police","112"],["Ambulance / Fire","119"]],
+"United States":one("911"),Canada:one("911"),Mexico:one("911"),"United Kingdom":one("999"),Australia:one("000"),"New Zealand":one("111"),
+Germany:[["Police","110"],["Ambulance / Fire","112"]],France:one("112"),Italy:one("112"),Spain:one("112"),Portugal:one("112"),Netherlands:one("112"),Sweden:one("112"),Turkey:one("112"),
+Brazil:three("190","192","193"),"South Africa":[["Police","10111"],["Ambulance / Fire","10177"],["Mobile","112"]]};m.UAE=m["United Arab Emirates"];return m})();
+function aamoraEmergency(){
+ const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||"");
+ const world=typeof aamoraFeedScope!=="undefined"&&aamoraFeedScope==="world";
+ const row=(l,n)=>`<button class="setting-row" type="button" data-call="${n}" style="width:100%;text-align:left"><span class="si">🆘</span><span class="st"><b>${esc(l)}</b><small>${n} · Tap to call</small></span><span class="arr">☎</span></button>`;
+ const block=k=>AAMORA_SOS[k].map(x=>row(x[0],x[1])).join("");
+ const body=world?Object.keys(AAMORA_SOS).filter(k=>k!=="UAE").sort().map(k=>`<details><summary style="padding:10px 2px">${esc(k)}</summary>${block(k)}</details>`).join(""):AAMORA_SOS[c]?block(c):`<p class="setting-note">No numbers listed for this country yet. Switch to Worldwide to see other countries.</p>`;
+ const e=sheet(`<h3>🆘 Emergency numbers</h3><p class="setting-note">${world?"Worldwide":esc(c||"Country not selected")}</p>${body}<p class="setting-note">Numbers can change and may differ by area. Calls need a mobile network.</p>`);
+ e.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{window.location.href="tel:"+b.dataset.call});
+}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-sos]"))aamoraEmergency()});
 function readAamoraPlace(){try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){return{}}}
 async function getAamoraScopeIds(scope){
  if(scope==="world")return null;
@@ -2851,7 +2870,7 @@ window.setAamoraFeedScope=scope=>{if(!["local","country","world"].includes(scope
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
- const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div></section>`;
+ const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(!shared)injectAds(v);
@@ -3270,7 +3289,7 @@ $s("#legal-privacy").onclick=()=>legalSheet("Privacy Policy","privacy.html");
 $s("#legal-terms").onclick=()=>legalSheet("Terms of Service","terms.html");
 $s("#help").onclick=()=>{const h=sheet(`<h3 style="margin-bottom:12px">Help & support</h3><div class="setting-group"><b>How do I use AAMORA?</b><p class="setting-note">Use the side navigation to open Home, Reels, Inbox and Profile. Use the + button to create a post.</p></div><div class="setting-group"><b>Login problem?</b><p class="setting-note">Sign in with your username or Gmail and your password. If you cannot sign in, use Find account / Forgot password on the login screen.</p></div><div class="setting-group"><b>Privacy and account help</b><p class="setting-note">Open Settings & privacy to manage your profile, notifications and account information.</p></div><button class="go" id="help-ai">✦ Chat with AAMORA AI</button><button class="go alt" id="helpclose" style="margin-top:8px">Close</button>`);h.querySelector("#helpclose").onclick=()=>h.remove();h.querySelector("#help-ai").onclick=()=>{h.remove();openAamoraAIChat()}};
 $s("#about").onclick=()=>{const a=sheet(`<h3 style="margin-bottom:12px">About AAMORA Social</h3><div style="text-align:center;padding:14px"><img src="icon-192.png" alt="AAMORA" style="width:76px;height:76px;border-radius:20px"><h2 style="margin:10px 0 4px">AAMORA Social</h2><p class="setting-note">Connect. Share. Discover.</p><p class="setting-note">Version 1.0 · Web app</p></div><button class="go alt" id="aclose">Close</button>`);a.querySelector("#aclose").onclick=()=>a.remove()};
-$s("#emergency-numbers").onclick=()=>{let place={};try{place=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}const country=String(place.country||"").trim();const bd=country==="Bangladesh";const list=bd?[["National Emergency · Police / Fire / Ambulance","999"],["Fire Service","102"],["Women & Children Helpline","109"],["Child Helpline","1098"],["Disaster Early Warning","1090"],["Health Advice","16263"],["Government Information","333"]]:[];const e=sheet(`<div class="settings-head"><h2>🆘 Emergency numbers</h2><button class="settings-close" id="emergency-close" aria-label="Close">×</button></div><p class="setting-note" style="margin:8px 0 14px">Country: <b>${esc(country||"Not selected")}</b></p>${bd?list.map((x,i)=>`<button class="setting-row" type="button" data-emergency-call="${x[1]}" style="width:100%;text-align:left"><span class="si">${i===0?"🚨":i===1?"🔥":i===2?"🛡️":i===3?"🧒":i===4?"🌪️":i===5?"🏥":"🏛️"}</span><span class="st"><b>${esc(x[0])}</b><small>${x[1]} · Tap to call</small></span><span class="arr">☎</span></button>`).join(""):`<div class="setting-group"><b>Verified numbers are not available yet for this country.</b><p class="setting-note">We will show numbers here only after checking an official government or emergency-service source. Choose your country in location settings if it is incorrect.</p></div>`}<p class="setting-note" style="margin-top:12px">For immediate danger, use your local official emergency service. Calls may require mobile network coverage.</p>`);e.querySelector("#emergency-close").onclick=()=>e.remove();e.querySelectorAll("[data-emergency-call]").forEach(b=>b.onclick=()=>{const n=b.dataset.emergencyCall;window.location.href="tel:"+n})};
+$s("#emergency-numbers").onclick=()=>aamoraEmergency();
 $s("#logout").onclick=async()=>{if(!confirm("Log out of AAMORA Social?"))return;const b=$s("#logout");b.disabled=true;b.querySelector(".st small").textContent="Signing out…";try{await unregisterPush();const {error}=await sb.auth.signOut({scope:"local"});if(error)throw error;me=null;prof=null;root.innerHTML="";authView()}catch(e){b.disabled=false;b.querySelector(".st small").textContent="Sign out of this account";toast("Could not log out: "+(e?.message||"Please try again"))}};
 }
 
@@ -4248,12 +4267,13 @@ function placeShop(v){if(!SHOP_ON)return;v=v||$("#view");if(!v||!v.isConnected||
   if(target)target.before(el);
   else if(!posts.length){const m=v.querySelector(".mut");m?m.before(el):v.appendChild(el)}
   else if(!more&&tail){tail.after(el);tail=el}})}
+async function shopScoped(){const sc=typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world",ids=await getAamoraScopeIds(sc);let r=shopProducts();if(ids)r=r.in("owner_id",[...new Set([...ids,me.id])]);return r}
 async function shopFeed(){if(!SHOP_ON)return;const v=$("#view");if(!me||!v||!document.querySelector('#nav [data-t="home"].on'))return;
- const {data}=await shopProducts().eq("in_stock",true).limit(30);
+ const {data}=await (await shopScoped()).eq("in_stock",true).limit(30);
  if(!document.querySelector('#nav [data-t="home"].on'))return;
  shopFeedList=data||[];shopList=shopFeedList;placeShop(v)}
 {const baseInject=injectAds;injectAds=function(v){baseInject(v);try{placeShop(v)}catch(_){}}}
-async function shopHome(){const [pg,pr]=await Promise.all([sb.from("shop_pages").select("*").eq("owner_id",me.id).maybeSingle(),shopProducts().limit(50)]);
+async function shopHome(){const [pg,pr]=await Promise.all([sb.from("shop_pages").select("*").eq("owner_id",me.id).maybeSingle(),shopScoped().then(r=>r.limit(50))]);
  if(pg.error||pr.error)return shopErr(pg.error||pr.error);shopList=pr.data;
  shopSheet(`<h3>🛍 AAMORA Shop</h3>${shopList.map(shopCard).join("")||"<p>এখনো কোনো product নেই।</p>"}`)}
 async function shopBusiness(){const {data:pg,error}=await sb.from("shop_pages").select("owner_id,name").eq("owner_id",me.id).maybeSingle();if(error)return shopErr(error);
@@ -4617,12 +4637,13 @@ searchSheet=function(){const r=baseSearch.apply(this,arguments);setTimeout(()=>a
 
 /* --- translate button on posts --- */
 const hasBn=s=>/[\u0980-\u09FF]/.test(s);
+function trTarget(t){const N={en:"English",bn:"Bengali",hi:"Hindi",ur:"Urdu",ar:"Arabic",es:"Spanish",fr:"French",pt:"Portuguese",id:"Indonesian",tr:"Turkish",ru:"Russian",de:"German",ja:"Japanese",zh:"Chinese"};const c=(window.AAMORA_I18N&&AAMORA_I18N.current())||"en";return c==="bn"&&hasBn(t)?"English":(N[c]||"English")}
 function addTranslate(){
   document.querySelectorAll("article.post:not([data-tr])").forEach(a=>{
     const cap=a.querySelector("p.cap,.tbg p");
     if(!cap||cap.textContent.trim().length<2){a.dataset.tr="0";return}
     a.dataset.tr="1";const b=document.createElement("button");b.type="button";b.className="trbtn";
-    b.textContent=hasBn(cap.textContent)?"Translate to English":"বাংলায় অনুবাদ";
+    b.textContent="🌐 Translate";
     (cap.closest(".tbg")||cap).after(b);
   });
 }
@@ -4632,7 +4653,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.shown==="1"){const o=b.nextElementSibling;if(o&&o.classList.contains("trout"))o.remove();b.dataset.shown="0";b.textContent=b.dataset.lbl;return}
   const txt=cap.textContent.trim();b.dataset.lbl=b.textContent;b.disabled=true;b.textContent="…";
   try{
-    const {data,error}=await sb.functions.invoke("aamora-translate",{body:{text:txt.slice(0,2000),target:hasBn(txt)?"English":"Bengali"}});
+    const {data,error}=await sb.functions.invoke("aamora-translate",{body:{text:txt.slice(0,2000),target:trTarget(txt)}});
     if(error||!data||!data.translation)throw (error||new Error("fail"));
     const o=document.createElement("p");o.className="cap trout";o.textContent=data.translation;b.after(o);b.dataset.shown="1";b.textContent="Show original";
   }catch(_){say("Translate is not available right now");b.textContent=b.dataset.lbl}
@@ -5446,13 +5467,15 @@ async function mohallaView(opts){
  Object.assign(S,{kind:"",country:sc==="world"?"":worldSaved.country||"",dist:sc==="local"?worldSaved.district||"":"",area:"",bg:"",mine:false,page:0,shown:0},opts||{});
  v.innerHTML=`<div class="moh">
   <div class="moh-head"><button type="button" aria-label="Back" id="mohBack">←</button><h2>📍 মহল্লা</h2><button type="button" class="moh-new" id="mohNew">+ কার্ড</button></div>
-  <div class="moh-chips" id="mohKinds"></div>
+  <button type="button" class="go alt" id="mohDonor" style="margin:6px 0 10px">🩸 আমি রক্ত দিতে চাই</button>
+   <div class="moh-chips" id="mohKinds"></div>
   <div class="moh-chips bg" id="mohBg" hidden></div>
   <div class="moh-filters"><input id="mohCountry" list="aamora-countries" type="search" aria-label="দেশ" placeholder="Country / দেশ" value="${E(S.country||"")}"><input id="mohDist" type="search" aria-label="শহর" placeholder="City / জেলা" value="${E(S.dist||"")}"><input id="mohArea" type="search" placeholder="Area / এলাকা" value="${E(S.area)}"></div>
   <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
   <p class="moh-note">⚠️ অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।</p></div>`;
  paintChips();
  q("#mohBack").onclick=()=>go("home");
+ q("#mohDonor").onclick=donorSheet;
  q("#mohNew").onclick=()=>mohallaCreate(S.kind&&KINDS[S.kind]?S.kind:"");
  let t=null;q("#mohCountry").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.country=e.target.value.trim();load(true)},450)};
  q("#mohDist").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.dist=e.target.value.trim();load(true)},350)};
@@ -5464,6 +5487,16 @@ async function mohallaView(opts){
  q("#mohList").onclick=onAct;
  q("#mohMore").onclick=e=>{if(e.target.closest("button")){S.page++;load(false)}};
  load(true);
+}
+async function donorSheet(){
+ const {data,error}=await sb.from("blood_donors").select("blood_group").eq("user_id",me.id).maybeSingle();
+ if(error)return toast("এই feature এখনো চালু হয়নি");
+ const s=sheet(`<h3>🩸 রক্তদাতা</h3><p class="setting-note">আপনার শহরে মিলবে এমন রক্ত লাগলে notification পাবেন। আপনার নম্বর কাউকে দেখানো হবে না। বয়স ১৮ বা বেশি হলেই চালু করুন।</p><select id="dnGroup">${BG.map(g=>`<option ${data&&data.blood_group===g?"selected":""}>${g}</option>`).join("")}</select><button type="button" class="go" id="dnOn">${data?"Save":"চালু করুন"}</button>${data?'<button type="button" class="go alt" id="dnOff">বন্ধ করুন</button>':""}`);
+ s.querySelector("#dnOn").onclick=async()=>{const p=readAamoraPlace();if(!p.country||!(p.district||p.city)){s.remove();toast("আগে আপনার দেশ ও শহর Save করুন");return worldHub()}
+  const up=await sb.from("profiles").update({country:p.country,city:p.district||p.city}).eq("id",me.id);
+  const r=up.error?up:await sb.from("blood_donors").upsert({user_id:me.id,blood_group:s.querySelector("#dnGroup").value,updated_at:new Date().toISOString()});
+  if(r.error)return toast(r.error.message);s.remove();toast("রক্তদাতা হিসেবে চালু হলো ✅")};
+ const off=s.querySelector("#dnOff");if(off)off.onclick=async()=>{const r=await sb.from("blood_donors").delete().eq("user_id",me.id);if(r.error)return toast(r.error.message);s.remove();toast("বন্ধ করা হলো")};
 }
 function paintChips(){
  const k=q("#mohKinds");if(!k)return;
@@ -5603,10 +5636,11 @@ function mohallaCreate(kind0){
    place:place||null,amount:["rent","tuition","helper","job"].includes(f.kind)&&amtRaw?+amtRaw:null,
    blood_group:f.kind==="blood"?f.bg:null,phone:phone||null};
   const b=q("#mfGo");b.disabled=true;b.textContent="পাঠানো হচ্ছে…";
-  const {error}=await sb.from("mohalla_posts").insert(row);
+  const {data:made,error}=await sb.from("mohalla_posts").insert(row).select("id").single();
   if(error){b.disabled=false;b.textContent="কার্ড দিন";return toast(missing(error)?MISSING_MSG:error.message)}
   try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division:region,district,source:"manual"}))}catch(_){}
   toast("কার্ড দেওয়া হয়েছে ✅");
+  if(row.kind==="blood"&&made)sb.functions.invoke("send-push",{body:{kind:"blood",post_id:made.id}}).then(r=>{if(r.error)toast("Donor alert পাঠানো যায়নি");else toast(r.data&&r.data.sent?"Donor-দের alert গেছে ✅":"কাছাকাছি কোনো donor-এর phone পাওয়া যায়নি")},()=>toast("Donor alert পাঠানো যায়নি"));
   mohallaView({kind:f.kind,country,dist:district});
  };
 }
@@ -6526,6 +6560,40 @@ function textSize(){const z={100:115,115:130,130:100}[get("aamora-zoom",100)]||1
 if(typeof create==="function"){const c0=create;create=function(kind){const r=c0.apply(this,arguments);const g=!kind&&document.querySelector(".studio-options");
  if(g&&!g.querySelector("[data-f5]"))[["🎂","জন্মদিন",birthdays],["🚨","জরুরি নম্বর",emergency],["🌈","Cover design",covers],["🪪","আমার পরিচয়",intro],["🔠","অক্ষর ছোট-বড়",textSize]].forEach(([i,n,fn])=>{const b=document.createElement("button");b.type="button";b.className="studio-option";b.dataset.f5=1;b.innerHTML=`<span>${i}</span><b>${n}</b>`;b.onclick=fn;g.appendChild(b)});return r}}
 new MutationObserver(pins).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+<script>
+/* Local news: anyone can post, people from the same city confirm or report. */
+(function(){"use strict";
+const NEED=5;
+const scope=()=>typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
+async function open(){
+ const s=sheet(`<h3>📰 এলাকার খবর</h3><textarea id="lnText" maxlength="500" placeholder="আপনার শহরে কী হচ্ছে? (কমপক্ষে ১০ অক্ষর)"></textarea><button type="button" class="go" id="lnAdd">খবর দিন</button><p class="setting-note">"নিশ্চিত" মানে শহরের ${NEED} জন বলেছেন সত্যি। AAMORA যাচাই করেনি।</p><div id="lnList"><p class="mut">লোড হচ্ছে…</p></div>`);
+ const el=id=>s.querySelector(id);
+ async function load(){
+  const p=readAamoraPlace(),sc=scope();
+  let r=sb.from("local_news").select("id,user_id,country,district,body,confirms,reports,created_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
+  const exact=v=>String(v||"").replace(/[\\%_]/g,"\\$&");
+  if(sc!=="world"&&p.country)r=r.ilike("country",exact(p.country));
+  if(sc==="local"&&(p.district||p.city))r=r.ilike("district",exact(p.district||p.city));
+  const {data,error}=await r;
+  if(error){el("#lnList").innerHTML='<p class="mut">খবর লোড হয়নি।</p>';return}
+  const v=await sb.from("local_news_votes").select("news_id"),done=new Set((v.data||[]).map(x=>x.news_id));
+  el("#lnList").innerHTML=(data||[]).map(n=>`<div class="setting-group" data-id="${n.id}"><b>${n.confirms>=NEED&&n.confirms>n.reports?"✅ নিশ্চিত":"⏳ অনিশ্চিত"}</b> <small>${esc(n.district)}, ${esc(n.country)} · ${new Date(n.created_at).toLocaleString()}</small><p data-user-content style="white-space:pre-wrap">${esc(n.body)}</p><small>👍 ${n.confirms} · 🚩 ${n.reports}</small><br>${n.user_id===me.id?'<button type="button" class="go alt" data-ln="del">মুছুন</button>':done.has(n.id)?"":'<button type="button" class="go alt" data-ln="1">সত্যি</button><button type="button" class="go alt" data-ln="-1">ভুল খবর</button>'}</div>`).join("")||'<p class="mut">এখনো কোনো খবর নেই।</p>';
+ }
+ el("#lnAdd").onclick=async()=>{const p=readAamoraPlace(),body=el("#lnText").value.trim(),district=p.district||p.city;
+  if(!p.country||!district){s.remove();toast("আগে আপনার দেশ ও শহর Save করুন");return worldHub()}
+  if(body.length<10)return toast("কমপক্ষে ১০ অক্ষর লিখুন");
+  const b=el("#lnAdd");b.disabled=true;const r=await sb.from("local_news").insert({country:p.country,district,body});b.disabled=false;
+  if(r.error)return toast(r.error.message);el("#lnText").value="";toast("খবর দেওয়া হলো ✅");load()};
+ el("#lnList").onclick=async e=>{const b=e.target.closest("[data-ln]");if(!b)return;const id=+b.closest("[data-id]").dataset.id;b.disabled=true;
+  const r=b.dataset.ln==="del"?await sb.from("local_news").delete().eq("id",id):await sb.from("local_news_votes").insert({news_id:id,vote:+b.dataset.ln});
+  if(r.error){b.disabled=false;return toast(/row-level/.test(r.error.message)?"শুধু ওই শহরের মানুষ মত দিতে পারবেন":r.error.message)}load()};
+ load();
+}
+function paint(){const v=document.getElementById("view");if(!v||document.getElementById("news-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
+ const d=document.createElement("div");d.id="news-strip";d.style.margin="8px 12px";d.innerHTML='<button type="button" class="go alt" style="width:100%">📰 এলাকার খবর ›</button>';d.firstChild.onclick=open;a.insertAdjacentElement("afterend",d)}
+let t=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(t);t=setTimeout(paint,150)}).observe(v,{childList:true,subtree:true})})();
 })();
 </script>
 </body>

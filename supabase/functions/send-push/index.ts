@@ -214,6 +214,60 @@ Deno.serve(async (req) => {
       }
       return json({ sent: sent2 });
     }
+    // Blood card: push to opted-in donors of a compatible group in the same city
+    if (kind === "blood") {
+      const postId = Number(body.post_id);
+      if (!Number.isInteger(postId) || postId <= 0) return json({ error: "Bad request" }, 400);
+      const { data: card } = await admin.from("mohalla_posts").select("id,country,district,area,blood_group")
+        .eq("id", postId).eq("user_id", caller).eq("kind", "blood").eq("status", "open")
+        .gt("created_at", new Date(Date.now() - 180000).toISOString()).maybeSingle();
+      if (!card?.country || !card?.district) return json({ error: "No recent blood card" }, 400);
+      const GIVE: Record<string, string[]> = {
+        "O-": ["O-"], "O+": ["O+", "O-"], "A-": ["A-", "O-"], "A+": ["A+", "A-", "O+", "O-"],
+        "B-": ["B-", "O-"], "B+": ["B+", "B-", "O+", "O-"], "AB-": ["AB-", "A-", "B-", "O-"],
+        "AB+": ["AB+", "AB-", "A+", "A-", "B+", "B-", "O+", "O-"],
+      };
+      const groups = GIVE[card.blood_group];
+      if (!groups) return json({ error: "Unknown blood group" }, 400);
+      const { count, error: cErr } = await admin.from("blood_alert_log").select("post_id", { count: "exact", head: true })
+        .eq("sender_id", caller).gt("created_at", new Date(Date.now() - 864e5).toISOString());
+      if (cErr) return json({ error: "Run the blood alert SQL first" }, 500);
+      if ((count || 0) >= 3) return json({ sent: 0, reason: "Daily blood alert limit reached" });
+      const { error: dup } = await admin.from("blood_alert_log").insert({ post_id: card.id, sender_id: caller });
+      if (dup) return json({ sent: 0, reason: "Already alerted" });
+      const exact = (v: string) => v.trim().replace(/[\\%_]/g, "\\$&");
+      const { data: donors } = await admin.from("blood_donors").select("user_id,profiles!inner(country,city)")
+        .in("blood_group", groups).neq("user_id", caller)
+        .ilike("profiles.country", exact(card.country)).ilike("profiles.city", exact(card.district)).limit(300);
+      let ids: string[] = (donors || []).map((d: any) => d.user_id);
+      if (!ids.length) return json({ sent: 0, reason: "No donors found nearby" });
+      const { data: blocks } = await admin.from("user_blocks").select("blocker_id,blocked_id")
+        .or(`blocker_id.eq.${caller},blocked_id.eq.${caller}`);
+      const blocked = new Set((blocks || []).map((b: any) => (b.blocker_id === caller ? b.blocked_id : b.blocker_id)));
+      ids = ids.filter((x) => !blocked.has(x));
+      const { data: toks } = await admin.from("push_tokens").select("token").in("user_id", ids);
+      if (!toks?.length) return json({ sent: 0, reason: "No donor phones are registered" });
+      const sa3 = readServiceAccount();
+      if (!sa3) return json({ error: "Firebase key missing or not valid" }, 500);
+      const at3 = await googleAccessToken(sa3);
+      let sent3 = 0;
+      for (let i = 0; i < toks.length; i += 20) {
+        await Promise.all(toks.slice(i, i + 20).map(async (t: any) => {
+          const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa3.project_id}/messages:send`, {
+            method: "POST",
+            headers: { Authorization: "Bearer " + at3, "Content-Type": "application/json" },
+            body: JSON.stringify({ message: {
+              token: t.token,
+              notification: { title: "🩸 " + card.blood_group + " রক্ত লাগবে", body: (card.area + ", " + card.district).slice(0, 120) },
+              data: { type: "blood", from_id: caller, post_id: String(card.id) },
+              android: { priority: "HIGH", ttl: "21600s", notification: { channel_id: "alerts_tone", sound: "notify" } },
+            } }),
+          });
+          if (r.ok) sent3++;
+        }));
+      }
+      return json({ sent: sent3 });
+    }
     const to = kind === "test" ? caller : String(body.to || "");
     if (!/^[0-9a-f-]{36}$/i.test(to) || (kind !== "test" && to === caller)) return json({ error: "Bad request" }, 400);
 

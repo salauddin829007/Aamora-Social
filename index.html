@@ -2614,6 +2614,7 @@ try{const img=await loadImg(f),w=img.naturalWidth,h=img.naturalHeight,m=Math.min
 
 /* ---------- location, photo crop and filters ---------- */
 async function initWorldLocationPermission(){aamoraSafetyNote();
+  if(geoSkipped()&&!geoPlace().country)return;
  const key="aamora-location-asked-v1-"+(me&&me.id||"guest");
  try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1")}catch(_){}
  try{const sp=geoPlace();if(sp&&sp.country){if(me&&sb){const {error}=await sb.from("profiles").update({country:sp.country,region:sp.division||null,city:sp.district||null,location:[sp.district,sp.division,sp.country].filter(Boolean).join(", "),location_source:sp.source==="manual"?"manual":"gps",location_updated_at:new Date().toISOString()}).eq("id",me.id);if(error)console.warn("Location sync:",error.message)}return}}catch(_){}
@@ -2670,7 +2671,8 @@ draw()})}
 const AAMORA_MIN_AGE=13;
 function aamoraToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function geoPlace(){try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")||{}}catch(_){return{}}}
-function geoReady(){const p=geoPlace();return !!(p&&p.country)}
+function geoReady(){const p=geoPlace();return !!(p&&p.country)||geoSkipped()}
+function geoSkipped(){try{return localStorage.getItem("aamora-geo-skip")==="1"}catch(_){return false}}
 function geoLabel(){const p=geoPlace();return [p.district,p.division,p.country].filter(Boolean).join(", ")}
 /* After the place is saved, switch the whole app to that place's language at once (it used to wait for the next app start). Reloads at most once per language. */
 async function aamoraLangSync(){try{const I=window.AAMORA_I18N;if(!I||!I.apply)return;const before=I.current();await I.apply();const now=I.current();if(before&&now&&now!==before){const k="aamora-lang-reload";let done="";try{done=sessionStorage.getItem(k)||""}catch(_){}if(done!==now){try{sessionStorage.setItem(k,now)}catch(_){}setTimeout(()=>location.reload(),350)}}}catch(_){}}
@@ -2689,12 +2691,14 @@ function geoGate(next){
   '<ul style="text-align:left;list-style:none;padding:0;line-height:1.9"><li>📰 Local news and Mohalla in your area</li><li>🩸 Blood donor alerts (when you turn them on)</li><li>👥 AAMORA users near you</li><li>🆘 Emergency numbers for your country</li><li>🕌 Correct prayer quiet times</li></ul>'+
   '<p style="text-align:center;font-size:12px">Your city and country are saved to your profile. You can change them later.</p>'+
   '<button class="go" id="geoAllow">Allow location</button>'+
-  '<button class="go alt" id="geoPick" type="button">Choose manually</button>'+
+  '<button class="go alt" id="geoSkip" type="button">Not now</button>'+
+  '<button id="geoPick" type="button" style="background:none;border:0;color:inherit;text-decoration:underline;padding:12px;font:inherit;cursor:pointer">Choose my country myself</button>'+
   '<div id="geoManual" style="display:none;width:100%"><label class="gl" for="geoCountry">Country</label><select id="geoCountry"><option value="">Select country</option>'+G.countries.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select><div id="geoStateBox"></div><button class="go alt" id="geoSave" style="margin-top:10px">Continue</button></div></div>';
  const box=$("#geoStateBox");
  $("#geoCountry").onchange=e=>{const c=e.target.value,list=(G.states||{})[c];box.innerHTML=list?'<label class="gl" for="geoState">State / Province</label><select id="geoState"><option value="">Select state</option>'+list.map(s=>'<option>'+esc(s)+'</option>').join("")+'</select>':(c?'<label class="gl" for="geoState">State / Region (optional)</label><input id="geoState" maxlength="80" placeholder="State, province or region">':"")};
  $("#geoSave").onclick=()=>{const c=$("#geoCountry").value;if(!c)return toast("Please select your country");const st=$("#geoState"),s=st?String(st.value||"").trim():"";if((G.states||{})[c]&&!s)return toast("Please select your state");saveGeoPlace(c,s,"","manual");next()};
  $("#geoPick").onclick=()=>{$("#geoManual").style.display="block";$("#geoPick").style.display="none"};
+ $("#geoSkip").onclick=()=>{try{localStorage.setItem("aamora-geo-skip","1")}catch(_){return toast("Please choose your country to continue")}next()};
  $("#geoAllow").onclick=async()=>{const b=$("#geoAllow");b.disabled=true;b.textContent="Finding your location…";
   try{const label=await getPlace();const parts=String(label).split(",").map(x=>x.trim()).filter(Boolean);
    if(!parts.length||!isNaN(parseFloat(parts[parts.length-1])))throw new Error("Could not find your country");
@@ -2746,7 +2750,7 @@ function authView(mode="login"){if(!geoReady())return geoGate(()=>authView(mode)
 root.innerHTML=`<div class="auth"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><p>Connect. Share. Discover.</p>
 ${su?'<input id="fn" placeholder="Full name" autocomplete="name"><input id="un" placeholder="Username" autocomplete="username"><label class="gl" for="dob">Date of birth ('+AAMORA_MIN_AGE+'+ only)</label><input id="dob" type="date" min="1900-01-01" max="'+aamoraToday()+'" autocomplete="bday"><label class="gl" for="gender">Gender</label><select id="gender"><option value="">Select gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>':""}
 <input id="em" type="text" placeholder="${su?"Gmail address":"Username, email or phone"}" autocomplete="username"><input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="${su?"new-password":"current-password"}">
-${su?'<p class="gnote">📍 '+esc(geoLabel())+'</p><div class="face-signup"><button type="button" class="go alt" id="face-check" style="margin:0">◎ Verify face (optional)</button><small id="face-check-status">Not checked · You can skip and do this later in Settings.</small></div>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
+${su?'<p class="gnote">📍 '+esc(geoLabel()||"Location not set. You can add it later in Settings.")+'</p><div class="face-signup"><button type="button" class="go alt" id="face-check" style="margin:0">◎ Verify face (optional)</button><small id="face-check-status">Not checked · You can skip and do this later in Settings.</small></div>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
 ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b></div>'}
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
@@ -2880,7 +2884,7 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[da
 function readAamoraPlace(){try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){return{}}}
 async function getAamoraScopeIds(scope){
  if(scope==="world")return null;
- const place=readAamoraPlace(),country=String(place.country||"").trim(),city=String(place.city||place.district||"").trim();
+ const place=readAamoraPlace(),country=String(place.country||"").trim(),city=String(place.city||place.district||place.division||"").trim();
  if(!country)return [];
  const countryProfiles=()=>sb.from("profiles").select("id").ilike("country",country).limit(5000);
  if(scope==="country"){const {data,error}=await countryProfiles();if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
@@ -2889,8 +2893,10 @@ async function getAamoraScopeIds(scope){
   countryProfiles().ilike("city",city),
   countryProfiles().ilike("location","%"+city+"%")
  ]);
- if(byCity.error)throw byCity.error;if(byLocation.error)throw byLocation.error;
- const ids=[...(byCity.data||[]),...(byLocation.data||[])].map(x=>x.id).filter(Boolean);
+ const byRegion=place.city||place.district?{data:[]}:await countryProfiles().ilike("region",city);
+  if(byRegion.error)throw byRegion.error;
+  if(byCity.error)throw byCity.error;if(byLocation.error)throw byLocation.error;
+ const ids=[...(byCity.data||[]),...(byLocation.data||[]),...(byRegion.data||[])].map(x=>x.id).filter(Boolean);
  let upazila=String(place.upazila||"").trim();
  if(!upazila){
   const ownArea=await sb.from("user_area").select("upazila").eq("user_id",me.id).maybeSingle();
@@ -2912,7 +2918,7 @@ async function getAamoraScopeIds(scope){
 window.setAamoraFeedScope=scope=>{
  if(!["local","country","world"].includes(scope))return;
  const p=readAamoraPlace();
- if((scope!=="world"&&!p.country)||(scope==="local"&&!(p.city||p.district))){toast("আগে আপনার দেশ ও শহর Save করুন");worldHub();return}
+ if((scope!=="world"&&!p.country)||(scope==="local"&&!(p.city||p.district||p.division))){toast("আগে আপনার দেশ ও শহর Save করুন");worldHub();return}
  const I=window.AAMORA_I18N,before=I?I.wanted():"";
  aamoraFeedScope=scope;
  try{localStorage.setItem("aamora-feed-scope-"+me.id,scope);localStorage.setItem("aamora-scope",scope)}catch(_){}

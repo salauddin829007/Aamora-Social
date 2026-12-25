@@ -43,14 +43,14 @@ Deno.serve(async (req) => {
   if (!path.startsWith(uid + "/") || path.length > 200 || !/^[A-Za-z0-9._\/-]+$/.test(path) || path.includes(".."))
     return json({ error: "Bad path" }, 400);
   if (!OK_TYPE.test(type)) return json({ error: "File type not allowed" }, 400);
-  if (!(size > 0) || size > MAX_BYTES) return json({ error: "File too large (max 150 MB)" }, 400);
+  if (!Number.isInteger(size) || !(size > 0) || size > MAX_BYTES) return json({ error: "File too large (max 150 MB)" }, 400);
 
   const aws = new AwsClient({ accessKeyId: keyId, secretAccessKey: secret, service: "s3", region: "auto" });
   const url = new URL(`https://${acct}.r2.cloudflarestorage.com/${bucket}/${path}`);
   url.searchParams.set("X-Amz-Expires", "900");
   const signed = await aws.sign(url.toString(), {
     method: "PUT",
-    headers: { "Content-Type": type, "Cache-Control": CACHE },
+    headers: { "Content-Type": type, "Cache-Control": CACHE, "Content-Length": String(size) },
     aws: { signQuery: true, allHeaders: true },
   });
   return json({ uploadUrl: signed.url, publicUrl: `${pub}/${path}`, headers: { "Content-Type": type, "Cache-Control": CACHE } });

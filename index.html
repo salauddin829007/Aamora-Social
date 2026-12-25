@@ -4088,6 +4088,8 @@ function endCall(notify,msg){
  setTimeout(()=>{sb.from("call_signals").delete().or(`sender_id.eq.${me.id},receiver_id.eq.${me.id}`).then(()=>{},()=>{})},6000);
  const d=gid("callui");if(d)d.remove();const au=gid("caudio");if(au){au.srcObject=null;au.remove()}const tb=gid("ctap");if(tb)tb.remove();if(msg)toast(msg)}
 addEventListener("pagehide",()=>{if(call)endCall(true)});
+/* Answer / Reject pressed on the Android call screen */
+window.__aamoraCall=a=>{const b=document.getElementById(a==="accept"?"cacc":"cdec");if(!b)return false;b.click();return true};
 /* ---------- notifications page, names, push (Android app) ---------- */
 const nameCache={};
 async function nameOf(id){if(!id)return "Someone";if(nameCache[id])return nameCache[id];try{const {data}=await sb.from("profiles").select("username,full_name").eq("id",id).single();const n=(data&&(data.full_name||data.username))||"Someone";nameCache[id]=n;return n}catch(_){return "Someone"}}

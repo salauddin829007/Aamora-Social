@@ -18,6 +18,23 @@ import java.util.Map;
 
 public class CallService extends MessagingService {
     static final int ID = 9911;
+    static String action;
+    static long actionAt;
+    // after the app opens, press its own Accept / Decline button as soon as the call screen exists
+    static void deliver(com.getcapacitor.Bridge bridge) {
+        if (action == null || System.currentTimeMillis() - actionAt > 40000 || bridge == null) return;
+        final String a = action;
+        action = null;
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(new Runnable() {
+            int tries = 0;
+            public void run() {
+                bridge.getWebView().evaluateJavascript("!!(window.__aamoraCall&&window.__aamoraCall('" + a + "'))", r -> {
+                    if (!"true".equals(r) && ++tries < 30) h.postDelayed(this, 1000);
+                });
+            }
+        });
+    }
     @Override
     public void onMessageReceived(RemoteMessage msg) {
         Map<String, String> d = msg.getData();
@@ -47,10 +64,17 @@ public class CallService extends MessagingService {
                 .setSmallIcon(getApplicationInfo().icon).setContentTitle("AAMORA call").setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setSound(sound).setOngoing(true)
+                .addAction(0, "\\u2716 Reject", act("decline", 3, text))
+                .addAction(0, "\\uD83D\\uDCDE Answer", act("accept", 2, text))
                 .setContentIntent(pi).setFullScreenIntent(pi, true).setTimeoutAfter(30000);
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT;
         nm.notify(ID, n);
+    }
+    private PendingIntent act(String a, int code, String text) {
+        Intent i = new Intent(this, IncomingCallActivity.class).putExtra("act", a).putExtra("text", text)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(this, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }
 """
@@ -101,16 +125,25 @@ public class IncomingCallActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, 120);
         box.addView(t);
-        box.addView(button("\\uD83D\\uDCDE  Answer", Color.rgb(22, 160, 90), v -> {
-            stop();
-            startActivity(getPackageManager().getLaunchIntentForPackage(getPackageName())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-            if (Build.VERSION.SDK_INT >= 26) getSystemService(KeyguardManager.class).requestDismissKeyguard(this, null);
-            finish();
-        }));
-        box.addView(button("\\u2716  Silence", Color.rgb(200, 50, 60), v -> { stop(); finish(); }));
+        box.addView(button("\\uD83D\\uDCDE  Answer", Color.rgb(22, 160, 90), v -> go("accept")));
+        box.addView(button("\\u2716  Reject", Color.rgb(200, 50, 60), v -> go("decline")));
         setContentView(box);
+        if (getIntent().getStringExtra("act") != null) go(getIntent().getStringExtra("act"));
         new Handler(Looper.getMainLooper()).postDelayed(this::finish, 30000);
+    }
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getStringExtra("act") != null) go(i.getStringExtra("act"));
+    }
+    private void go(String a) {
+        stop();
+        CallService.action = a;
+        CallService.actionAt = System.currentTimeMillis();
+        startActivity(getPackageManager().getLaunchIntentForPackage(getPackageName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(KeyguardManager.class).requestDismissKeyguard(this, null);
+        finish();
     }
     private Button button(String label, int color, View.OnClickListener l) {
         Button x = new Button(this);
@@ -132,6 +165,11 @@ public class IncomingCallActivity extends Activity {
 
 for name, code in (("CallService", SERVICE), ("IncomingCallActivity", SCREEN)):
     open(os.path.join(folder, name + ".java"), "w").write(code.replace("__PKG__", pkg))
+
+j = open(main).read()
+k = j.rindex("}")
+j = j[:k] + "\n    @Override\n    public void onResume() {\n        super.onResume();\n        CallService.deliver(getBridge());\n    }\n}\n"
+open(main, "w").write(j)
 
 m = "android/app/src/main/AndroidManifest.xml"
 x = open(m).read()

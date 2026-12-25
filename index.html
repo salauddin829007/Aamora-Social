@@ -6124,7 +6124,7 @@ function localize(){
   nodes.forEach(n=>{
    if(!originalText.has(n))originalText.set(n,n.nodeValue);
    const source=originalText.get(n),raw=source.trim();if(!raw)return;
-   const translated=extra[lang]?.[raw]||dict[raw]?.[idx]||dict[raw]?.[0];
+   const translated=lang==="bn"?null:(extra[lang]?.[raw]||dict[raw]?.[idx]||dict[raw]?.[0]);
    if(translated){const next=source.replace(raw,translated);if(n.nodeValue!==next)n.nodeValue=next}
    else if(n.nodeValue!==source)n.nodeValue=source;
   });
@@ -6133,7 +6133,7 @@ function localize(){
     const current=el.getAttribute(attr);if(!originalAttrs.has(el))originalAttrs.set(el,{});
     const attrs=originalAttrs.get(el);if(!(attr in attrs))attrs[attr]=current;
     const key=attrs[attr];if(!key)return;
-    const translated=extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0];
+    const translated=lang==="bn"?null:(extra[lang]?.[key]||dict[key]?.[idx]||dict[key]?.[0]);
     if(translated&&current!==translated)el.setAttribute(attr,translated);
     else if(!translated&&current!==key)el.setAttribute(attr,key);
    });

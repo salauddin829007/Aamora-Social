@@ -2685,12 +2685,16 @@ function aamoraAgeCheck(dob){
 function geoGate(next){
  const G=window.AAMORA_GEO||{countries:[],states:{}};
  root.innerHTML='<div class="auth"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><h3>📍 Allow location</h3>'+
-  '<p id="geoWhy" style="text-align:center">AAMORA uses your location (country, state and city) to set your language, show Mohalla communities in your area and time prayer-quiet notifications. It is read when you first open the app and saved to your profile. You can change it later in AAMORA World.</p>'+
+  '<p id="geoWhy" style="text-align:center">Allow location to get:</p>'+
+  '<ul style="text-align:left;list-style:none;padding:0;line-height:1.9"><li>📰 Local news and Mohalla in your area</li><li>🩸 Blood donor alerts (when you turn them on)</li><li>👥 AAMORA users near you</li><li>🆘 Emergency numbers for your country</li><li>🕌 Correct prayer quiet times</li></ul>'+
+  '<p style="text-align:center;font-size:12px">Your city and country are saved to your profile. You can change them later.</p>'+
   '<button class="go" id="geoAllow">Allow location</button>'+
+  '<button class="go alt" id="geoPick" type="button">Choose manually</button>'+
   '<div id="geoManual" style="display:none;width:100%"><label class="gl" for="geoCountry">Country</label><select id="geoCountry"><option value="">Select country</option>'+G.countries.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select><div id="geoStateBox"></div><button class="go alt" id="geoSave" style="margin-top:10px">Continue</button></div></div>';
  const box=$("#geoStateBox");
  $("#geoCountry").onchange=e=>{const c=e.target.value,list=(G.states||{})[c];box.innerHTML=list?'<label class="gl" for="geoState">State / Province</label><select id="geoState"><option value="">Select state</option>'+list.map(s=>'<option>'+esc(s)+'</option>').join("")+'</select>':(c?'<label class="gl" for="geoState">State / Region (optional)</label><input id="geoState" maxlength="80" placeholder="State, province or region">':"")};
  $("#geoSave").onclick=()=>{const c=$("#geoCountry").value;if(!c)return toast("Please select your country");const st=$("#geoState"),s=st?String(st.value||"").trim():"";if((G.states||{})[c]&&!s)return toast("Please select your state");saveGeoPlace(c,s,"","manual");next()};
+ $("#geoPick").onclick=()=>{$("#geoManual").style.display="block";$("#geoPick").style.display="none"};
  $("#geoAllow").onclick=async()=>{const b=$("#geoAllow");b.disabled=true;b.textContent="Finding your location…";
   try{const label=await getPlace();const parts=String(label).split(",").map(x=>x.trim()).filter(Boolean);
    if(!parts.length||!isNaN(parseFloat(parts[parts.length-1])))throw new Error("Could not find your country");
@@ -4950,7 +4954,7 @@ const boot2=setInterval(()=>{if(uid()){clearInterval(boot2);loadVerified().then(
 const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 })();
 </script>
-<script src="live.js?v=video-call-3"></script>
+<script src="live.js?v=moh-lang-4"></script>
 <script src="live-hub.js?v=2"></script>
 <script>
 /* Extras: daily quiz (5 questions) and on-phone reminders */
@@ -5775,7 +5779,7 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span data-user-content>${window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?"📍 Mohalla":"📍 মহল্লা"}</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":"📍 মহল্লা"}</span><button type="button" data-k="">সব দেখুন ›</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;mohallaView({kind:b.dataset.k})};
  anchor.insertAdjacentElement("afterend",sec);
 }

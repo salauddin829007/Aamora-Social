@@ -580,17 +580,8 @@ const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 const CURN={};Object.keys(CUR).forEach(k=>{CURN[norm(k)]=CUR[k]});
 
 function lang(){
- try{
-  const ov=localStorage.getItem("aamora-feature-language")||"auto";
-  let l;
-  if(ov!=="auto")l=ov;
-  else{
-   let p={};try{p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){}
-   if(!p||!p.country)return "bn";
-   l=window.AamoraFeatureI18n&&window.AamoraFeatureI18n.getLang?window.AamoraFeatureI18n.getLang():"en"}
-  if(l==="bn")return "bn";
-  return LANGS.indexOf(l)>=0?l:"en"
- }catch(_){return "bn"}
+ /* same rule as the rest of the local sections: the country's language, never the old Settings choice */
+ try{const l=typeof aamoraLocalLang==="function"?aamoraLocalLang():"bn";return l==="bn"||LANGS.indexOf(l)>=0?l:"en"}catch(_){return "bn"}
 }
 const BOUND=/^((?:[^\p{L}\p{M}\p{N}]|[\uFE0F\u200D])*)([\s\S]*?)((?:[^\p{L}\p{M}\p{N}]|[\uFE0F\u200D])*)$/u;
 function key(t,i){const r=D[t];return r?r[i]:null}

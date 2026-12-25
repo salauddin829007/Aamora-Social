@@ -1474,6 +1474,17 @@ select,option{background-color:var(--bg)!important}
 #callui #cpeer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 #callui #cpeer[hidden]{display:none}
 </style>
+<style>.feed-intro.feed-intro-compact{flex-wrap:wrap}.feed-intro-compact .aamora-feed-scopes{order:3;width:100%;flex-wrap:nowrap;margin:0}.feed-intro-compact .aamora-feed-scopes button{flex:1;white-space:nowrap}.feed-intro-compact .feed-scope-caption{order:4;width:100%;font-size:11px;opacity:.75}
+@media(min-width:700px){#view .feed-intro.feed-intro-compact{flex-wrap:nowrap}.feed-intro-compact .feed-intro-title{flex:none;white-space:nowrap}.feed-intro-compact .aamora-feed-scopes{order:0;width:auto;flex:none}.feed-intro-compact .aamora-feed-scopes button{flex:none}.feed-intro-compact .feed-scope-caption{order:0;width:auto;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}.feed-intro-compact .feed-world-link{flex:none}#view .feed-intro-compact .feed-world-link{margin-top:0}}</style>
+<style>
+#view .feed-intro.feed-intro-compact{flex-wrap:nowrap!important;gap:8px}
+#view .feed-intro-compact .feed-intro-title{flex:none;white-space:nowrap}
+#view .feed-intro-compact .aamora-feed-scopes{order:0!important;flex:1;width:auto!important;min-width:0;flex-wrap:nowrap!important;margin:0}
+#view .feed-intro-compact .aamora-feed-scopes button{flex:1;min-width:0;white-space:nowrap;padding:7px 4px}
+#view .feed-intro-compact .feed-world-link{flex:none;margin:0}
+@media(max-width:599px){#view .feed-intro-compact .feed-intro-title{display:none}}
+.setting-row:has(#feature-language),label:has(#tl-lang),.setting-row:has(#tl-lang),#tl-lang{display:none!important}
+</style>
 </head>
 <body>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
@@ -2839,7 +2850,9 @@ function injectAds(v){adsLoad().then(async all=>{const hid=adHidden(),list=all.f
 function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}" data-ts="${p.created_at||""}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url&&!/[?&]post=\d+/.test(p.caption)?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${watermarkedMedia(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes?.[0]?.count??0}</span></span><span>${p.comments?.[0]?.count??0} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
 let aamoraFeedScope="world";
-function aamoraScopeLang(){try{const own=localStorage.getItem("aamora-feature-language")||"auto";if(own!=="auto")return own;const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||""),nat=(window.AAMORA_COUNTRY_LANG||{})[c]||"",ok=window.AAMORA_I18N?AAMORA_I18N.available():[];const pick=x=>ok.includes(x)?x:"";return pick(nat)||pick(window.AamoraFeatureI18n&&window.AamoraFeatureI18n.detect&&window.AamoraFeatureI18n.detect())||"en"}catch(_){return ""}}
+function aamoraScopeLang(){return "en"}
+function aamoraLocalLang(){try{const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||"");return (window.AAMORA_COUNTRY_LANG||{})[c]||"en"}catch(_){return "en"}}
+const AAMORA_LOCAL=".dk,.mc,.moh,.moh-f,#quietgroup,[data-local],#deck-strip,#moh-strip,#news-strip,#area-strip,#mc-shortcut,#emergency-numbers";
 /* [label, number]. Public emergency numbers; check against official sources when editing. */
 const AAMORA_SOS=(()=>{const one=n=>[["Emergency",n]],three=(p,a,f)=>[["Police",p],["Ambulance",a],["Fire",f]];const m={
 Bangladesh:[["National Emergency (Police/Fire/Ambulance)","999"],["Fire Service","102"],["Women & Children Helpline","109"],["Child Helpline","1098"],["Disaster Early Warning","1090"],["Health Advice","16263"],["Government Information","333"]],
@@ -2856,6 +2869,7 @@ function aamoraEmergency(){
  const block=k=>AAMORA_SOS[k].map(x=>row(x[0],x[1])).join("");
  const body=world?Object.keys(AAMORA_SOS).filter(k=>k!=="UAE").sort().map(k=>`<details><summary style="padding:10px 2px">${esc(k)}</summary>${block(k)}</details>`).join(""):AAMORA_SOS[c]?block(c):`<p class="setting-note">No numbers listed for this country yet. Switch to Worldwide to see other countries.</p>`;
  const e=sheet(`<h3>🆘 Emergency numbers</h3><p class="setting-note">${world?"Worldwide":esc(c||"Country not selected")}</p>${body}<p class="setting-note">Numbers can change and may differ by area. Calls need a mobile network.</p>`);
+ e.dataset.local="1";
  e.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{window.location.href="tel:"+b.dataset.call});
 }
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-sos]"))aamoraEmergency()});
@@ -2907,7 +2921,7 @@ window.setAamoraFeedScope=scope=>{
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
- const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><div class="feed-scope-caption">${aamoraFeedScope==="local"?"Showing public posts from "+esc(readAamoraPlace().district||readAamoraPlace().city||"your area"):aamoraFeedScope==="country"?"Showing public posts from "+esc(readAamoraPlace().country||"your country"):"Showing public posts worldwide"}</div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
+ const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  /* keep the home strips across a repaint so they do not blink */
  const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
@@ -6116,17 +6130,12 @@ function countryLanguage(){
  const country=G&&G.normalizeCountry?G.normalizeCountry(p.country||""):String(p.country||"").trim();
  return countryLang[country]||"en";
 }
-function getLang(root){
- const isMohalla=!!(root&&root.matches&&root.matches(".mc,.moh,.moh-f"));
- const scope=typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
- if(isMohalla||(root&&root.matches&&root.matches(".dk")&&(scope==="local"||scope==="country")))return countryLanguage();
- return appLang();
-}
+function getLang(){return countryLanguage()}
 const originalText=new WeakMap(),originalAttrs=new WeakMap();
 function localize(){
  const roots=document.querySelectorAll(".dk,.mc,.moh,.moh-f,#quietgroup");
  roots.forEach(root=>{
-  const lang=getLang(root),idx=langs.indexOf(lang);
+  const lang=getLang(root),idx=langs.indexOf(lang);if(lang==="bn")return;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   nodes.forEach(n=>{
@@ -6151,7 +6160,7 @@ function localize(){
 let timer;const obs=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(localize,40)});
 obs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder","aria-label","title","alt"]});
 /* Browser language is only a fallback when App Language is set to Automatic. */
-function detect(){return appLang()}
+function detect(){return "en"}
 window.AamoraFeatureI18n={getLang,refresh:localize,detect};
 document.addEventListener("DOMContentLoaded",localize);setTimeout(localize,500);
 })();
@@ -6234,7 +6243,7 @@ const AVAILABLE={en:"English",bn:"বাংলা",hi:"हिन्दी",ur:"�
 const NAMES={en:"English",bn:"বাংলা",hi:"हिन्दी",ur:"اردو",ar:"العربية",ja:"日本語",zh:"中文",fr:"Français",es:"Español",de:"Deutsch",pt:"Português",ru:"Русский",tr:"Türkçe",id:"Bahasa Indonesia"};
 const ATTRS=["placeholder","aria-label","title","alt"];
 const SKIP=/^(SCRIPT|STYLE|TEXTAREA|CODE|PRE|NOSCRIPT)$/;
-const cache={};let map=null,cur="";
+const cache={};let map=null,cur="",localMap=null,localCur="";
 function wanted(){const sl=aamoraScopeLang();if(sl)return sl;let c="auto";try{c=localStorage.getItem("aamora-feature-language")||"auto"}catch(_){}
  if(c==="auto"){const I=window.AamoraFeatureI18n;c=(I&&I.detect&&I.detect())||"en"}return c}
 const DATA=window.AAMORA_I18N_DATA=window.AAMORA_I18N_DATA||{};
@@ -6246,10 +6255,10 @@ function load(code){if(code in cache)return Promise.resolve(cache[code]);
   document.head.appendChild(s)})}
 /* every language except en/bn sits on top of the English catalog, so Bengali-only strings show in English instead of Bengali */
 async function build(code){const m=await load(code);if(!m)return null;if(code==="en"||code==="bn")return m;const base=await load("en");return base?Object.assign({},base,m):m}
-function tr(s){const k=s.trim();if(!k||!map)return null;const v=map[k];return v&&v!==k?s.replace(k,v):null}
+function tr(s,el){const k=s.trim();if(!k||!map)return null;const m=el&&el.closest(AAMORA_LOCAL)&&localMap?localMap:map,v=m[k];return v&&v!==k?s.replace(k,v):null}
 /* in Bangla mode never turn Bangla text back into English (a two-way catalog entry did that, over and over) */
-function doText(n){const r=tr(n.nodeValue),BA=/[\u0980-\u09FF]/;if(r==null||r===n.nodeValue||(cur==="bn"&&BA.test(n.nodeValue)&&!BA.test(r)))return;n.nodeValue=r}
-function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
+function doText(n){const el=n.parentElement,code=el&&el.closest(AAMORA_LOCAL)?localCur:cur,r=tr(n.nodeValue,el),BA=/[\u0980-\u09FF]/;if(r==null||r===n.nodeValue||(code==="bn"&&BA.test(n.nodeValue)&&!BA.test(r)))return;n.nodeValue=r}
+function doEl(el){ATTRS.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v){const r=tr(v,el);if(r!=null&&r!==v)el.setAttribute(a,r)}})}
 /* Translate visible app UI throughout the app. Keep user-written content untouched. */ const SCOPE="#app"; const USER_CONTENT=".cap,.bio,.b,.info,.story span,.ph .who,.pf h2,.pf .h,[data-user-content]";
 function walk(root){if(!map||!root)return;
  if(root.nodeType===3){if(root.parentNode&&!SKIP.test(root.parentNode.nodeName)&&!root.parentElement.closest(USER_CONTENT))doText(root);return}
@@ -6266,7 +6275,9 @@ const obs=new MutationObserver(ms=>{if(!map)return;for(const m of ms){
   else pending.add(m.target)}
  if(!timer)timer=setTimeout(flush,30)});
 async function apply(){let code=wanted();if(!AVAILABLE[code])code="en";
- if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}document.querySelectorAll(SCOPE).forEach(walk)}
+ if(code!==cur||!map){const m=await build(code);if(!m)return;cur=code;map=m}
+  let lc=aamoraLocalLang();if(!AVAILABLE[lc])lc="en";if(lc!==localCur||!localMap){localMap=await build(lc);localCur=lc}
+  document.querySelectorAll(SCOPE).forEach(walk)}
 function optionsHtml(){const codes=[...new Set([...Object.keys(NAMES),...Object.keys(AVAILABLE)])];
  return '<option value="auto">Automatic (device language)</option>'+codes.map(c=>'<option value="'+c+'">'+(NAMES[c]||AVAILABLE[c])+'</option>').join("")}
 window.AAMORA_I18N={wanted,apply,optionsHtml,available:()=>Object.keys(AVAILABLE),current:()=>cur};
@@ -6688,7 +6699,7 @@ new MutationObserver(pins).observe(document.body,{childList:true,subtree:true});
 const NEED=5;
 const scope=()=>typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
 /* Bangla text in Bangla, English everywhere else */
-const T=(bn,en)=>window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?en:bn;
+const T=(bn,en)=>aamoraLocalLang()==="bn"?bn:en;
 async function open(){
  const s=sheet(`<h3>📰 ${T("এলাকার খবর","Local News")}</h3><textarea id="lnText" maxlength="500" placeholder="${T("আপনার শহরে কী হচ্ছে? (কমপক্ষে ১০ অক্ষর)","What is happening in your city? (at least 10 characters)")}"></textarea><button type="button" class="go" id="lnAdd">${T("খবর দিন","Post news")}</button><p class="setting-note">${T(`"নিশ্চিত" মানে শহরের ${NEED} জন বলেছেন সত্যি। AAMORA যাচাই করেনি।`,`"Confirmed" means ${NEED} people from the city said it is true. AAMORA has not verified it.`)}</p><div id="lnList"><p class="mut">${T("লোড হচ্ছে…","Loading…")}</p></div>`);
  const el=id=>s.querySelector(id);
@@ -6777,7 +6788,7 @@ function openLocation(){
   };
 }
 /* upazila goes to its own private table, so the counts can use it */
-const T=(bn,en)=>window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?en:bn;
+const T=(bn,en)=>aamoraLocalLang()==="bn"?bn:en;
 const saveArea=u=>u?sb.from("user_area").upsert({user_id:me.id,upazila:u}):sb.from("user_area").delete().eq("user_id",me.id);
 async function openArea(){
   const s=sheet(`<h3>👥 ${T("আমার এলাকায় AAMORA","AAMORA near me")}</h3><div id="arList"><p class="mut">${T("লোড হচ্ছে…","Loading…")}</p></div><button type="button" class="go" id="arInvite">${T("বন্ধুদের ডাকুন","Invite friends")}</button><button type="button" class="go alt" data-open-location>${T("Location বদলান","Change location")}</button>`);

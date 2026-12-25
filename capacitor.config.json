@@ -8,6 +8,7 @@
   },
   "server": {
     "url": "https://salauddin829007.github.io/Aamora-Social/",
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "errorPath": "offline.html"
   }
 }

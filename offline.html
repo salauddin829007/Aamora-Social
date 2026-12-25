@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AAMORA Social</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f0d22;color:#f3f1ff;font-family:system-ui,sans-serif;text-align:center}main{padding:24px}button{margin-top:18px;padding:13px 30px;border:0;border-radius:999px;background:#5b2be0;color:#fff;font-size:16px;font-weight:700}p{color:#b9b6d6}</style></head>
+<body><main><div style="font-size:56px">📡</div><h2>ইন্টারনেট সংযোগ নেই</h2><p>Mobile data বা Wi-Fi চালু করে আবার চেষ্টা করুন।<br>No internet connection.</p><button id="retry">আবার চেষ্টা করুন</button></main>
+<script>
+const APP="https://salauddin829007.github.io/Aamora-Social/";
+const go=()=>location.replace(APP);
+document.getElementById("retry").onclick=go;
+window.addEventListener("online",go);
+</script></body></html>

@@ -306,7 +306,13 @@ Deno.serve(async (req) => {
       // replaces the ringing notification (same tag), which stops the ringtone
       const { data } = await admin.from("call_signals").select("id")
         .eq("sender_id", caller).eq("receiver_id", to).eq("type", "invite").gt("created_at", since(90)).limit(1);
-      if (!data?.length) return json({ error: "No recent call" }, 400);
+      if (!data?.length) {
+        // the invite may already be gone; friends may still stop their own ringing
+        const { data: fr } = await admin.from("friendships").select("id").eq("status", "accepted")
+          .or(`and(sender_id.eq.${caller},receiver_id.eq.${to}),and(sender_id.eq.${to},receiver_id.eq.${caller})`).limit(1);
+        if (!fr?.length) return json({ error: "No recent call" }, 400);
+      }
+      ttl = "60s";
       title = "Missed call";
       text = name + " called you";
     } else if (kind === "test") {
@@ -334,7 +340,7 @@ Deno.serve(async (req) => {
     }
 
     // namaz quiet mode: hold the push back while the person is in prayer time (calls and tests always go through)
-    if (kind !== "call" && kind !== "test") {
+    if (kind !== "call" && kind !== "call_end" && kind !== "test") {
       const { data: qp } = await admin.from("quiet_prefs").select("mode,city,mins,latitude,longitude,timezone").eq("user_id", to).maybeSingle();
       const qn = quietNow(qp);
       if (qn) return json({ sent: 0, quiet: true, reason: "The other person is in " + qn + " quiet time" });

@@ -1401,7 +1401,7 @@ html body:not(#x) #view:has(.reels) .rt:has(.reel-brand) .rm-top,html body:not(#
  :root[data-theme="light"] #app{background:linear-gradient(180deg,#f7f9fd,#edf2fa)!important;border-color:var(--line)!important}
  :root[data-theme="light"] .top{background:rgba(255,255,255,.92)!important;border-bottom-color:var(--line)!important}
  :root[data-theme="light"] .nav{background:rgba(255,255,255,.94)!important;border-color:var(--line)!important}
- html body #view:has(.stories-shell) :is(.feed-intro,.stories-shell,.post,#deck-strip,#moh-strip,#mc-shortcut,#news-strip,#capsule-strip,.fest,.sp-box){
+ html body #view:has(.stories-shell) :is(.feed-intro,.stories-shell,.post,#deck-strip,#moh-strip,#mc-shortcut,#news-strip,#area-strip,#capsule-strip,.fest,.sp-box){
   width:min(100%,760px)!important;max-width:760px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
  html body #view:has(.stories-shell) #mc-shortcut{display:flex!important;justify-content:center;margin-top:0!important;margin-bottom:12px!important}
 }
@@ -2873,7 +2873,7 @@ function paintFeed(v,data,shared){
  const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  /* keep the home strips across a repaint so they do not blink */
- const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
+ const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):'<p class="mut">No posts yet. Tap + to share the first one.</p>')+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
  if(!shared)injectAds(v);
@@ -3946,7 +3946,7 @@ function festival(){const d=new Date(),k=(d.getMonth()+1)*100+d.getDate();
  try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",day:"numeric"}).formatToParts(d).map(x=>[x.type,x.value])),m=+p.month,n=+p.day;
  if(m===10&&n<=2)return"🌙 ঈদ মোবারক — Eid Mubarak!";if(m===12&&n>=10&&n<=12)return"🐐 ঈদ মোবারক — Eid ul-Adha Mubarak!"}catch(_){}
  return""}
-const festBanner=()=>{const f=festival();return f?`<div class="fest">${esc(f)}</div>`:""};
+const festBanner=()=>{let f=festival();if(f==="🎄 Merry Christmas"&&window.AAMORA_I18N&&AAMORA_I18N.wanted()==="bn")f="🎄 শুভ বড়দিন";return f?`<div class="fest">${esc(f)}</div>`:""};
 const queueGet=()=>{try{return JSON.parse(localStorage.getItem("aamora-q")||"[]")}catch(_){return[]}};
 async function flushQ(){if(!navigator.onLine||!me)return;const q=queueGet();if(!q.length)return;localStorage.setItem("aamora-q","[]");let ok=0;const left=[];for(const x of q){const {error}=await sb.from("posts").insert(x);error?left.push(x):ok++}if(left.length)localStorage.setItem("aamora-q",JSON.stringify(left));if(ok)toast(ok+" saved post(s) uploaded")}
 addEventListener("online",flushQ);setTimeout(flushQ,5000);
@@ -6654,12 +6654,29 @@ function openLocation(){
     const b=el("#locSave");b.disabled=true;
     const {error}=await sb.from("profiles").update({country,region:division||null,city:district,location:[district,division,country].filter(Boolean).join(", "),location_source:"manual",location_updated_at:new Date().toISOString()}).eq("id",me.id);
     if(error){b.disabled=false;return toast(error.message)}
+    const ar=await saveArea(upazila);if(ar.error)console.warn("upazila sync",ar.error.message);
     try{localStorage.setItem("aamora-world-place",JSON.stringify({country,division,district,upazila,detected:[upazila,district,division,country].filter(Boolean).join(", "),source:"manual"}))}catch(_){b.disabled=false;return toast("এই ফোনে save করা যায়নি")}
     /* show the country feed (Bangla for Bangladesh) unless a language was picked by hand */
     try{if((localStorage.getItem("aamora-feature-language")||"auto")==="auto"){localStorage.setItem("aamora-scope","country");localStorage.setItem("aamora-feed-scope-"+me.id,"country")}}catch(_){}
     toast("Location save হয়েছে ✅");setTimeout(()=>location.reload(),700);
   };
 }
+/* upazila goes to its own private table, so the counts can use it */
+const T=(bn,en)=>window.AAMORA_I18N&&AAMORA_I18N.wanted()!=="bn"?en:bn;
+const saveArea=u=>u?sb.from("user_area").upsert({user_id:me.id,upazila:u}):sb.from("user_area").delete().eq("user_id",me.id);
+async function openArea(){
+  const s=sheet(`<h3>👥 ${T("আমার এলাকায় AAMORA","AAMORA near me")}</h3><div id="arList"><p class="mut">${T("লোড হচ্ছে…","Loading…")}</p></div><button type="button" class="go" id="arInvite">${T("বন্ধুদের ডাকুন","Invite friends")}</button><button type="button" class="go alt" data-open-location>${T("Location বদলান","Change location")}</button>`);
+  s.querySelector("#arInvite").onclick=async()=>{const url=siteBase();try{if(navigator.share)await navigator.share({title:"AAMORA Social",url});else{await navigator.clipboard.writeText(url);toast(T("Link copy হয়েছে","Link copied"))}}catch(_){}};
+  const p=readAamoraPlace();
+  if(p.upazila)await saveArea(p.upazila);
+  const {data,error}=await sb.rpc("aamora_area_counts"),box=s.querySelector("#arList");
+  if(error||!data){box.innerHTML=`<p class="mut">${T("সংখ্যা লোড হয়নি।","Could not load the numbers.")}</p>`;return}
+  const row=(label,name,n)=>`<div class="setting-group"><h4>${label}${name?": "+esc(name):""}</h4><p data-user-content>${!name?T("Location set করা নেই","Location not set"):n==null?T("৫ জনের কম","Fewer than 5"):T(n.toLocaleString("bn-BD")+" জন",n+" people")}</p></div>`;
+  box.innerHTML=row(T("উপজেলা/থানা","Upazila/Thana"),p.upazila,data.upazila)+row(T("জেলা","District"),p.district||p.city,data.district)+row(T("দেশ","Country"),p.country,data.country);
+}
+function paintArea(){const v=document.getElementById("view");if(!v||document.getElementById("area-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
+  const d=document.createElement("div");d.id="area-strip";d.style.margin="8px 12px";d.innerHTML=`<button type="button" class="go alt" style="width:100%">👥 ${T("আমার এলাকায় AAMORA","AAMORA near me")} ›</button>`;d.firstChild.onclick=openArea;a.insertAdjacentElement("afterend",d)}
+let at=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(at);at=setTimeout(paintArea,150)}).observe(v,{childList:true,subtree:true})})();
 document.addEventListener("click",e=>{if(e.target.closest("[data-open-location]"))openLocation()});
 })();
 </script>

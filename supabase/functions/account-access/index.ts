@@ -72,7 +72,10 @@ Deno.serve(async (req) => {
         count("login_fail", "identifier", identKey, WINDOW_MIN),
         count("login_fail", "ip", ip, WINDOW_MIN),
       ]);
-      if (byIdent >= MAX_FAIL_PER_IDENT || byIp >= MAX_FAIL_PER_IP) {
+      // Limit this IP for this account; a higher total cap still stops spread-out guessing.
+      const { count: samePair } = await admin.from("auth_attempts").select("id", { count: "exact", head: true })
+        .eq("kind", "login_fail").eq("identifier", identKey).eq("ip", ip).gte("created_at", since(WINDOW_MIN));
+      if ((samePair || 0) >= MAX_FAIL_PER_IDENT || byIdent >= 50 || byIp >= MAX_FAIL_PER_IP) {
         return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
       }
 

@@ -2860,8 +2860,18 @@ async function getAamoraScopeIds(scope){
  const place=readAamoraPlace(),country=String(place.country||"").trim(),city=String(place.city||place.district||"").trim();
  if(!country)return [];
  let q=sb.from("profiles").select("id").eq("country",country).limit(5000);
- if(scope==="local"){if(!city)return [];q=q.eq("city",city)}
- const {data,error}=await q;if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))];
+ if(scope==="country"){const {data,error}=await q;if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
+ if(!city)return [];
+ q=q.eq("city",city);
+ const {data,error}=await q;if(error)throw error;
+ const ids=(data||[]).map(x=>x.id).filter(Boolean);
+ const upazila=String(place.upazila||"").trim();
+ if(upazila){
+  const area=await sb.from("user_area").select("user_id").eq("upazila",upazila).limit(5000);
+  if(area.error)throw area.error;
+  ids.push(...(area.data||[]).map(x=>x.user_id).filter(Boolean));
+ }
+ return [...new Set(ids)];
 }
 window.setAamoraFeedScope=scope=>{if(!["local","country","world"].includes(scope))return;const p=readAamoraPlace();if((scope!=="world"&&!p.country)||(scope==="local"&&!(p.city||p.district))){toast("আগে আপনার দেশ ও শহর Save করুন");worldHub();return}
  const I=window.AAMORA_I18N,before=I?I.wanted():"";aamoraFeedScope=scope;try{localStorage.setItem("aamora-feed-scope-"+me.id,scope);localStorage.setItem("aamora-scope",scope)}catch(_){}
@@ -2928,7 +2938,7 @@ async function homeMain(){
  const stillHome=()=>tok===homeSeq&&document.querySelector('#nav [data-t="home"].on');
  const sharedPost=new URLSearchParams(location.search).get("post");try{aamoraFeedScope=localStorage.getItem("aamora-feed-scope-"+me.id)||"world"}catch(_){aamoraFeedScope="world"}let scopeIds=null;if(!sharedPost&&!moodFilter){try{scopeIds=await getAamoraScopeIds(aamoraFeedScope)}catch(e){console.warn("feed location filter",e);scopeIds=[]}}let mutedIds=new Set();try{const mr=await sb.from("user_mutes").select("muted_id").eq("muter_id",me.id);mutedIds=new Set((mr.data||[]).map(x=>x.muted_id))}catch(_){}
  if(!CIRCLE.size){try{CIRCLE=new Set(JSON.parse(localStorage.getItem("aamora-circle-"+me.id)||"[]"))}catch(_){}}
- const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
+ const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||"")+"-"+(placeKey.upazila||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
  if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c.filter(p=>p.visibility==="public"&&!mutedIds.has(p.user_id)),false)}else cachedStr=null}catch(_){cachedStr=null}}
  if(!cachedStr&&!v.querySelector(".feed-intro"))v.innerHTML=FEED_SKEL;

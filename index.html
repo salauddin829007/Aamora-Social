@@ -1496,7 +1496,7 @@ html[data-theme="light"] body .top .brand .logo,html[data-theme="light"] body .a
 <style>#feed-scope-creators .creator-discovery-row>*{display:flex;flex-direction:column;align-items:center;text-align:center}</style>
 <style>#view #news-strip,#view #area-strip{display:none!important}</style>
 <style id="aamora-moh-grid">
-html body #moh-strip .moh-chips{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px 6px!important;overflow:visible!important;padding:4px 0!important}
+html body #moh-strip .moh-chips{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 6px!important;overflow:visible!important;padding:4px 0!important}
 html body #moh-strip .moh-chips button{display:flex!important;flex-direction:column;align-items:center;gap:6px;min-width:0;width:100%;margin:0!important;padding:4px 0!important;background:none!important;border:0!important;box-shadow:none!important;white-space:normal!important}
 #moh-strip .moh-chips i{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;font-style:normal;font-size:22px;background:color-mix(in srgb,var(--kc,#7c5cff) 20%,transparent);border:1px solid color-mix(in srgb,var(--kc,#7c5cff) 45%,transparent);transition:transform .15s}
 #moh-strip .moh-chips button:hover i{transform:translateY(-3px)}#moh-strip .moh-chips button:active i{transform:scale(.92)}
@@ -5848,8 +5848,9 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content><i>${e}</i><span>${aamoraLocalLang()!=="bn"?en:bn}</span></button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" style="--kc:${KINDS[x].c}"><i>${KINDS[x].e}</i><span>${KINDS[x].n}</span></button>`).join("")}</div>`;
+ sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"],["qa","❓","প্রশ্ন","Questions"],["poll","📊","ভোট","Polls"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content><i>${e}</i><span>${aamoraLocalLang()!=="bn"?en:bn}</span></button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" style="--kc:${KINDS[x].c}"><i>${KINDS[x].e}</i><span>${KINDS[x].n}</span></button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset.x;
+  if(x==="qa"||x==="poll")return window.aamoraHub&&window.aamoraHub[x]();
   if(x==="creators")return window.aamoraCreatorsSheet&&window.aamoraCreatorsSheet();
   if(x){const t=document.querySelector("#"+x+"-strip button");return t?t.click():toast("একটু পরে আবার চাপুন")}
   mohallaView({kind:b.dataset.k})};
@@ -7082,6 +7083,64 @@ document.addEventListener("click",e=>{
   const v=e.target.closest("[data-versions]");if(v)return versions(v.dataset.versions);
   if(e.target.closest("[data-open-memory]"))memories();
 });
+})();
+</script>
+<script id="aamora-phase2">
+/* Content series, smart polls, question hub */
+(function(){
+const insert=window.aamoraInsertPost;
+window.aamoraInsertPost=async row=>{const name=((document.getElementById("pseries")||{}).value||"").trim();if(!name)return insert(row);
+  const {count}=await sb.from("posts").select("id",{count:"exact",head:true}).eq("user_id",me.id).eq("series",name);
+  return insert({...row,series:name,caption:`📚 ${name} · পর্ব ${(count||0)+1}\n${row.caption||""}`})};
+let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{const v=document.getElementById("pvisibility");
+  if(v&&!document.getElementById("pseries"))v.insertAdjacentHTML("afterend",'<input id="pseries" maxlength="60" placeholder="📚 Series name (optional)">')},200)}).observe(document.body,{childList:true,subtree:true});
+const btn=(a,text,alt=1)=>`<button type="button" class="go${alt?" alt":""}" ${a}>${text}</button>`;
+async function series(postId){
+  const {data:p}=await sb.from("posts").select("user_id,series").eq("id",postId).single();if(!p||!p.series)return;
+  const {data}=await sb.from("posts").select("id,caption").eq("user_id",p.user_id).eq("series",p.series).order("created_at").limit(100);
+  sheet(`<h3 data-user-content>📚 ${esc(p.series)}</h3>`+(data||[]).map(x=>`<div class="setting-group"><a data-user-content href="${esc(siteBase()+"/?post="+x.id)}">${esc(String(x.caption||"").slice(0,120))}</a></div>`).join(""));
+}
+async function polls(){
+  const s=sheet(`<h3>📊 Smart Poll</h3>${btn('data-new',"+ নতুন Poll",0)}<div class="pl"><p class="mut">Loading…</p></div>`),box=s.querySelector(".pl");
+  const {data,error}=await sb.from("polls").select("*").order("created_at",{ascending:false}).limit(20);
+  if(error)return void(box.textContent=error.message);
+  box.innerHTML=data.length?"":'<p class="mut">এখনো কোনো poll নেই।</p>';
+  s.querySelector("[data-new]").onclick=()=>{s.remove();newPoll()};
+  for(const p of data){const d=document.createElement("div");d.className="setting-group";box.appendChild(d);draw(d,p)}
+}
+async function draw(d,p){
+  const [r,m]=await Promise.all([sb.rpc("poll_results",{p_poll:p.id}),sb.from("poll_votes").select("q,opt").eq("poll_id",p.id)]);
+  const res=r.data||[],mine=m.data||[],open=new Date(p.ends_at)>new Date();
+  d.innerHTML=`<h4 data-user-content>${esc(p.title)}</h4><small class="mut">${open?"শেষ হবে "+new Date(p.ends_at).toLocaleString():"ভোট শেষ"}</small>`+p.questions.map((q,i)=>{
+    const total=res.filter(x=>x.q===i).reduce((a,x)=>a+Number(x.n),0),my=mine.find(x=>x.q===i);
+    return `<p data-user-content><b>${esc(q.q)}</b></p>`+q.o.map((o,j)=>{const n=Number((res.find(x=>x.q===i&&x.opt===j)||{}).n||0),pc=total?Math.round(n*100/total):0;
+      return btn(`data-q="${i}" data-o="${j}" data-user-content ${my||!open?"disabled":""}`,`${my&&my.opt===j?"✓ ":""}${esc(o)}${my||!open?` · ${pc}% (${n})`:""}`)}).join("")}).join("")+(p.user_id===me.id?btn("data-del","Delete"):"");
+  d.querySelectorAll("[data-o]").forEach(b=>b.onclick=async()=>{const {error}=await sb.from("poll_votes").insert({poll_id:p.id,q:+b.dataset.q,opt:+b.dataset.o});error?toast(error.message):draw(d,p)});
+  const del=d.querySelector("[data-del]");if(del)del.onclick=async()=>{const {error}=await sb.from("polls").delete().eq("id",p.id);error?toast(error.message):d.remove()};
+}
+function newPoll(){
+  const block=()=>`<div class="setting-group nq"><input class="qt" maxlength="150" placeholder="প্রশ্ন"><textarea class="qo" rows="3" placeholder="প্রতি লাইনে একটি option (২–৬টি)"></textarea></div>`;
+  const s=sheet(`<h3>নতুন Poll</h3><input id="pt" maxlength="120" placeholder="Poll-এর শিরোনাম"><div id="qs">${block()}</div>${btn('id="addq"',"+ আরেকটি প্রশ্ন")}<select id="pd"><option value="24">২৪ ঘণ্টা</option><option value="72">৩ দিন</option><option value="168">৭ দিন</option></select>${btn('id="go"',"Publish",0)}`);
+  s.querySelector("#addq").onclick=()=>{if(s.querySelectorAll(".nq").length<5)s.querySelector("#qs").insertAdjacentHTML("beforeend",block())};
+  s.querySelector("#go").onclick=async()=>{const title=s.querySelector("#pt").value.trim(),qs=[...s.querySelectorAll(".nq")].map(n=>({q:n.querySelector(".qt").value.trim(),o:n.querySelector(".qo").value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,6)}));
+    if(title.length<3||qs.some(q=>!q.q||q.o.length<2))return toast("শিরোনাম, প্রশ্ন আর অন্তত ২টি option দিন");
+    const {error}=await sb.from("polls").insert({title,questions:qs,ends_at:new Date(Date.now()+s.querySelector("#pd").value*36e5).toISOString()});
+    if(error)return toast(error.message);s.remove();polls()};
+}
+async function qa(parent=null,title=""){
+  const s=sheet(`<h3 data-user-content>${parent?esc(title):"❓ Question Hub"}</h3><textarea id="qb" maxlength="500" rows="2" placeholder="${parent?"আপনার উত্তর":"আপনার প্রশ্ন"}"></textarea>${parent?"":'<label><input type="checkbox" id="qan"> নাম গোপন রাখুন (admin দেখতে পারবে)</label>'}${btn('id="qs"',parent?"উত্তর দিন":"প্রশ্ন করুন",0)}<div class="ql"><p class="mut">Loading…</p></div>`),box=s.querySelector(".ql");
+  const again=()=>{s.remove();qa(parent,title)};
+  s.querySelector("#qs").onclick=async()=>{const body=s.querySelector("#qb").value.trim();if(body.length<3)return toast("আরেকটু লিখুন");
+    const {error}=await sb.rpc("qa_add",{p_body:body,p_parent:parent,p_anon:!!(s.querySelector("#qan")||{}).checked});error?toast(error.message):again()};
+  const {data,error}=await sb.rpc("qa_list",{p_parent:parent});
+  if(error)return void(box.textContent=error.message);
+  box.innerHTML=(data||[]).map(x=>`<div class="setting-group"><small class="mut" data-user-content>${esc(x.author||"নাম গোপন")}</small><p data-user-content>${esc(x.body)}</p>${parent?"":btn(`data-open="${x.id}"`,`💬 ${x.answers} উত্তর`)}${btn(`data-act="${x.id}" data-do="${x.mine?"delete":"report"}"`,x.mine?"Delete":"Report")}</div>`).join("")||'<p class="mut">এখনো কিছু নেই।</p>';
+  box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{s.remove();qa(+b.dataset.open,data.find(x=>x.id==b.dataset.open).body)});
+  box.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("qa_action",{p_id:+b.dataset.act,p_do:b.dataset.do});error?toast(error.message):b.dataset.do==="report"?(b.disabled=true,toast("Report পাঠানো হয়েছে")):again()});
+}
+window.aamoraHub={qa:()=>qa(),poll:()=>polls()};
+document.addEventListener("click",e=>{const c=e.target.closest(".post .cap");if(!c||!c.textContent.trim().startsWith("📚"))return;
+  const l=c.closest(".post").querySelector("[data-like]");if(l)series(l.dataset.like)});
 })();
 </script>
 </body>

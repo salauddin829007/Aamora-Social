@@ -3109,7 +3109,7 @@ if(result.error){toast(result.error.message);return}const btn=document.querySele
 async function sharePost(id){const u=new URL(siteBase()+location.pathname);u.searchParams.set("post",id);const url=u.toString();try{if(navigator.share){await navigator.share({title:"AAMORA Social post",text:"See this post on AAMORA Social",url});return}if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);toast("Post link copied");return}}catch(err){if(err&&err.name==="AbortError")return}
 const s=sheet(`<h3 style="margin-bottom:10px">Share post link</h3><input id="shareurl" readonly value="${esc(url)}"><button class="go" id="copyshare">Copy link</button>`);const inp=s.querySelector("#shareurl");s.querySelector("#copyshare").onclick=async()=>{try{inp.select();if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);else document.execCommand("copy");toast("Post link copied");s.remove()}catch(_){toast("Select and copy the link")}}}
 function postMenu(id,own,pinned=false){const actions=own?[["edit","✏️ Edit post / Reel"],["pin",pinned?"📌 Unpin from profile":"📌 Pin to profile"],["save","🔖 Save"],["favorite","⭐ Add to favourites"],["archive","📦 Archive post"],["delete","🗑️ Delete post","danger"]]: [["save","🔖 Save"],["favorite","⭐ Add to favourites"],["mute","🔕 Mute this user"],["report","⚑ Report post","danger"]];const s=sheet(`<div class="post-menu-sheet"><h3 style="margin:2px 0 8px">Post / Reel options</h3>${actions.map(a=>`<button class="${a[2]||""}" data-post-action="${a[0]}">${a[1]}</button>`).join("")}</div>`);s.querySelectorAll("[data-post-action]").forEach(btn=>btn.onclick=()=>{s.remove();runPostAction(id,btn.dataset.postAction,pinned)})}
-async function runPostAction(id,action,pinned=false){if(action==="edit"){const {data:p,error}=await sb.from("posts").select("caption").eq("id",id).single();if(error)return toast(error.message);const s=sheet(`<h3 style="margin-bottom:10px">Edit post</h3><textarea id="editcaption" rows="5" maxlength="500" placeholder="Write a caption…">${esc(p.caption||"")}</textarea><button class="go" id="saveedit">Save changes</button>`);s.querySelector("#saveedit").onclick=async()=>{const {error}=await sb.from("posts").update({caption:s.querySelector("#editcaption").value.trim()}).eq("id",id).eq("user_id",me.id);if(error)return toast(error.message);s.remove();toast("Post updated");if(document.querySelector(".reels"))reels();else home()};return}
+async function runPostAction(id,action,pinned=false){if(action==="edit"){const {data:p,error}=await sb.from("posts").select("caption").eq("id",id).single();if(error)return toast(error.message);const s=sheet(`<h3 style="margin-bottom:10px">Edit post</h3><textarea id="editcaption" rows="5" maxlength="500" placeholder="Write a caption…">${esc(p.caption||"")}</textarea><button class="go" id="saveedit">Save changes</button><button type="button" class="go alt" data-versions="${id}">🕘 Earlier versions</button>`);s.querySelector("#saveedit").onclick=async()=>{const {error}=await sb.from("posts").update({caption:s.querySelector("#editcaption").value.trim()}).eq("id",id).eq("user_id",me.id);if(error)return toast(error.message);s.remove();toast("Post updated");if(document.querySelector(".reels"))reels();else home()};return}
 if(action==="delete"){if(!confirm("Delete this post permanently?"))return;const {error}=await sb.from("posts").delete().eq("id",id).eq("user_id",me.id);if(error)return toast(error.message);document.querySelector(`[data-post="${CSS.escape(String(id))}"]`)?.remove();toast("Post deleted");return}
 if(action==="archive"){const {error}=await sb.from("posts").update({archived:true}).eq("id",id).eq("user_id",me.id);if(error)return toast(error.message);document.querySelector(`[data-post="${CSS.escape(String(id))}"]`)?.remove();toast("Post archived");return}
 if(action==="mute"){const {data:p}=await sb.from("posts").select("user_id").eq("id",id).maybeSingle();if(!p||p.user_id===me.id)return toast("Cannot mute this user");const {data:old}=await sb.from("user_mutes").select("muted_id").eq("muter_id",me.id).eq("muted_id",p.user_id).maybeSingle();const z=old?await sb.from("user_mutes").delete().eq("muter_id",me.id).eq("muted_id",p.user_id):await sb.from("user_mutes").insert({muter_id:me.id,muted_id:p.user_id});if(z.error)return toast(z.error.message);toast(old?"User unmuted":"User muted");home();return}
@@ -3310,6 +3310,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
+<button type="button" class="setting-row" data-open-memory><span class="si">🌅</span><span class="st"><b>Memory Lane</b><small>Your posts from this day in earlier years</small></span></button>
 <button type="button" class="setting-row" data-open-saved><span class="si">🔖</span><span class="st"><b>Saved &amp; Collections</b><small>Your saved posts in folders</small></span></button>
 <button type="button" class="setting-row" data-open-location><span class="si">📍</span><span class="st"><b>Location</b><small>Country, district, upazila</small></span></button>
 <div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>App language</b><small>Menus and buttons across AAMORA. Automatic follows your device language.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
@@ -7035,6 +7036,51 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-open-saved]"))return saved();
   const c=e.target.closest(".stat>span:first-child"),post=c&&c.closest(".post"),b=post&&post.querySelector("[data-like]");
   if(b)insights(b.dataset.like);
+});
+})();
+</script>
+<script id="aamora-phase1">
+/* Post expiry, smart hashtags, post versions, memory lane */
+(function(){
+const insert=window.aamoraInsertPost;
+window.aamoraInsertPost=row=>{const h=+(document.getElementById("pexpiry")||{}).value||0;
+  return insert(h?{...row,expires_at:new Date(Date.parse(row.publish_at||new Date())+h*36e5).toISOString()}:row)};
+const WORDS=[[/রক্ত|blood/i,"রক্তদান BloodDonation"],[/খাবার|রান্না|food/i,"খাবার Food"],[/ক্রিকেট|cricket/i,"Cricket"],[/ফুটবল|football/i,"Football"],[/ঘুর|ভ্রমণ|travel|tour/i,"ভ্রমণ Travel"],[/পড়া|স্কুল|কলেজ|exam|study/i,"Study"],[/চাকরি|job/i,"চাকরি Jobs"],[/ঈদ|eid/i,"ঈদমোবারক"],[/বিজয়|স্বাধীনতা/,"Bangladesh"],[/বৃষ্টি|rain/i,"বৃষ্টি"],[/ছবি|photo/i,"Photography"]];
+function suggest(area,box){
+  const t=area.value,p=readAamoraPlace(),tags=[];
+  WORDS.forEach(([re,v])=>{if(re.test(t))tags.push(...v.split(" "))});
+  if(p.district)tags.push(p.district.replace(/[^\p{L}\p{M}\p{N}]/gu,""));
+  (t.match(/(?<![#@\p{L}\p{M}])[\p{L}\p{M}]{5,}/gu)||[]).slice(0,3).forEach(w=>tags.push(w));
+  tags.push("AAMORA");
+  box.innerHTML=[...new Set(tags)].filter(x=>!t.includes("#"+x)).slice(0,8).map(x=>`<button type="button" class="go alt" style="width:auto;margin:0;padding:5px 10px" data-tag="${esc(x)}">#${esc(x)}</button>`).join("");
+  box.onclick=e=>{const b=e.target.closest("[data-tag]");if(!b)return;area.value=(area.value.trim()+" #"+b.dataset.tag).trim();area.dispatchEvent(new Event("input",{bubbles:true}));b.remove()};
+}
+function enhance(){
+  const vis=document.getElementById("pvisibility");if(!vis||document.getElementById("pexpiry"))return;
+  let root=vis.parentElement;while(root&&!root.querySelector("textarea"))root=root.parentElement;
+  vis.insertAdjacentHTML("afterend",`<select id="pexpiry" aria-label="Post expiry"><option value="0">⏳ Never expires</option><option value="24">Hide after 24 hours</option><option value="72">Hide after 3 days</option><option value="168">Hide after 7 days</option><option value="720">Hide after 30 days</option></select>`);
+  const area=root&&root.querySelector("textarea");if(!area)return;
+  const b=document.createElement("button"),box=document.createElement("div");
+  b.type="button";b.className="go alt";b.textContent="# Suggest hashtags";box.style.cssText="display:flex;flex-wrap:wrap;gap:6px";
+  b.onclick=()=>suggest(area,box);area.after(b,box);
+}
+let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(enhance,200)}).observe(document.body,{childList:true,subtree:true});
+const when=d=>new Date(d).toLocaleString();
+async function versions(id){
+  const s=sheet(`<h3>🕘 Earlier versions</h3><div class="pv"><p class="mut">Loading…</p></div>`),box=s.querySelector(".pv");
+  const {data,error}=await sb.from("post_versions").select("caption,saved_at").eq("post_id",id).order("saved_at",{ascending:false}).limit(30);
+  box.innerHTML=error?esc(error.message):data.map(v=>`<div class="setting-group"><small class="mut">Changed ${esc(when(v.saved_at))}</small><p data-user-content>${esc(v.caption||"(no text)")}</p></div>`).join("")||'<p class="mut">No earlier versions.</p>';
+}
+async function memories(){
+  const s=sheet(`<h3>🌅 Memory Lane</h3><div class="ml"><p class="mut">Loading…</p></div>`),box=s.querySelector(".ml"),now=new Date(),out=[];
+  for(let y=1;y<=3;y++){const day=new Date(now.getFullYear()-y,now.getMonth(),now.getDate());
+    const {data,error}=await sb.from("posts").select("id,caption,created_at").eq("user_id",me.id).gte("created_at",new Date(+day-864e5).toISOString()).lt("created_at",new Date(+day+2*864e5).toISOString()).limit(10);
+    if(error)return void(box.textContent=error.message);out.push(...(data||[]))}
+  box.innerHTML=out.map(p=>`<div class="setting-group"><a href="${esc(siteBase()+"/?post="+p.id)}"><small class="mut">${esc(when(p.created_at))}</small><br><span data-user-content>${esc(p.caption||"Photo / video")}</span></a></div>`).join("")||'<p class="mut">Nothing from this day in earlier years yet. Your posts will show up here after a year.</p>';
+}
+document.addEventListener("click",e=>{
+  const v=e.target.closest("[data-versions]");if(v)return versions(v.dataset.versions);
+  if(e.target.closest("[data-open-memory]"))memories();
 });
 })();
 </script>

@@ -6883,6 +6883,18 @@ button{transition:transform .12s,opacity .12s}
 button:active{transform:scale(.97)}
 :root[data-theme="light"]{--bg:#f4f5f7;--ink:#14171f;--mute:#5b6475;--line:rgba(20,23,31,.12);--chip:#eceef2;--card:#fff;--glass:#fff;--panel:#fff;--brand:#0f9f99;--brand2:#6a59e0;--accent:#0f9f99}
 :root[data-theme="light"] body,:root[data-theme="light"] #app{background:#f4f5f7!important;color:var(--ink)}
+/* Login / sign-up screen */
+#app .auth{position:relative;isolation:isolate;min-height:100%;border:0!important;padding:32px 18px!important;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;background:radial-gradient(60% 50% at 12% 8%,rgba(34,199,192,.38),transparent 70%),radial-gradient(55% 55% at 90% 92%,rgba(124,108,242,.42),transparent 70%),radial-gradient(40% 40% at 88% 10%,rgba(236,72,153,.22),transparent 70%),#0b0f1a!important;color:#f3f5f8!important;display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+#app .auth>*{width:100%;max-width:360px;box-sizing:border-box}
+#app .auth>img.big{width:104px;height:104px;border-radius:50%;filter:drop-shadow(0 10px 30px rgba(34,199,192,.45))}
+#app .auth h1.logo{font-size:34px;text-align:center;margin:14px 0 2px;background:linear-gradient(90deg,#3ee6d8,#a99bff,#f28ac4);-webkit-background-clip:text;background-clip:text;color:transparent}
+#app .auth p,#app .auth .sw,#app .auth label{color:#aab4c6!important;text-align:center}
+#app .auth input,#app .auth select{height:50px;border-radius:14px!important;border:1px solid rgba(255,255,255,.14)!important;background:rgba(255,255,255,.07)!important;color:#fff!important;padding:0 16px;color-scheme:dark}
+#app .auth select option{background:#141a28;color:#fff}
+#app .auth input::placeholder{color:#8f9ab0}
+#app .auth input:focus,#app .auth select:focus{outline:0;border-color:#3ee6d8!important;box-shadow:0 0 0 3px rgba(62,230,216,.2)}
+#app .auth button.go:not(.alt){min-height:50px;border:0!important;border-radius:14px!important;font-weight:700;color:#fff;background:linear-gradient(90deg,#12b8b0,#7c6cf2)!important;box-shadow:0 10px 28px rgba(124,108,242,.38)}
+#app .auth a,#app .auth .sw b{color:#7ee8df!important}
 </style>
 </body>
 </html>

@@ -1,7 +1,7 @@
 name: Deploy webpage (GitHub Pages)
 on:
   push:
-    branches: [future-glass-redesign]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

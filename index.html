@@ -5,7 +5,7 @@
 <title>AAMORA Social</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101522"><meta name="color-scheme" content="dark">
-<script>try{const t=localStorage.getItem("aamora-theme");if(["glass","violet","ocean"].includes(t))document.documentElement.dataset.theme=t}catch(_){}</script>
+<script>try{const t=localStorage.getItem("aamora-theme");if(["glass","violet","ocean","light","dark"].includes(t))document.documentElement.dataset.theme=t}catch(_){}</script>
 <link rel="icon" href="favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="icon" href="icon-192.png?v=2" sizes="192x192" type="image/png">
@@ -2783,7 +2783,7 @@ function refreshProf(){
  }).catch(()=>{});
 }
 async function start(){
-applyTheme(localStorage.getItem("aamora-theme")||"glass");document.documentElement.classList.toggle("fest-on",!!festival());
+applyTheme(localStorage.getItem("aamora-theme")||"glass");document.documentElement.classList.toggle("fest-on",!!festival()&&!["light","dark"].includes(document.documentElement.dataset.theme));
 if(!me)return authView();
 let warm=null;try{const c=JSON.parse(localStorage.getItem("aamora-prof-"+me.id)||"null");if(c&&c.id===me.id&&c.is_active!==false)warm=c}catch(_){}
 if(!warm)root.innerHTML='<div class="auth"><h1 class="logo">AAMORA Social</h1><p>Loading your account…</p></div>';
@@ -2791,7 +2791,7 @@ try{
  const result=warm?{data:warm,error:null}:await Promise.race([sb.from("profiles").select("*").eq("id",me.id).single(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Account loading timed out. Check your internet and try again.")),15000))]);
  if(result.error)throw result.error;
  if(!result.data)throw new Error("Your profile could not be found. Please contact support.");
- prof=result.data;applyTheme(prof.theme||localStorage.getItem("aamora-theme")||"glass");try{localStorage.setItem("aamora-prof-"+me.id,JSON.stringify(prof))}catch(_){}
+ prof=result.data;applyTheme(["light","dark"].includes(localStorage.getItem("aamora-theme"))?localStorage.getItem("aamora-theme"):(prof.theme||localStorage.getItem("aamora-theme")||"glass"));try{localStorage.setItem("aamora-prof-"+me.id,JSON.stringify(prof))}catch(_){}
  if(prof.is_active===false){if(!confirm("This account is deactivated. Reactivate it now?")){await sb.auth.signOut();return authView()}const {error}=await sb.from("profiles").update({is_active:true}).eq("id",me.id);if(error)throw error;prof.is_active=true;toast("Account reactivated successfully")}
  sb.from("profiles").update({last_active_at:new Date().toISOString()}).eq("id",me.id).then(()=>{}).catch(e=>console.warn("Last active update failed",e));
  root.innerHTML=`<div class="top" id="top"></div><div id="view"></div><nav class="nav" id="nav">${NAV.filter(n=>n[0]!=="reels"||ON.channel).map(n=>`<button type="button" data-t="${n[0]}" class="${n[0]==="create"?"add":""}" aria-label="${n[1]||"Create post"}">${ic(n[2])}${n[1]}${n[0]==="chat"?'<span class="dot" id="nd"></span>':""}</button>`).join("")}</nav>`;
@@ -3220,7 +3220,7 @@ async function run(){clearTimeout(t);t=setTimeout(async()=>{const q=input.value.
 if(kind==="people"){const {data,error}=await sb.from("profiles").select("id,username,full_name,avatar_url").or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(15);if(error){out.innerHTML='<p class="mut">'+esc(error.message)+'</p>';return}out.innerHTML=(data||[]).map(p=>`<div class="row" data-u="${p.id}">${av(p)}<div><b>${esc(p.full_name||p.username)}</b><br><small style="color:var(--mute)">@${esc(p.username)}</small></div></div>`).join("")||'<p class="mut">No people found.</p>';out.querySelectorAll("[data-u]").forEach(r=>r.onclick=()=>{s.remove();profile(r.dataset.u)})}
 else{const term=kind==="tags"?"#"+q:q;const {data,error}=await sb.from("posts").select("id,caption,created_at,user_id,profiles!posts_user_id_fkey(username,avatar_url)").eq("archived",false).ilike("caption","%"+term+"%").order("created_at",{ascending:false}).limit(20);if(error){out.innerHTML='<p class="mut">'+esc(error.message)+'</p>';return}out.innerHTML=(data||[]).map(p=>`<div class="row" data-searchpost="${p.id}">${av(p.profiles||{})}<div style="min-width:0"><b>@${esc(p.profiles?.username||"user")}</b><br><small>${esc((p.caption||"").slice(0,140))}</small></div></div>`).join("")||'<p class="mut">No matching posts found.</p>';out.querySelectorAll("[data-searchpost]").forEach(r=>r.onclick=()=>{s.remove();openPost(+r.dataset.searchpost,false)})}},250)}
 input.oninput=run}
-function applyTheme(theme){const value=["glass","violet","ocean"].includes(theme)?theme:"glass";document.documentElement.dataset.theme=value;try{localStorage.setItem("aamora-theme",value)}catch(_){}}
+function applyTheme(theme){const value=["glass","violet","ocean","light","dark"].includes(theme)?theme:"glass";document.documentElement.dataset.theme=value;document.documentElement.style.colorScheme=value==="light"?"light":"dark";try{localStorage.setItem("aamora-theme",value)}catch(_){}}
 // Refresh web assets and offer a signed native APK update when a newer release exists.
 async function updateApp(){
  toast("Checking for updates…");
@@ -3267,7 +3267,7 @@ async function checkAamoraWarnings(){
 }
 
 function settings(){
-const theme=prof?.theme||localStorage.getItem("aamora-theme")||"glass";
+const lt=localStorage.getItem("aamora-theme"),theme=(lt==="light"||lt==="dark")?lt:(prof?.theme||lt||"glass");
 const notif=typeof Notification!=="undefined"?Notification.permission:"unsupported";
 const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA · PERSONAL CONTROL CENTER</span><h2>Make Aamora yours.</h2><p>Your space, your boundaries, your experience.</p><div class="control-orbit" aria-hidden="true"><i></i><i></i><i></i></div><div class="control-tags"><span>PRIVACY</span><span>STYLE</span><span>CONTROL</span></div></section><div class="settings-head"><h2>Settings & privacy</h2><button class="settings-close" id="sc" aria-label="Close">×</button></div>
 <div class="setting-group"><h4>Location</h4><button type="button" class="go alt" data-open-location>📍 Country, district, upazila</button></div>
@@ -3293,7 +3293,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 </div>
 <div class="setting-group"><h4>Preferences</h4>
 <div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>App language</b><small>Menus and buttons across AAMORA. Automatic follows your device language.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
-<div class="setting-row"><span class="si">🎨</span><span class="st"><b>Theme</b><small>Choose a fixed AAMORA colour theme. Syncs with your account.</small></span><select id="theme"><option value="glass" ${theme==="glass"?"selected":""}>Aamora Glass</option><option value="violet" ${theme==="violet"?"selected":""}>Royal Violet</option><option value="ocean" ${theme==="ocean"?"selected":""}>Emerald Ocean</option></select></div>
+<div class="setting-row"><span class="si">🎨</span><span class="st"><b>Theme</b><small>Choose a fixed AAMORA colour theme. Syncs with your account.</small></span><select id="theme"><option value="light" ${theme==="light"?"selected":""}>☀️ Light</option><option value="dark" ${theme==="dark"?"selected":""}>🌙 Dark</option><option value="glass" ${theme==="glass"?"selected":""}>Aamora Glass</option><option value="violet" ${theme==="violet"?"selected":""}>Royal Violet</option><option value="ocean" ${theme==="ocean"?"selected":""}>Emerald Ocean</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
 <div class="setting-row"><span class="si">📶</span><span class="st"><b>Data saver</b><small>Photos and videos load only when you tap. Video size is shown first.</small></span><select id="saver"><option value="auto" ${saverPref()==="auto"?"selected":""}>Auto (slow network)</option><option value="1" ${saverPref()==="1"?"selected":""}>On</option><option value="0" ${saverPref()==="0"?"selected":""}>Off</option></select></div>
 <button class="setting-row" id="notify"><span class="si">${ic("bell")}</span><span class="st"><b>Notifications</b><small>${notif==="granted"?"Browser notifications allowed":notif==="denied"?"Blocked in browser settings":"Manage browser notification permission"}</small></span><span class="arr">›</span></button>
@@ -6871,16 +6871,18 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-open-location]"
 body,#app,button,input,select,textarea{font-family:Inter,"Hind Siliguri",system-ui,sans-serif!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #app{line-height:1.5}
 h1,h2,h3,h4{letter-spacing:-.01em;font-weight:700}
-:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]){
+:root[data-theme="dark"]{
  --bg:#0b0d12;--ink:#f3f5f8;--mute:#9aa3b2;--line:rgba(255,255,255,.09);--chip:rgba(255,255,255,.06);
  --brand:#22c7c0;--brand2:#7c6cf2;--card:#14171f;--glass:#14171f;--accent:#22c7c0}
-:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]) body,
-:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]) #app{background:#0b0d12!important}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] #app{background:#0b0d12!important}
 .stories-shell,.post,.setting-row,.moh-card{border-radius:16px!important;border-color:var(--line)!important;box-shadow:none!important}
 .stories-shell,.moh-card{background:var(--card)!important}
 #view .go.alt,.feed-world-link,.studio-option{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:none!important;color:var(--ink)}
 button{transition:transform .12s,opacity .12s}
 button:active{transform:scale(.97)}
+:root[data-theme="light"]{--bg:#f4f5f7;--ink:#14171f;--mute:#5b6475;--line:rgba(20,23,31,.12);--chip:#eceef2;--card:#fff;--glass:#fff;--panel:#fff;--brand:#0f9f99;--brand2:#6a59e0;--accent:#0f9f99}
+:root[data-theme="light"] body,:root[data-theme="light"] #app{background:#f4f5f7!important;color:var(--ink)}
 </style>
 </body>
 </html>

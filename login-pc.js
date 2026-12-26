@@ -1,12 +1,15 @@
-/* PC login page (1000px+), laid out on a 1672x941 stage and scaled to the window.
+/* PC login page (900px+, same breakpoint as the old split layout), laid out on a 1672x941 stage and scaled to the window.
    The app's own inputs and buttons are moved into it, so their handlers keep working. */
 (function(){
 "use strict";
-const mq=matchMedia("(min-width:1000px)");
+const mq=matchMedia("(min-width:900px)");
 const T={en:{wb:"Welcome Back!",sub:"Login to continue to Aamora Social",em:"Username, email or phone",pw:"Password (6+ characters)",login:"Log In",fp:"Forgot Password?",ca:"Create Account",or:"or continue with",with:"Continue with ",priv:"Your privacy is our priority"},
  bn:{wb:"আবার স্বাগতম!",sub:"Aamora Social-এ লগ ইন করুন",em:"ইউজারনেম, ইমেইল বা ফোন",pw:"পাসওয়ার্ড (৬+ অক্ষর)",login:"লগ ইন",fp:"পাসওয়ার্ড ভুলে গেছেন?",ca:"অ্যাকাউন্ট খুলুন",or:"অথবা",with:"চালিয়ে যান: ",priv:"আপনার গোপনীয়তা আমাদের অগ্রাধিকার"}};
 const css=document.createElement("style");
 css.textContent=`
+html body:has(#app .auth.pc){display:block!important}
+html body:has(#app .auth.pc) #auth-hero{display:none!important}
+html body #app#app:has(>.auth.pc){width:100%!important;transform:none!important;backdrop-filter:none!important}
 #app#app .auth.pc{position:fixed!important;inset:0;z-index:5;width:100%!important;max-width:none!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden;background:radial-gradient(60% 70% at 0 0,#7a18e0,transparent 70%),radial-gradient(50% 60% at 100% 100%,#0b63d8,transparent 70%),radial-gradient(50% 50% at 0 100%,#8a14d0,transparent 70%),#1c0668!important}
 #app#app .auth.pc>#st{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;max-width:none!important;width:1672px!important;height:941px!important;padding:0!important;color:#fff;text-align:left}
 #st *{box-sizing:border-box}#st .a{position:absolute;margin:0;white-space:nowrap}

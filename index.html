@@ -1484,6 +1484,11 @@ select,option{background-color:var(--bg)!important}
 @media(max-width:599px){#view .feed-intro-compact .feed-intro-title{display:none}}
 .setting-row:has(#feature-language),label:has(#tl-lang),.setting-row:has(#tl-lang),#tl-lang{display:none!important}
 </style>
+<style id="aamora-glow">
+html body .top .brand .logo,html body .auth h1.logo{background:linear-gradient(100deg,#0fb8a8 0%,#7c5cff 30%,#fff 42%,#ff3d9a 55%,#7c5cff 75%,#0fb8a8 100%)!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;animation:aamora-shine 3.2s linear infinite!important;filter:drop-shadow(0 0 6px #a855f7aa)}
+@keyframes aamora-shine{from{background-position:100% 0}to{background-position:-66.6% 0}}
+@media(prefers-reduced-motion:reduce){html body .top .brand .logo,html body .auth h1.logo{animation:none!important}}
+</style>
 <style id="aamora-desktop-auth">
 #auth-hero{display:none}
 @media(min-width:900px){

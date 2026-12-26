@@ -1487,7 +1487,6 @@ select,option{background-color:var(--bg)!important}
 <style id="aamora-glow">
 html body .top .brand .logo,html body .auth h1.logo{background:linear-gradient(100deg,#0fb8a8 0%,#7c5cff 30%,#fff 42%,#ff3d9a 55%,#7c5cff 75%,#0fb8a8 100%)!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;animation:aamora-shine 3.2s linear infinite!important;filter:drop-shadow(0 0 6px #a855f7aa)}
 @keyframes aamora-shine{from{background-position:100% 0}to{background-position:-66.6% 0}}
-@media(prefers-reduced-motion:reduce){html body .top .brand .logo,html body .auth h1.logo{animation:none!important}}
 </style>
 <style id="aamora-title-contrast">
 /* solid, readable title colours; the moving highlight never turns white on a light page */
@@ -1495,6 +1494,7 @@ html body .top .brand .logo,html body .auth h1.logo{background-image:linear-grad
 html[data-theme="light"] body .top .brand .logo,html[data-theme="light"] body .auth h1.logo{background-image:linear-gradient(100deg,#0f5f59 0%,#4c1d95 30%,#1d4ed8 45%,#9d174d 60%,#4c1d95 78%,#0f5f59 100%)!important;filter:none!important}
 </style>
 <style>#feed-scope-creators .creator-discovery-row>*{display:flex;flex-direction:column;align-items:center;text-align:center}</style>
+<style>#view #news-strip,#view #area-strip{display:none!important}</style>
 <style id="aamora-desktop-auth">
 #auth-hero{display:none}
 @media(min-width:900px){
@@ -2978,7 +2978,7 @@ function paintFeed(v,data,shared){
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):`<p class="mut">${aamoraFeedScope==="local"?"এলাকায় এখনো কোনো Public পোস্ট নেই।":"এই পরিসরে এখনো কোনো Public পোস্ট নেই।"} ${aamoraFeedScope==="world"?"Be the first to share something!":"অন্য পরিসর দেখতে Country বা Worldwide চাপুন।"}</p>`)+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
  if(!shared)setTimeout(()=>window.feedScopeTrending&&window.feedScopeTrending().catch(()=>{}),0);
-  if(!shared)setTimeout(()=>window.feedScopeCreators&&window.feedScopeCreators().catch(()=>{}),80);
+  if(!shared)setTimeout(()=>0,80);
  if(!shared)injectAds(v);
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
@@ -4751,9 +4751,10 @@ async function feedScopeTrending(){
 }
 /* --- scope-aware creator discovery --- */
 window.feedScopeCreators=feedScopeCreators;
-async function feedScopeCreators(){
- const box=document.querySelector("#view .stories-shell");
- if(!box||document.getElementById("feed-scope-creators"))return;
+window.aamoraCreatorsSheet=()=>{const s=sheet("<div></div>");feedScopeCreators(s.querySelector("div:empty"),s)};
+async function feedScopeCreators(target,sheetEl){
+ const box=target;
+ if(!box)return;
  const scope=typeof aamoraFeedScope==="string"?aamoraFeedScope:"world";
  const place=readAamoraPlace();
  const bn=scope!=="world"&&(window.AAMORA_COUNTRY_LANG||{})[place.country]==="bn";
@@ -4761,7 +4762,7 @@ async function feedScopeCreators(){
  const wrap=document.createElement("section");
  wrap.id="feed-scope-creators";wrap.className="trend";wrap.style.margin="8px 12px";
  wrap.innerHTML="<b>✦ "+esc(title)+"</b><div class=\"creator-discovery-row\" style=\"display:flex;gap:10px;overflow-x:auto;padding:10px 0 4px\"><span class=\"mut\">"+(bn?"লোড হচ্ছে…":"Loading…")+"</span></div>";
- box.insertAdjacentElement("afterend",wrap);
+ box.appendChild(wrap);
  try{
   let ids=null;if(scope!=="world")ids=await getAamoraScopeIds(scope);
   let posts=sb.from("posts").select("user_id").eq("visibility","public").eq("archived",false).gt("created_at",new Date(Date.now()-30*864e5).toISOString()).order("created_at",{ascending:false}).limit(1000);
@@ -4769,7 +4770,7 @@ async function feedScopeCreators(){
   const pr=posts?await posts:{data:[],error:null};if(pr.error)throw pr.error;
   const postCounts=new Map();(pr.data||[]).forEach(x=>{if(x.user_id)postCounts.set(x.user_id,(postCounts.get(x.user_id)||0)+1)});
   const userIds=[...postCounts.keys()].slice(0,100);
-  if(!userIds.length){wrap.remove();return}
+  if(!userIds.length){wrap.querySelector(".creator-discovery-row").textContent=bn?"এখনো কোনো ক্রিয়েটর নেই।":"No creators yet.";return}
   const [people,followers]=await Promise.all([
    sb.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id",userIds).limit(100),
    sb.from("follows").select("following").in("following",userIds).limit(10000)
@@ -4777,11 +4778,11 @@ async function feedScopeCreators(){
   if(people.error)throw people.error;if(followers.error)throw followers.error;
   const followerCounts=new Map();(followers.data||[]).forEach(x=>followerCounts.set(x.following,(followerCounts.get(x.following)||0)+1));
   const creators=(people.data||[]).filter(x=>x.id!==me.id).sort((a,b)=>(followerCounts.get(b.id)||0)-(followerCounts.get(a.id)||0)||(postCounts.get(b.id)||0)-(postCounts.get(a.id)||0)).slice(0,8);
-  if(!creators.length){wrap.remove();return}
+  if(!creators.length){wrap.querySelector(".creator-discovery-row").textContent=bn?"এখনো কোনো ক্রিয়েটর নেই।":"No creators yet.";return}
   const row=wrap.querySelector(".creator-discovery-row");
   row.innerHTML=creators.map(p=>'<button type="button" data-scope-creator="'+esc(p.id)+'" style="flex:none;width:116px;padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:var(--chip);text-align:center">'+av(p)+'<b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;font-size:12px">'+esc(p.full_name||p.username||"AAMORA user")+(p.is_verified?" ✓":"")+'</b><small style="color:var(--mute)">'+(followerCounts.get(p.id)||0).toLocaleString()+' '+(bn?"ফলোয়ার":"followers")+'</small></button>').join("");
-  row.querySelectorAll("[data-scope-creator]").forEach(b=>b.onclick=()=>profile(b.dataset.scopeCreator));
- }catch(e){console.warn("scope creators",e);wrap.remove()}
+  row.querySelectorAll("[data-scope-creator]").forEach(b=>b.onclick=()=>{sheetEl&&sheetEl.remove();profile(b.dataset.scopeCreator)});
+ }catch(e){console.warn("scope creators",e);wrap.querySelector(".creator-discovery-row").textContent=bn?"এখনো কোনো ক্রিয়েটর নেই।":"No creators yet."}
 }
 async function addTrending(){
   const sq=document.querySelector(".sheet #sq");if(!sq||document.getElementById("trend"))return;
@@ -5857,8 +5858,11 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
- sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;mohallaView({kind:b.dataset.k})};
+ sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content>${e} ${aamoraLocalLang()!=="bn"?en:bn}</button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset.x;
+  if(x==="creators")return window.aamoraCreatorsSheet&&window.aamoraCreatorsSheet();
+  if(x){const t=document.querySelector("#"+x+"-strip button");return t?t.click():toast("একটু পরে আবার চাপুন")}
+  mohallaView({kind:b.dataset.k})};
  anchor.insertAdjacentElement("afterend",sec);
 }
 let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});

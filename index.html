@@ -2857,11 +2857,11 @@ async function adStats(list){const ids=[...new Set(list.filter(a=>a.post_id).map
 function injectAds(v){adsLoad().then(async all=>{const hid=adHidden(),list=all.filter(a=>!hid.includes(String(a.id)));if(!list.length||!v||!v.isConnected)return;await adStats(list);if(!v.isConnected)return;[...v.querySelectorAll("article.post[data-post]:not(.ad)")].forEach((el,i)=>{const n=i+1;if(n%AD_EVERY)return;const nx=el.nextElementSibling;if(nx&&nx.classList.contains("ad"))return;el.insertAdjacentHTML("afterend",adCard(list[(n/AD_EVERY-1)%list.length]))})}).catch(()=>{})}
 function card(p,liked){if(!p.profiles)p=Object.assign({},p,{profiles:{id:p.user_id,username:"Unknown user",avatar_url:null}});return`<article class="post" data-post="${p.id}" data-ts="${p.created_at||""}"><div class="ph"><button class="post-menu" data-menu="${p.id}" data-owner="${p.user_id===me.id?"1":"0"}" data-pinned="${p.pinned?"1":"0"}" aria-label="Post options">⋮</button>${av(p.profiles)}<div class="who" data-u="${p.profiles.id}"><b>${esc(p.profiles.username)}</b><small>${ago(p.created_at)} · ${p.visibility==="only_me"?"🔒 Only me":p.visibility==="friends"?"👥 Friends":p.visibility==="circle"?"💚 Close friends":"🌐 Public"}</small></div></div>${p.caption?(p.media_type!=="image"&&p.media_type!=="video"&&!p.media_url&&!/[?&]post=\d+/.test(p.caption)?`<div class="tbg" style="background:${esc(p.bg||"var(--chip)")};color:${p.bg?"#fff":"var(--ink)"}"><p>${esc(p.caption)}</p></div>`:`<p class="cap">${esc(p.caption)}</p>`):""}${p.feeling?`<p class="cap">😊 ${esc(p.feeling)}</p>`:""}${p.location?`<p class="cap">📍 ${esc(p.location)}</p>`:""}${p.music_url?`<div class="mus">🎵 ${esc(p.music_title||"Music")}<audio controls preload="none" src="${esc(p.music_url)}"></audio></div>`:""}${p.tagged_usernames?.length?`<p class="cap">${p.tagged_usernames.map(x=>"@"+esc(x)).join(" ")}</p>`:""}${p.is_18_plus?`<p class="cap" style="color:#d97706;font-weight:700">🔞 18+ / Sensitive content</p>`:""}${watermarkedMedia(p)}<div class="stat"><span>👍❤️ <span class="lc">${p.likes?.[0]?.count??0}</span></span><span>${p.comments?.[0]?.count??0} comments</span></div><div class="acts"><button data-like="${p.id}" class="${liked?"liked":""}">${ic("like")}<span class="reaction-label">Like</span></button><button data-cm="${p.id}">${ic("inbox")}Comment</button><button data-share="${p.id}">${ic("share")}Share</button></div></article>`}
 let homeSeq=0;
-let aamoraFeedScope="world";
+let aamoraFeedScope="world";try{aamoraFeedScope=localStorage.getItem("aamora-scope")||"world"}catch(_){}
 function aamoraT(bn,en){return aamoraFeedScope==="world"?en:bn}
 function getLang(){return (window.AamoraFeatureI18n&&window.AamoraFeatureI18n.getLang())||"en"}
 function aamoraScopeLang(){return "en"}
-function aamoraLocalLang(){try{const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||"");return (window.AAMORA_COUNTRY_LANG||{})[c]||"en"}catch(_){return "en"}}
+function aamoraLocalLang(){try{if(aamoraFeedScope==="world")return "en";const G=window.AAMORA_GEO,p=readAamoraPlace(),c=G?G.normalizeCountry(p.country||""):(p.country||"");return (window.AAMORA_COUNTRY_LANG||{})[c]||"en"}catch(_){return "en"}}
 const AAMORA_LOCAL=".dk,.mc,.moh,.moh-f,#quietgroup,[data-local],#deck-strip,#moh-strip,#news-strip,#area-strip,#mc-shortcut,#emergency-numbers";
 /* [label, number]. Public emergency numbers; check against official sources when editing. */
 const AAMORA_SOS=(()=>{const one=n=>[["Emergency",n]],three=(p,a,f)=>[["Police",p],["Ambulance",a],["Fire",f]];const m={
@@ -2924,7 +2924,8 @@ window.setAamoraFeedScope=scope=>{
  const I=window.AAMORA_I18N,before=I?I.wanted():"";
  aamoraFeedScope=scope;
  try{localStorage.setItem("aamora-feed-scope-"+me.id,scope);localStorage.setItem("aamora-scope",scope)}catch(_){}
- if(I&&I.wanted()!==before){location.reload();return}
+   if(I&&I.wanted()!==before){location.reload();return}
+  if(I&&I.apply)I.apply().catch(()=>{});
  document.querySelectorAll("[data-feed-scope]").forEach(b=>b.classList.toggle("on",b.dataset.feedScope===scope));
  const v=$("#view");if(v){v.scrollTop=0;v.innerHTML=FEED_SKEL}
  feedRest=[];feedOff=FEED_WIN;feedFull=false;

@@ -1495,6 +1495,13 @@ html[data-theme="light"] body .top .brand .logo,html[data-theme="light"] body .a
 </style>
 <style>#feed-scope-creators .creator-discovery-row>*{display:flex;flex-direction:column;align-items:center;text-align:center}</style>
 <style>#view #news-strip,#view #area-strip{display:none!important}</style>
+<style id="aamora-moh-grid">
+html body #moh-strip .moh-chips{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px 6px!important;overflow:visible!important;padding:4px 0!important}
+html body #moh-strip .moh-chips button{display:flex!important;flex-direction:column;align-items:center;gap:6px;min-width:0;width:100%;margin:0!important;padding:4px 0!important;background:none!important;border:0!important;box-shadow:none!important;white-space:normal!important}
+#moh-strip .moh-chips i{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;font-style:normal;font-size:22px;background:color-mix(in srgb,var(--kc,#7c5cff) 20%,transparent);border:1px solid color-mix(in srgb,var(--kc,#7c5cff) 45%,transparent);transition:transform .15s}
+#moh-strip .moh-chips button:hover i{transform:translateY(-3px)}#moh-strip .moh-chips button:active i{transform:scale(.92)}
+#moh-strip .moh-chips span{font-size:11.5px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+</style>
 <style id="aamora-desktop-auth">
 #auth-hero{display:none}
 @media(min-width:900px){
@@ -5858,7 +5865,7 @@ function paintStrip(){
  const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
  const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
  const sec=document.createElement("section");sec.id="moh-strip";
- sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content>${e} ${aamoraLocalLang()!=="bn"?en:bn}</button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}">${KINDS[x].e} ${KINDS[x].n}</button>`).join("")}</div>`;
+ sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content><i>${e}</i><span>${aamoraLocalLang()!=="bn"?en:bn}</span></button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" style="--kc:${KINDS[x].c}"><i>${KINDS[x].e}</i><span>${KINDS[x].n}</span></button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset.x;
   if(x==="creators")return window.aamoraCreatorsSheet&&window.aamoraCreatorsSheet();
   if(x){const t=document.querySelector("#"+x+"-strip button");return t?t.click():toast("একটু পরে আবার চাপুন")}

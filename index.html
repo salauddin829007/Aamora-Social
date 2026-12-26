@@ -1489,6 +1489,11 @@ html body .top .brand .logo,html body .auth h1.logo{background:linear-gradient(1
 @keyframes aamora-shine{from{background-position:100% 0}to{background-position:-66.6% 0}}
 @media(prefers-reduced-motion:reduce){html body .top .brand .logo,html body .auth h1.logo{animation:none!important}}
 </style>
+<style id="aamora-title-contrast">
+/* solid, readable title colours; the moving highlight never turns white on a light page */
+html body .top .brand .logo,html body .auth h1.logo{background-image:linear-gradient(100deg,#5eead4 0%,#c4b5fd 30%,#fff 45%,#f9a8d4 60%,#c4b5fd 78%,#5eead4 100%)!important;filter:drop-shadow(0 1px 1px #000a)!important}
+html[data-theme="light"] body .top .brand .logo,html[data-theme="light"] body .auth h1.logo{background-image:linear-gradient(100deg,#0f5f59 0%,#4c1d95 30%,#1d4ed8 45%,#9d174d 60%,#4c1d95 78%,#0f5f59 100%)!important;filter:none!important}
+</style>
 <style id="aamora-desktop-auth">
 #auth-hero{display:none}
 @media(min-width:900px){
@@ -2971,8 +2976,8 @@ function paintFeed(v,data,shared){
  const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];
  v.innerHTML=intro+stories+festBanner()+(first.length?first.map(p=>{try{return card(p,false)}catch(e){try{console.error(e)}catch(_){}return ""}}).join(""):`<p class="mut">${aamoraFeedScope==="local"?"এলাকায় এখনো কোনো Public পোস্ট নেই।":"এই পরিসরে এখনো কোনো Public পোস্ট নেই।"} ${aamoraFeedScope==="world"?"Be the first to share something!":"অন্য পরিসর দেখতে Country বা Worldwide চাপুন।"}</p>`)+(paged&&(feedRest.length||feedFull)?`<button class="go alt" data-more="${FEED_PAGE}" style="margin:14px 16px;width:calc(100% - 32px)">Load more</button>`:"");
  if(kept.length)v.querySelector(".stories-shell").after(...kept);
- if(!shared)setTimeout(()=>feedScopeTrending().catch(()=>{}),0);
-  if(!shared)setTimeout(()=>feedScopeCreators().catch(()=>{}),80);
+ if(!shared)setTimeout(()=>window.feedScopeTrending&&window.feedScopeTrending().catch(()=>{}),0);
+  if(!shared)setTimeout(()=>window.feedScopeCreators&&window.feedScopeCreators().catch(()=>{}),80);
  if(!shared)injectAds(v);
  mineLikes(first.map(p=>p.id)).then(m=>{
   first.forEach(p=>{const b=v.querySelector(`[data-like="${p.id}"]`);if(b&&m.has(p.id)){b.classList.add("liked");const label=b.querySelector(".reaction-label");if(label)label.textContent="Like"}});
@@ -3298,7 +3303,6 @@ function settings(){
 const lt=localStorage.getItem("aamora-theme"),theme=(lt==="light"||lt==="dark")?lt:(prof?.theme||lt||"glass");
 const notif=typeof Notification!=="undefined"?Notification.permission:"unsupported";
 const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA · PERSONAL CONTROL CENTER</span><h2>Make Aamora yours.</h2><p>Your space, your boundaries, your experience.</p><div class="control-orbit" aria-hidden="true"><i></i><i></i><i></i></div><div class="control-tags"><span>PRIVACY</span><span>STYLE</span><span>CONTROL</span></div></section><div class="settings-head"><h2>Settings & privacy</h2><button class="settings-close" id="sc" aria-label="Close">×</button></div>
-<div class="setting-group"><h4>Location</h4><button type="button" class="go alt" data-open-location>📍 Country, district, upazila</button></div>
 <div class="setting-group"><h4>Your account</h4>
 <button class="setting-row" id="se"><span class="si">${ic("user")}</span><span class="st"><b>Edit profile</b><small>Change your name and bio</small></span><span class="arr">›</span></button>
 <button class="setting-row" id="account"><span class="si">✉</span><span class="st"><b>Account information</b><small>${esc(me.email||"Email not available")}</small></span><span class="arr">›</span></button>
@@ -3320,6 +3324,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
+<button type="button" class="setting-row" data-open-location><span class="si">📍</span><span class="st"><b>Location</b><small>Country, district, upazila</small></span></button>
 <div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>App language</b><small>Menus and buttons across AAMORA. Automatic follows your device language.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
 <div class="setting-row"><span class="si">🎨</span><span class="st"><b>Theme</b><small>Choose a fixed AAMORA colour theme. Syncs with your account.</small></span><select id="theme"><option value="light" ${theme==="light"?"selected":""}>☀️ Light</option><option value="dark" ${theme==="dark"?"selected":""}>🌙 Dark</option><option value="glass" ${theme==="glass"?"selected":""}>Aamora Glass</option><option value="violet" ${theme==="violet"?"selected":""}>Royal Violet</option><option value="ocean" ${theme==="ocean"?"selected":""}>Emerald Ocean</option></select></div>
 <div class="setting-row"><span class="si">▥</span><span class="st"><b>Menu style</b><small>Floating touch button hides the menu until you tap it</small></span><select id="navpos"><option value="bottom" ${(localStorage.getItem("aamora-nav2")||"bottom")==="bottom"?"selected":""}>Floating touch button</option><option value="right" ${localStorage.getItem("aamora-nav2")==="right"?"selected":""}>Always show on the right</option><option value="left" ${localStorage.getItem("aamora-nav2")==="left"?"selected":""}>Always show on the left</option></select></div>
@@ -3928,7 +3933,7 @@ v.innerHTML=`<div class="cover-wrap">${p.cover_url?`<img loading="lazy" decoding
 <div class="cnt"><div data-flist="following" data-fid="${id}" style="cursor:pointer"><b>${fg}</b><span>Following</span></div><div data-flist="followers" data-fid="${id}" style="cursor:pointer"><b id="fcount">${fr}</b><span>Followers</span></div><div data-flist="likes" data-fid="${id}" style="cursor:pointer"><b>${kf(likes)}</b><span>Likes</span></div></div>
 <div class="btns" style="display:flex;align-items:center;gap:7px;flex-wrap:nowrap">${own?'<button class="go" data-edit="1">Edit profile</button><button class="go alt" data-fpage="1">Friends</button><button class="ib" id="profilemore" aria-label="Profile options" style="border:1px solid var(--line);width:40px;min-width:40px;height:40px;font-size:24px;line-height:1">⋮</button>':`<button class="go" data-follow="${id}" data-on="${fl&&fl.length?1:0}">${fl&&fl.length?"Following":"Follow"}</button>${fbtn}<button class="go alt" data-chat="${id}">Message</button><button class="ib" id="profilemore" aria-label="Profile options" style="border:1px solid var(--line);width:40px;min-width:40px;height:40px;font-size:24px;line-height:1">⋮</button>`}</div>
 ${p.location?`<div class="bio" style="padding-bottom:0">📍 ${esc(p.location)}</div>`:""}${p.bio?`<div class="bio">${esc(p.bio)}</div>`:own?'<div class="bio" style="color:var(--mute)">Add a bio with Edit profile.</div>':""}</div>
-<div class="living-profile-note"><span class="living-pulse"></span><span>YOUR SPACE · YOUR STORY</span><small>Moments that make you, you.</small></div><div class="tabs"><button type="button" class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button type="button" data-ptab="reels">${ic("reels")}<span>Reels</span></button></div><div class="profile-post-list" id="pg"></div>`;v.querySelectorAll("[data-ptab]").forEach(tab=>{tab.setAttribute("role","button");tab.setAttribute("aria-pressed",tab.dataset.ptab==="photos"?"true":"false");tab.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();paintGrid(tab.dataset.ptab)}});paintGrid("photos");paintPresence();loadVerified().then(badge);
+<div class="living-profile-note"><span class="living-pulse"></span><span>YOUR SPACE · YOUR STORY</span><small>Moments that make you, you.</small></div><div class="tabs"><button type="button" class="on" data-ptab="photos">${ic("grid")}<span>Photos</span></button><button type="button" data-ptab="reels">${ic("reels")}<span>Reels</span></button></div><div class="profile-post-list" id="pg"></div>`;v.querySelectorAll("[data-ptab]").forEach(tab=>{tab.setAttribute("role","button");tab.setAttribute("aria-pressed",tab.dataset.ptab==="photos"?"true":"false");tab.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();paintGrid(tab.dataset.ptab)}});paintGrid("photos");paintPresence();window.aamoraRefreshBadge&&window.aamoraRefreshBadge();
 if(!own)sb.from("profile_views").insert({profile_id:id,viewer_id:me.id}).then(()=>{},()=>{});const pm=$("#profilemore");if(pm)pm.onclick=()=>profileOptions(id,own,p);
 if(own)$("#avi").onchange=async e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/"))return toast("Please choose an image");{const r=await prepareMedia(f);if(r.error)return toast(r.error);f=r.file}const path=`${me.id}/avatar-${Date.now()}.${(f.name.split(".").pop()||"jpg").toLowerCase()}`;
 const up=await sb.storage.from("media").upload(path,f,{contentType:f.type});if(up.error)return toast(up.error.message);
@@ -4724,6 +4729,7 @@ async function trendingTags(){
   const m=new Map();(data||[]).forEach(p=>{new Set((String(p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu))||[]).forEach(t=>m.set(t,(m.get(t)||0)+1))});
   return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
 }
+window.feedScopeTrending=feedScopeTrending;
 async function feedScopeTrending(){
  const box=document.querySelector("#view .stories-shell");if(!box||document.getElementById("feed-scope-trending"))return;
  const scope=typeof aamoraFeedScope==="string"?aamoraFeedScope:"world";
@@ -4743,6 +4749,7 @@ async function feedScopeTrending(){
  }catch(e){console.warn("feed trends",e);wrap.remove()}
 }
 /* --- scope-aware creator discovery --- */
+window.feedScopeCreators=feedScopeCreators;
 async function feedScopeCreators(){
  const box=document.querySelector("#view .stories-shell");
  if(!box||document.getElementById("feed-scope-creators"))return;
@@ -4988,6 +4995,7 @@ settings=function(){
   sel.onchange=()=>{try{localStorage.setItem("aamora-lang",sel.value);localStorage.removeItem("aamora-scope")}catch(_){}location.reload()};
 };
 
+window.aamoraRefreshBadge=()=>loadVerified().then(badge);
 const boot2=setInterval(()=>{if(uid()){clearInterval(boot2);loadVerified().then(badge);npSync();setInterval(()=>loadVerified().then(badge),300000);runAll()}},1000);
 
 /* start once the user is signed in */

@@ -5680,6 +5680,7 @@ function card(p){
   ${p.details?`<p>${E(p.details)}</p>`:""}
   <div class="moh-by">${pr.avatar_url?`<img class="av" loading="lazy" src="${E(pr.avatar_url)}" alt="">`:""}<span>${E(pr.full_name||pr.username||"")}</span></div>
   <div class="moh-act">
+   ${!own?`<button type="button" class="quiet" data-mact="tr">🌐 ${isBn()?"অনুবাদ":"Translate"}</button>`:""}
    ${!own&&open?`<button type="button" class="main" data-mact="msg">💬 ${M("মেসেজ")}</button>`:""}
    ${!own&&open&&p.phone?`<a href="tel:${E(p.phone.replace(/[^0-9+]/g,""))}">📞 ${M("কল")}</a>`:""}
    ${own&&open?`<button type="button" class="main" data-mact="done">✅ ${M("হয়ে গেছে")}</button>`:""}
@@ -5689,6 +5690,17 @@ function card(p){
 async function onAct(e){
  const b=e.target.closest("[data-mact]");if(!b)return;
  const c=b.closest(".moh-card"),id=+c.dataset.id,a=b.dataset.mact;
+ if(a==="tr"){
+  const old=c.querySelector(".moh-trout");if(old){old.remove();return}
+  const txt=[c.querySelector(".moh-main h3"),c.querySelector(".moh-meta + p")].map(x=>x?x.textContent.trim():"").filter(Boolean).join("\n\n");
+  const N={bn:"Bengali",en:"English",hi:"Hindi",ur:"Urdu",ar:"Arabic",es:"Spanish",fr:"French"};
+  b.disabled=true;
+  try{
+   const {data,error}=await sb.functions.invoke("aamora-translate",{body:{text:txt.slice(0,2000),target:isBn()?"Bengali":(N[String(navigator.language||"en").slice(0,2)]||"English")}});
+   if(error||!data||!data.translation)throw new Error("fail");
+   if(!c.querySelector(".moh-trout")){const o=document.createElement("p");o.className="moh-trout";o.style.whiteSpace="pre-line";o.textContent="🌐 "+data.translation;c.querySelector(".moh-act").before(o)}
+  }catch(_){toast(isBn()?"এখন অনুবাদ করা যাচ্ছে না":"Translate is not available right now")}
+  b.disabled=false;return}
  if(a==="msg"){notBack();if(typeof openChat==="function")openChat(c.dataset.uid);else toast(M("মেসেজ খোলা যায়নি"));return}
  if(a==="done"){b.disabled=true;
   const {data,error}=await sb.from("mohalla_posts").update({status:"done"}).eq("id",id).select("id");

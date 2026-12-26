@@ -5490,7 +5490,7 @@ document.addEventListener("click",e=>{
 /* ---------- Mohalla card: blood / lost-found / rent / tuition by area (added module) ---------- */
 (function(){
 const MEN={"রক্ত":"Blood","হারানো-পাওয়া":"Lost & found","বাড়ি ভাড়া":"House rent","টিউশন":"Tuition","কাজের লোক":"Helpers","চাকরি":"Jobs","লোডশেডিং":"Power cuts","হারিয়েছে":"Lost","পাওয়া গেছে":"Found","ভাড়া দেওয়া হবে":"For rent","ভাড়া চাই":"Looking to rent","টিউটর চাই":"Need a tutor","পড়াতে চাই":"Want to teach","কাজের লোক চাই":"Need a helper","আমি কাজ করি":"I offer work","লোক নিয়োগ":"Hiring","চাকরি চাই":"Looking for a job","কারেন্ট নেই":"Power is out","কারেন্ট এসেছে":"Power is back","চাই":"Wanted","দেওয়া হবে":"Offered","এইমাত্র":"Just now","মিনিট আগে":"min ago","ঘণ্টা আগে":"h ago","দিন আগে":"days ago","মহল্লা":"Mohalla","কার্ড":"Card","আমি রক্ত দিতে চাই":"I want to donate blood","দেশ":"Country","শহর":"City","জেলা":"District","এলাকা":"Area","অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।":"Never send money in advance to strangers. A card is hidden for now after 3 separate reports. Do not treat information as verified until an admin checks it.","এই feature এখনো চালু হয়নি":"This feature is not available yet","রক্তদাতা":"Blood donor","আপনার শহরে মিলবে এমন রক্ত লাগলে notification পাবেন। আপনার নম্বর কাউকে দেখানো হবে না। বয়স ১৮ বা বেশি হলেই চালু করুন।":"Get a notification when matching blood is needed in your city. Your number is not shown to anyone. Turn on only if you are 18 or older.","চালু করুন":"Turn on","বন্ধ করুন":"Turn off","আগে আপনার দেশ ও শহর Save করুন":"Save your country and city first","রক্তদাতা হিসেবে চালু হলো ✅":"You are now a blood donor ✅","বন্ধ করা হলো":"Turned off","আমার কার্ড":"My cards","লোড হচ্ছে…":"Loading…","লোড করা যায়নি":"Could not load","আপনি এখনো কোনো কার্ড দেননি।":"You have not posted a card yet.","দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":": no open Mohalla cards yet.","এই ফিল্টারে এখনো কোনো কার্ড নেই।":"No cards for this filter yet.","প্রথম কার্ডটি আপনিই দিন।":"Post the first one.","মহল্লা কার্ড দিন":"Post a Mohalla card","আরও দেখুন":"See more","হয়ে গেছে":"Done","রিপোর্টে সাময়িকভাবে লুকানো":"Hidden for now after reports","মেয়াদ শেষ":"Expired","মাস":"month","মেসেজ":"Message","কল":"Call","মুছুন":"Delete","রিপোর্ট":"Report","মেসেজ খোলা যায়নি":"Could not open messages","আপডেট করা যায়নি":"Could not update","ধন্যবাদ! কার্ডটি বন্ধ করা হয়েছে":"Thanks! The card is closed","কার্ডটি মুছে ফেলবেন?":"Delete this card?","মোছা যায়নি":"Could not delete","মুছে ফেলা হয়েছে":"Deleted","রিপোর্ট করুন":"Report","ভুয়া বা প্রতারণা":"Fake or scam","স্প্যাম বা বিজ্ঞাপন":"Spam or advertising","অনুপযুক্ত কথা":"Inappropriate content","ইতিমধ্যে হয়ে গেছে":"Already done","আপনি আগেই রিপোর্ট করেছেন":"You already reported this","নিজের কার্ড রিপোর্ট করা যাবে না":"You cannot report your own card","রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ":"Report sent. Thank you","কিসের কার্ড?":"What kind of card?","রক্তের গ্রুপ":"Blood group","যেমন: ১২০০০":"e.g. 12000","বিস্তারিত (ঐচ্ছিক)":"Details (optional)","ফোন নম্বর (ঐচ্ছিক)":"Phone number (optional)","নম্বর দিলে অ্যাপের সবাই দেখতে পাবে। না চাইলে ফাঁকা রাখুন, মেসেজে যোগাযোগ করা যাবে।":"Everyone on the app can see this number. Leave it empty to be contacted by message.","কার্ড দিন":"Post card","কোনটি?":"Which one?","এখন অবস্থা কী?":"What is the status now?","কী চান?":"What do you need?","কী হারিয়েছে / পেয়েছেন?":"What was lost or found?","যেমন: কালো ওয়ালেট":"e.g. black wallet","কী ভাড়া?":"What is for rent?","যেমন: ২ বেডরুম ফ্ল্যাট, সিট, রুম":"e.g. 2-bedroom flat, seat, room","কোন কাজ?":"What work?","যেমন: ইলেকট্রিশিয়ান, প্লাম্বার":"e.g. electrician, plumber","কোন পদ / কাজ?":"Which role or job?","যেমন: দোকানের সেলসম্যান":"e.g. shop salesperson","ক্লাস ও বিষয়":"Class and subject","যেমন: ক্লাস ৮ · গণিত":"e.g. Class 8 · Maths","হাসপাতাল / কোথায় লাগবে":"Hospital / where it is needed","কোথায়, কখন?":"Where and when?","ঠিকানা / ল্যান্ডমার্ক":"Address / landmark","দোকান / অফিসের নাম":"Shop / office name","ঐচ্ছিক)":"optional)","ভাড়া (টাকা / মাস)":"Rent (per month)","বেতন (টাকা / মাস)":"Pay (per month)","মজুরি (টাকা)":"Wage","রক্তের গ্রুপ বেছে নিন":"Choose a blood group","রক্ত লাগবে":"blood needed","কী সেটা অন্তত ৩ অক্ষরে লিখুন":"Describe it in at least 3 characters","দেশের নাম লিখুন":"Enter the country","শহর বা জেলার নাম লিখুন":"Enter the city or district","এলাকার নাম লিখুন":"Enter the area","ফোন নম্বর ঠিক নয়":"The phone number is not valid","টাকার পরিমাণ ঠিক নয়":"The amount is not valid","পাঠানো হচ্ছে…":"Sending…","কার্ড দেওয়া হয়েছে ✅":"Card posted ✅","পাঠানো যায়নি":"Could not send","দের alert গেছে ✅":" donors alerted ✅","কাছাকাছি কোনো donor-এর phone পাওয়া যায়নি":"No nearby donor phone found","মহল্লা কার্ড · Mohalla":"Mohalla cards","রক্ত লাগবে, হারানো-পাওয়া, বাড়ি ভাড়া, টিউশন, কাজের লোক, চাকরি, লোডশেডিং — আপনার এলাকার জন্য":"Blood, lost & found, rent, tuition, helpers, jobs, power cuts for your area","সব দেখুন ›":"See all ›","দেশে এখনো কোনো খোলা মহল্লা কার্ড পাওয়া যায়নি।":": no open Mohalla cards yet."};
-const isBn=()=>{try{const c=localStorage.getItem("aamora-feature-language");if(c&&c!=="auto")return c==="bn";const p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}");return p.country==="Bangladesh"||String(navigator.language||"").toLowerCase().startsWith("bn")}catch(_){return false}};
+const isBn=()=>{try{const F=window.AamoraFeatureI18n;if(F&&F.getLang&&F.getLang()==="bn")return true;const c=localStorage.getItem("aamora-feature-language");if(c&&c!=="auto")return c==="bn";const p=JSON.parse(localStorage.getItem("aamora-world-place")||"{}");return p.country==="Bangladesh"||String(navigator.language||"").toLowerCase().startsWith("bn")}catch(_){return false}};
 const M=s=>isBn()?s:String(s).replace(/[\u0980-\u09ff][^"'`<>${}]*/g,r=>{const k=r.trim();return MEN[k]===undefined?r:r.replace(k,()=>MEN[k])});
 "use strict";
 const q=s=>document.querySelector(s);
@@ -5499,22 +5499,22 @@ const BND="০১২৩৪৫৬৭৮৯";
 const BN=n=>!isBn()?String(n):String(n).replace(/\d/g,d=>BND[d]);
 const EN=s=>String(s).replace(/[০-৯]/g,d=>BND.indexOf(d));
 const KINDS={
- blood:{e:"🩸",n:M("রক্ত"),c:"#ef4444"},
- lost_found:{e:"🔎",n:M("হারানো-পাওয়া"),c:"#f59e0b"},
- rent:{e:"🏠",n:M("বাড়ি ভাড়া"),c:"#0ea5e9"},
- tuition:{e:"📚",n:M("টিউশন"),c:"#10b981"},
- helper:{e:"🛠️",n:M("কাজের লোক"),c:"#8b5cf6"},
- job:{e:"💼",n:M("চাকরি"),c:"#ec4899"},
- power:{e:"⚡",n:M("লোডশেডিং"),c:"#eab308"}};
+ blood:{e:"🩸",get n(){return M("রক্ত")},c:"#ef4444"},
+ lost_found:{e:"🔎",get n(){return M("হারানো-পাওয়া")},c:"#f59e0b"},
+ rent:{e:"🏠",get n(){return M("বাড়ি ভাড়া")},c:"#0ea5e9"},
+ tuition:{e:"📚",get n(){return M("টিউশন")},c:"#10b981"},
+ helper:{e:"🛠️",get n(){return M("কাজের লোক")},c:"#8b5cf6"},
+ job:{e:"💼",get n(){return M("চাকরি")},c:"#ec4899"},
+ power:{e:"⚡",get n(){return M("লোডশেডিং")},c:"#eab308"}};
 const SUB={
- lost_found:[["lost",M("হারিয়েছে")],["found",M("পাওয়া গেছে")]],
- rent:[["offer",M("ভাড়া দেওয়া হবে")],["need",M("ভাড়া চাই")]],
- tuition:[["need",M("টিউটর চাই")],["offer",M("পড়াতে চাই")]],
- helper:[["need",M("কাজের লোক চাই")],["offer",M("আমি কাজ করি")]],
- job:[["offer",M("লোক নিয়োগ")],["need",M("চাকরি চাই")]],
- power:[["need",M("কারেন্ট নেই")],["offer",M("কারেন্ট এসেছে")]]};
-const SUBN={lost:M("হারিয়েছে"),found:M("পাওয়া গেছে"),need:M("চাই"),offer:M("দেওয়া হবে")};
-const SUBN_BY={rent:{need:M("ভাড়া চাই"),offer:M("ভাড়া দেওয়া হবে")},tuition:{need:M("টিউটর চাই"),offer:M("পড়াতে চাই")},helper:{need:M("কাজের লোক চাই"),offer:M("আমি কাজ করি")},job:{offer:M("লোক নিয়োগ"),need:M("চাকরি চাই")},power:{need:M("কারেন্ট নেই"),offer:M("কারেন্ট এসেছে")}};
+ lost_found:[Object.defineProperty(["lost",""],1,{get:()=>M("হারিয়েছে")}),Object.defineProperty(["found",""],1,{get:()=>M("পাওয়া গেছে")})],
+ rent:[Object.defineProperty(["offer",""],1,{get:()=>M("ভাড়া দেওয়া হবে")}),Object.defineProperty(["need",""],1,{get:()=>M("ভাড়া চাই")})],
+ tuition:[Object.defineProperty(["need",""],1,{get:()=>M("টিউটর চাই")}),Object.defineProperty(["offer",""],1,{get:()=>M("পড়াতে চাই")})],
+ helper:[Object.defineProperty(["need",""],1,{get:()=>M("কাজের লোক চাই")}),Object.defineProperty(["offer",""],1,{get:()=>M("আমি কাজ করি")})],
+ job:[Object.defineProperty(["offer",""],1,{get:()=>M("লোক নিয়োগ")}),Object.defineProperty(["need",""],1,{get:()=>M("চাকরি চাই")})],
+ power:[Object.defineProperty(["need",""],1,{get:()=>M("কারেন্ট নেই")}),Object.defineProperty(["offer",""],1,{get:()=>M("কারেন্ট এসেছে")})]};
+const SUBN={get lost(){return M("হারিয়েছে")},get found(){return M("পাওয়া গেছে")},get need(){return M("চাই")},get offer(){return M("দেওয়া হবে")}};
+const SUBN_BY={rent:{get need(){return M("ভাড়া চাই")},get offer(){return M("ভাড়া দেওয়া হবে")}},tuition:{get need(){return M("টিউটর চাই")},get offer(){return M("পড়াতে চাই")}},helper:{get need(){return M("কাজের লোক চাই")},get offer(){return M("আমি কাজ করি")}},job:{get offer(){return M("লোক নিয়োগ")},get need(){return M("চাকরি চাই")}},power:{get need(){return M("কারেন্ট নেই")},get offer(){return M("কারেন্ট এসেছে")}}};
 const BG=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
 const DIST=("Dhaka ঢাকা|Gazipur গাজীপুর|Narayanganj নারায়ণগঞ্জ|Narsingdi নরসিংদী|Munshiganj মুন্সীগঞ্জ|Manikganj মানিকগঞ্জ|Tangail টাঙ্গাইল|Kishoreganj কিশোরগঞ্জ|Faridpur ফরিদপুর|Madaripur মাদারীপুর|Shariatpur শরীয়তপুর|Rajbari রাজবাড়ী|Gopalganj গোপালগঞ্জ|"+
  "Chattogram চট্টগ্রাম|Cox's_Bazar কক্সবাজার|Cumilla কুমিল্লা|Brahmanbaria ব্রাহ্মণবাড়িয়া|Chandpur চাঁদপুর|Lakshmipur লক্ষ্মীপুর|Noakhali নোয়াখালী|Feni ফেনী|Khagrachhari খাগড়াছড়ি|Rangamati রাঙামাটি|Bandarban বান্দরবান|"+
@@ -5701,7 +5701,13 @@ async function onAct(e){
    if(!c.querySelector(".moh-trout")){const o=document.createElement("p");o.className="moh-trout";o.style.whiteSpace="pre-line";o.textContent="🌐 "+data.translation;c.querySelector(".moh-act").before(o)}
   }catch(_){toast(isBn()?"এখন অনুবাদ করা যাচ্ছে না":"Translate is not available right now")}
   b.disabled=false;return}
- if(a==="msg"){notBack();if(typeof openChat==="function")openChat(c.dataset.uid);else toast(M("মেসেজ খোলা যায়নি"));return}
+ if(a==="msg"){notBack();if(typeof openChat!=="function"){toast(M("মেসেজ খোলা যায়নি"));return}
+   const from={kind:S.kind,country:S.country,dist:S.dist,area:S.area,bg:S.bg,text:S.text,max:S.max,mine:S.mine};
+   await openChat(c.dataset.uid);
+   const row=document.querySelector("#view .chat>.row")||q("#view");
+   if(row&&!q("#mohChatBack")){row.insertAdjacentHTML("afterbegin",`<button type="button" class="go alt" id="mohChatBack" aria-label="Back" style="width:auto;padding:8px 12px;margin-right:8px">←</button>`);
+    q("#mohChatBack").onclick=()=>{chatWith=null;mohallaView(from)}}
+   return}
  if(a==="done"){b.disabled=true;
   const {data,error}=await sb.from("mohalla_posts").update({status:"done"}).eq("id",id).select("id");
   if(error||!data||!data.length){b.disabled=false;return toast(error?error.message:M("আপডেট করা যায়নি"))}

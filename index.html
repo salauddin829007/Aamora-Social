@@ -2877,10 +2877,13 @@ function aamoraEmergency(){
  const world=typeof aamoraFeedScope!=="undefined"&&aamoraFeedScope==="world";
  const row=(l,n)=>`<button class="setting-row" type="button" data-call="${n}" style="width:100%;text-align:left"><span class="si">🆘</span><span class="st"><b>${esc(l)}</b><small>${n} · Tap to call</small></span><span class="arr">☎</span></button>`;
  const block=k=>AAMORA_SOS[k].map(x=>row(x[0],x[1])).join("");
- const body=world?Object.keys(AAMORA_SOS).filter(k=>k!=="UAE").sort().map(k=>`<details><summary style="padding:10px 2px">${esc(k)}</summary>${block(k)}</details>`).join(""):AAMORA_SOS[c]?block(c):`<p class="setting-note">No numbers listed for this country yet. Switch to Worldwide to see other countries.</p>`;
- const e=sheet(`<h3>🆘 Emergency numbers</h3><p class="setting-note">${world?"Worldwide":esc(c||"Country not selected")}</p>${body}<p class="setting-note">Numbers can change and may differ by area. Calls need a mobile network.</p>`);
+ const names=Object.keys(AAMORA_SOS).filter(k=>k!=="UAE").sort(),mine=c==="UAE"?"United Arab Emirates":c;
+ const list=k=>AAMORA_SOS[k]?block(k):`<p class="setting-note">No numbers listed for this country yet. Please check your local official numbers.</p>`;
+ const e=sheet(`<h3>🆘 Emergency numbers</h3><label class="setting-note" for="sosCountry">Country</label><select id="sosCountry" style="width:100%;margin:4px 0 10px">${AAMORA_SOS[mine]?"":`<option value="">${esc(mine||"Choose a country")}</option>`}${names.map(k=>`<option value="${esc(k)}"${k===mine?" selected":""}>${esc(k)}</option>`).join("")}</select><div id="sosList">${mine?list(mine):""}</div><p class="setting-note">Numbers can change and may differ by area. Calls need a mobile network.</p>`);
+ const wire=()=>e.querySelectorAll("[data-call]").forEach(x=>x.onclick=()=>{window.location.href="tel:"+x.dataset.call});
+ e.querySelector("#sosCountry").onchange=ev=>{e.querySelector("#sosList").innerHTML=ev.target.value?list(ev.target.value):"";wire()};
  e.dataset.local="1";
- e.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{window.location.href="tel:"+b.dataset.call});
+ wire();
 }
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-sos]"))aamoraEmergency()});
 function readAamoraPlace(){try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){return{}}}
@@ -2934,7 +2937,7 @@ window.setAamoraFeedScope=scope=>{
 const FEED_SKEL='<div class="skel"><i style="height:44px;width:60%"></i><i style="height:260px"></i><i style="height:16px;width:80%"></i><i style="height:44px;width:60%"></i><i style="height:260px"></i></div>';
 function paintFeed(v,data,shared){
  const paged=!shared&&!moodFilter,nf=Math.max(FEED_PAGE,Math.min(40,new Set(data.map(p=>p.user_id)).size)),first=paged?data.slice(0,nf):data;feedRest=paged?data.slice(nf):[];
- const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers">🆘</button></section>`;
+ const intro=`<section class="feed-intro feed-intro-compact"><div class="feed-intro-title"><span class="feed-kicker">AAMORA · FEED</span><span class="feed-live-dot" aria-hidden="true"></span></div><div class="aamora-feed-scopes"><button type="button" class="${aamoraFeedScope==="local"?"on":""}" data-feed-scope="local">📍 Local</button><button type="button" class="${aamoraFeedScope==="country"?"on":""}" data-feed-scope="country">Country</button><button type="button" class="${aamoraFeedScope==="world"?"on":""}" data-feed-scope="world">🌐 Worldwide</button></div><button class="feed-world-link" data-sos type="button" aria-label="Emergency numbers" style="width:auto;white-space:nowrap;padding-left:10px;padding-right:10px">🆘 Emergency</button></section>`;
  const stories=`<div class="stories-shell"><div class="stories-head"><b>Moments</b><span>Share a little of today</span></div><div class="stories" id="home-stories"><button class="story" data-t2="create"><div class="ring">${av(prof)}<span class="plus">+</span></div><span>Your Story</span></button></div></div>`;
  /* keep the home strips across a repaint so they do not blink */
  const kept=[...v.querySelectorAll("#deck-strip,#news-strip,#area-strip,#moh-strip,#mc-shortcut,#capsule-strip")];

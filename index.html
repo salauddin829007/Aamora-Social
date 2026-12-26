@@ -6851,5 +6851,22 @@ let at=null;(function start(){const v=document.getElementById("app");if(!v)retur
 document.addEventListener("click",e=>{if(e.target.closest("[data-open-location]"))openLocation()});
 })();
 </script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<style id="aamora-premium">
+/* Premium polish layer. Delete this <link> and <style> to get the old look back. */
+body,#app,button,input,select,textarea{font-family:Inter,"Hind Siliguri",system-ui,sans-serif!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#app{line-height:1.5}
+h1,h2,h3,h4{letter-spacing:-.01em;font-weight:700}
+:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]){
+ --bg:#0b0d12;--ink:#f3f5f8;--mute:#9aa3b2;--line:rgba(255,255,255,.09);--chip:rgba(255,255,255,.06);
+ --brand:#22c7c0;--brand2:#7c6cf2;--card:#14171f;--glass:#14171f;--accent:#22c7c0}
+:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]) body,
+:root:not([data-theme="light"]):not([data-theme="violet"]):not([data-theme="ocean"]) #app{background:#0b0d12!important}
+.stories-shell,.post,.setting-row,.moh-card{border-radius:16px!important;border-color:var(--line)!important;box-shadow:none!important}
+.stories-shell,.moh-card{background:var(--card)!important}
+#view .go.alt,.feed-world-link,.studio-option{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:none!important;color:var(--ink)}
+button{transition:transform .12s,opacity .12s}
+button:active{transform:scale(.97)}
+</style>
 </body>
 </html>

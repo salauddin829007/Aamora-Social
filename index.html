@@ -3310,6 +3310,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
+<button type="button" class="setting-row" data-open-saved><span class="si">🔖</span><span class="st"><b>Saved &amp; Collections</b><small>Your saved posts in folders</small></span></button>
 <button type="button" class="setting-row" data-open-location><span class="si">📍</span><span class="st"><b>Location</b><small>Country, district, upazila</small></span></button>
 <div class="setting-row"><span class="si">🟢</span><span class="st"><b>Show Online Status</b><small>Let people see when you are active</small></span><input id="online-toggle" type="checkbox" style="width:20px;height:20px" ${localStorage.getItem("aamora-hide-online")==="1"?"":"checked"}></div><div class="setting-row"><span class="si">🌐</span><span class="st"><b>App language</b><small>Menus and buttons across AAMORA. Automatic follows your device language.</small></span><select id="feature-language">${window.AAMORA_I18N?AAMORA_I18N.optionsHtml():'<option value="auto">Automatic</option><option value="en">English</option>'}</select></div>
 <div class="setting-row"><span class="si">🎨</span><span class="st"><b>Theme</b><small>Choose a fixed AAMORA colour theme. Syncs with your account.</small></span><select id="theme"><option value="light" ${theme==="light"?"selected":""}>☀️ Light</option><option value="dark" ${theme==="dark"?"selected":""}>🌙 Dark</option><option value="glass" ${theme==="glass"?"selected":""}>Aamora Glass</option><option value="violet" ${theme==="violet"?"selected":""}>Royal Violet</option><option value="ocean" ${theme==="ocean"?"selected":""}>Emerald Ocean</option></select></div>
@@ -6990,6 +6991,51 @@ async function show(name,i,st){
 }
 /* wait for the signed-in home screen */
 const wait=setInterval(()=>{try{if(me&&me.id&&document.querySelector("#view .stories-shell")){if(load().done)clearInterval(wait);else guide()}}catch(_){}},2500);
+})();
+</script>
+<style>.stat>span:first-child{cursor:pointer}.rxbar{height:8px;border-radius:9px;background:var(--chip);overflow:hidden}.rxbar b{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,#7c5cff)}.rxrow{display:flex;align-items:center;gap:10px;padding:6px 0}.rxrow .rxbar{flex:1}</style>
+<script id="aamora-insights-collections">
+/* Reaction Insights: tap a post's reaction count. Collections: folders for saved posts. */
+(function(){
+const people=async ids=>{if(!ids.length)return{};const {data}=await sb.from("profiles").select("id,username,full_name,avatar_url").in("id",ids);return Object.fromEntries((data||[]).map(p=>[p.id,p]))};
+async function insights(id){
+  const s=sheet(`<h3>📊 Reaction Insights</h3><div class="ri"><p class="mut">Loading…</p></div>`),box=s.querySelector(".ri");
+  const {data,error}=await sb.from("likes").select("user_id,reaction").eq("post_id",id).limit(1000);
+  if(error)return void(box.textContent=error.message);
+  if(!data.length)return void(box.innerHTML='<p class="mut">No reactions yet.</p>');
+  const info=k=>REACTIONS.find(r=>r.key===(k||"like"))||REACTIONS[0],count={};
+  data.forEach(x=>{const k=info(x.reaction).key;count[k]=(count[k]||0)+1});
+  const top=Object.entries(count).sort((a,b)=>b[1]-a[1]),who=await people([...new Set(data.map(x=>x.user_id))].slice(0,100));
+  box.innerHTML=`<p>Total <b>${data.length}</b> · Most popular: ${info(top[0][0]).emoji} <b>${info(top[0][0]).label}</b></p>`+
+    top.map(([k,n])=>`<div class="rxrow"><span>${info(k).emoji}</span><div class="rxbar"><b style="width:${Math.round(n*100/data.length)}%"></b></div><span>${n} · ${Math.round(n*100/data.length)}%</span></div>`).join("")+
+    data.filter(x=>who[x.user_id]).map(x=>`<div class="rxrow">${av(who[x.user_id])}<span data-user-content style="flex:1">${esc(who[x.user_id].full_name||who[x.user_id].username)}</span><span>${info(x.reaction).emoji}</span></div>`).join("");
+}
+async function saved(folder=""){
+  const s=sheet(`<h3>🔖 Saved & Collections</h3><div class="sv"><p class="mut">Loading…</p></div>`),box=s.querySelector(".sv");
+  const {data,error}=await sb.from("saved_posts").select("id,post_id,collection").eq("user_id",me.id).order("created_at",{ascending:false}).limit(200);
+  if(error)return void(box.textContent=error.message);
+  const posts=data.length?(await sb.from("posts").select("id,caption,user_id").in("id",data.map(x=>x.post_id))).data||[]:[];
+  const byId=Object.fromEntries(posts.map(p=>[p.id,p])),who=await people([...new Set(posts.map(p=>p.user_id))]);
+  const folders=[...new Set(data.map(x=>x.collection).filter(Boolean))].sort(),rows=data.filter(x=>!folder||x.collection===folder);
+  box.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap">${["",...folders].map(f=>`<button type="button" class="go${f===folder?"":" alt"}" style="width:auto;margin:0" data-f="${esc(f)}">${f?"📁 "+esc(f):"All"}</button>`).join("")}</div>`+
+    (rows.map(x=>{const p=byId[x.post_id]||{},u=who[p.user_id]||{};return `<div class="setting-group"><a href="${esc(siteBase()+"/?post="+x.post_id)}" data-user-content><b>${esc(u.full_name||u.username||"Post")}</b><br>${esc(String(p.caption||"Photo / video").slice(0,90))}</a>
+    <select data-move="${x.id}"><option value="">No collection</option>${folders.map(f=>`<option${f===x.collection?" selected":""}>${esc(f)}</option>`).join("")}<option value="+new">+ New collection</option></select>
+    <button type="button" class="go alt" data-del="${x.id}">Remove</button></div>`}).join("")||'<p class="mut">No saved posts yet. Use a post’s ⋮ menu to save one.</p>');
+  const reload=f=>{s.remove();saved(f)};
+  box.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>reload(b.dataset.f));
+  box.querySelectorAll("[data-move]").forEach(m=>m.onchange=async()=>{let name=m.value;
+    if(name==="+new"){
+      const i=document.createElement("input");i.maxLength=40;i.placeholder="Collection name, then press Enter";m.replaceWith(i);i.focus();
+      i.onchange=()=>move(m.dataset.move,i.value.trim());return}
+    move(m.dataset.move,name)});
+  async function move(id,name){const {error}=await sb.from("saved_posts").update({collection:name||null}).eq("id",id);error?toast(error.message):reload(folder)}
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const {error}=await sb.from("saved_posts").delete().eq("id",b.dataset.del);error?toast(error.message):reload(folder)});
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-open-saved]"))return saved();
+  const c=e.target.closest(".stat>span:first-child"),post=c&&c.closest(".post"),b=post&&post.querySelector("[data-like]");
+  if(b)insights(b.dataset.like);
+});
 })();
 </script>
 </body>

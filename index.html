@@ -5833,7 +5833,7 @@ const KEY="aamora-quiet";
 const CITY={Dhaka:[23.81,90.41],Chattogram:[22.34,91.83],Khulna:[22.82,89.55],Rajshahi:[24.37,88.6],Sylhet:[24.9,91.87],Barishal:[22.7,90.37],Rangpur:[25.74,89.25],Mymensingh:[24.75,90.4]};
 const CITY_BN={Dhaka:"ঢাকা",Chattogram:"চট্টগ্রাম",Khulna:"খুলনা",Rajshahi:"রাজশাহী",Sylhet:"সিলেট",Barishal:"বরিশাল",Rangpur:"রংপুর",Mymensingh:"ময়মনসিংহ"};
 const NAME={fajr:"ফজর",dhuhr:"জোহর",asr:"আসর",maghrib:"মাগরিব",isha:"ইশা"};
-const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const BN=n=>aamoraFeedScope==="world"?String(n):String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 const DEF={mode:"off",city:"Local",latitude:23.81,longitude:90.41,timezone:"Asia/Dhaka",mins:15};
 const cfg=()=>{try{const c=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||"{}"));if(!c.timezone)c.timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Dhaka";return c}catch(_){return Object.assign({},DEF)}};
 function quietPlace(){const c=cfg();return{lat:Number.isFinite(+c.latitude)?+c.latitude:(CITY[c.city]||CITY.Dhaka)[0],lon:Number.isFinite(+c.longitude)?+c.longitude:(CITY[c.city]||CITY.Dhaka)[1],tz:c.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Dhaka"}}
@@ -5903,7 +5903,7 @@ if(typeof settings==="function"){const _s=settings;settings=function(){
 <div class="setting-row q-location-row"><span class="si">📍</span><span class="st"><b>${aamoraFeedScope==="world"?"Location by GPS":"GPS দিয়ে লোকেশন"}</b><small id="qplace">${Number(c.latitude).toFixed(4)}, ${Number(c.longitude).toFixed(4)} · ${c.timezone}</small></span><button type="button" id="qgps" class="go alt">Detect</button></div>
 <div class="setting-row q-coord-row"><span class="si">🌐</span><span class="st"><b>Latitude / Longitude</b><small>${aamoraFeedScope==="world"?"Or enter it yourself":"GPS না দিলে ম্যানুয়ালি দিন"}</small></span><input id="qlat" type="number" step="0.0001" min="-90" max="90" value="${c.latitude}" placeholder="Latitude"><input id="qlon" type="number" step="0.0001" min="-180" max="180" value="${c.longitude}" placeholder="Longitude"></div>
 <div class="setting-row q-tz-row"><span class="si">🕒</span><span class="st"><b>Time zone</b><small>${aamoraFeedScope==="world"?"e.g. Europe/London":"যেমন Europe/London"}</small></span><input id="qtz" value="${c.timezone}" placeholder="Area/City"></div>
-<div class="setting-row"><span class="si">⏱</span><span class="st"><b>${aamoraFeedScope==="world"?"Quiet for":"কতক্ষণ চুপ"}</b><small>${aamoraFeedScope==="world"?"From the start of prayer":"নামাজ শুরু থেকে"}</small></span><select id="qmins">${[10,15,20,30].map(m=>o(String(m),getLang()==="bn"?BN(m)+" মিনিট":m+(aamoraFeedScope==="world"?" min":" মিনিট"),String(c.mins))).join("")}</select></div>`;
+<div class="setting-row"><span class="si">⏱</span><span class="st"><b>${aamoraFeedScope==="world"?"Quiet for":"কতক্ষণ চুপ"}</b><small>${aamoraFeedScope==="world"?"From the start of prayer":"নামাজ শুরু থেকে"}</small></span><select id="qmins">${[10,15,20,30].map(m=>o(String(m),aamoraFeedScope==="world"?m+" min":BN(m)+" মিনিট",String(c.mins))).join("")}</select></div>`;
     const at=sh.querySelector("#wbgroup");
     if(at)at.insertAdjacentElement("afterend",g);else sh.appendChild(g);
     const upd=()=>{const lat=Number(g.querySelector("#qlat").value),lon=Number(g.querySelector("#qlon").value),tz=g.querySelector("#qtz").value.trim();if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!tz){toast((aamoraFeedScope==="world"?"Enter a valid latitude, longitude and time zone":"সঠিক latitude, longitude ও time zone দিন"));return}save({mode:g.querySelector("#qmode").value,city:"Local",latitude:lat,longitude:lon,timezone:tz,mins:+g.querySelector("#qmins").value});g.querySelector("#qplace").textContent=lat.toFixed(4)+", "+lon.toFixed(4)+" · "+tz;g.querySelector("#qnext").textContent=next()||(aamoraFeedScope==="world"?"Quiet mode is off":"Quiet mode বন্ধ আছে");chip();sync(true)};
@@ -5918,7 +5918,7 @@ if(typeof settings==="function"){const _s=settings;settings=function(){
 (function(){
 "use strict";
 const N=10,q=s=>document.querySelector(s);
-const BN=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const BN=n=>aamoraFeedScope==="world"?String(n):String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 const meId=()=>{try{return me&&me.id}catch(_){return null}};
 const day=()=>new Date(Date.now()+6*36e5).toISOString().slice(0,10); /* Dhaka date: the deck renews at Dhaka midnight */
 const scopeNow=()=>typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";

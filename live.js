@@ -769,6 +769,7 @@ function gate(next){
  app.innerHTML='<div class="auth" dir="'+(rtl?"rtl":"ltr")+'"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><h3>'+E(LIST[lg]?LIST[lg][0]:t("title"))+'</h3>'
   +'<p id="geoWhy" style="text-align:center">'+E(LIST[lg]?LIST[lg][1]:t("why"))+'</p>'
   +(LIST[lg]?'<ul style="text-align:start;list-style:none;padding:0;margin:0 0 14px;line-height:2">'+LIST[lg].slice(2).map(x=>'<li>'+E(x)+'</li>').join("")+'</ul>':'')
+  +(LIST[lg]?'<p style="text-align:center;font-size:12px;opacity:.75;margin:0 0 10px">'+(lg==="bn"?"আপনার শহর ও দেশ আপনার প্রোফাইলে সেভ হবে।":"Your city and country are saved to your profile.")+'</p>':'')
   +'<button class="go" id="geoAllow">'+E(t("allow"))+'</button>'
   +'<button class="go alt" id="geoSkip" style="margin-top:8px">'+E(t("skip"))+'</button>'
   +(LIST[lg]?'':'<p id="geoNote" style="text-align:center;font-size:12px;opacity:.75;margin:10px 0 6px">'+E(t("note"))+'</p>')

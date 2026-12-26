@@ -286,7 +286,6 @@ body{
  .ib,.nav button,.acts button,.go{transition:none}
 }
 
-\n/* Future Glass: right-side navigation on desktop as well as mobile */\n@media(min-width:900px){\n html.nav-right #app{grid-template-columns:minmax(0,1fr) 250px}\n html.nav-right .nav,html.nav-right .nav.dark{grid-column:2;grid-row:1/3;border-right:0;border-left:1px solid var(--line);align-items:stretch}\n html.nav-right .top,html.nav-right #view{grid-column:1}\n html.nav-right .top{grid-row:1}\n html.nav-right #view{grid-row:2}\n html.nav-right .nav button{width:auto}\n}\n
 .aamora-feed-scopes{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}.aamora-feed-scopes button{padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--mute);font-size:12px;font-weight:700}.aamora-feed-scopes button.on{background:linear-gradient(110deg,var(--brand),var(--brand2));border-color:transparent;color:#fff}
 /* AAMORA signature Smart Feed and Moments strip */
 .feed-intro{max-width:720px;margin:14px auto 10px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(115deg,rgba(24,214,208,.10),rgba(152,119,255,.12) 58%,var(--glass));box-shadow:0 12px 32px rgba(0,0,0,.07);overflow:hidden}
@@ -1485,8 +1484,32 @@ select,option{background-color:var(--bg)!important}
 @media(max-width:599px){#view .feed-intro-compact .feed-intro-title{display:none}}
 .setting-row:has(#feature-language),label:has(#tl-lang),.setting-row:has(#tl-lang),#tl-lang{display:none!important}
 </style>
+<style id="aamora-desktop-auth">
+#auth-hero{display:none}
+@media(min-width:900px){
+html body:has(#app>.auth){display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);height:100dvh;margin:0;padding:0!important;background:#0b0f1a!important}
+body:has(#app>.auth) #auth-hero{display:flex;flex-direction:column;justify-content:center;gap:28px;padding:32px clamp(32px,6vw,96px);overflow:auto;color:#fff;background:linear-gradient(145deg,#2a0f63,#6a1fd0 55%,#b023c4)}
+html body #app#app:has(>.auth){width:100%!important;max-width:none!important;height:100dvh!important;min-height:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#0b0f1a!important}
+html body #app#app>.auth .big,html body #app#app>.auth h1.logo{display:none}
+html body #app#app>.auth>*{flex-shrink:0}
+html body:has(#app>.auth){align-items:stretch!important;justify-items:stretch!important}
+body:has(#app>.auth) #auth-hero{height:100dvh;box-sizing:border-box;justify-content:safe center}
+html body #app#app>.auth{width:100%!important;max-width:none!important;height:100%!important;margin:0!important;border-radius:0!important;justify-content:safe center}
+html body #app#app>.auth>h1.logo+p{font-size:22px;color:#fff!important}
+}
+#auth-hero .brand{display:flex;align-items:center;gap:14px;font-size:28px;font-weight:800}
+#auth-hero .brand img{width:64px;height:64px;border-radius:16px!important}
+#auth-hero h2{margin:0;font-size:clamp(34px,4vw,58px);line-height:1.15;color:#fff}
+#auth-hero ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:560px}
+#auth-hero li{background:#ffffff1f;border:1px solid #ffffff33;border-radius:18px;padding:16px;font-size:14px}
+#auth-hero li b{display:block;font-size:16px;margin-top:6px}
+#auth-hero li:nth-child(even){transform:translateY(16px)}
+</style>
 </head>
 <body>
+<aside id="auth-hero"><div class="brand"><img src="icon.svg" alt="">AAMORA Social</div><h2>আমরা সবাই,<br>একসাথে।</h2><ul>
+<li>📰<b>Local news</b>Know what is happening nearby</li><li>🩸<b>Blood donors</b>Get alerts when you turn them on</li>
+<li>🏘️<b>Mohalla</b>Talk with your neighbourhood</li><li>🆘<b>Emergency numbers</b>Quick help for your country</li></ul></aside>
 <div id="app"><div class="splash"><img src="icon.svg" alt=""><b>AAMORA Social</b><i></i></div></div>
 <div id="creator-splash"><img class="lg" src="icon.svg" alt=""><div class="ap">AAMORA Social</div><div class="by">Created by</div><div class="ph">SH<img src="creator.jpg" alt="" onerror="this.remove()"></div><div class="nm">Salauddin Hossen</div></div>
 <script>try{if(sessionStorage.getItem("aamora-cs"))document.getElementById("creator-splash").remove();else{sessionStorage.setItem("aamora-cs","1");setTimeout(function(){var e=document.getElementById("creator-splash");e&&e.remove()},950)}}catch(_){}</script>
@@ -2893,7 +2916,7 @@ async function getAamoraScopeIds(scope){
  if(!country)return [];
  const countryProfiles=()=>sb.from("profiles").select("id").ilike("country",country).limit(5000);
  if(scope==="country"){const {data,error}=await countryProfiles();if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
- if(!city)return [];
+ if(!city){const region=String(place.division||"").trim();if(!region)return [];const {data,error}=await countryProfiles().ilike("region",region);if(error)throw error;return [...new Set((data||[]).map(x=>x.id).filter(Boolean))]}
  const [byCity,byLocation]=await Promise.all([
   countryProfiles().ilike("city",city),
   countryProfiles().ilike("location","%"+city+"%")
@@ -2997,7 +3020,7 @@ async function homeMain(){
  const stillHome=()=>tok===homeSeq&&document.querySelector('#nav [data-t="home"].on');
  const sharedPost=new URLSearchParams(location.search).get("post");try{aamoraFeedScope=localStorage.getItem("aamora-feed-scope-"+me.id)||"world"}catch(_){aamoraFeedScope="world"}let scopeIds=null;if(!sharedPost&&!moodFilter){try{scopeIds=await getAamoraScopeIds(aamoraFeedScope)}catch(e){console.warn("feed location filter",e);scopeIds=[]}}let mutedIds=new Set();try{const mr=await sb.from("user_mutes").select("muted_id").eq("muter_id",me.id);mutedIds=new Set((mr.data||[]).map(x=>x.muted_id))}catch(_){}
  if(!CIRCLE.size){try{CIRCLE=new Set(JSON.parse(localStorage.getItem("aamora-circle-"+me.id)||"[]"))}catch(_){}}
- const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||"")+"-"+(placeKey.upazila||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
+ const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||placeKey.division||"")+"-"+(placeKey.upazila||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
  if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c.filter(p=>p.visibility==="public"&&!mutedIds.has(p.user_id)),false)}else cachedStr=null}catch(_){cachedStr=null}}
  if(!cachedStr&&!v.querySelector(".feed-intro"))v.innerHTML=FEED_SKEL;

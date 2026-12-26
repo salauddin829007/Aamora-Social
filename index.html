@@ -2810,9 +2810,11 @@ ${su?'<p class="gnote">📍 '+esc(geoLabel()||"Location not set. You can add it 
 ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b></div>'}
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
- /* Google sign-in on every screen size. Hidden in the Android app: Google blocks sign-in inside a WebView. */
- if(!window.Capacitor?.isNativePlatform?.()){const g=document.createElement("button");g.type="button";g.className="go alt";g.id="google-login";g.textContent="Continue with Google";$("#ok").after(g);
-  g.onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)}}
+ /* Google and Facebook sign-in on every screen size. Hidden in the Android app: both block or limit sign-in inside a WebView. */
+ if(!window.Capacitor?.isNativePlatform?.()){let after=$("#ok");[["google","Google"],["facebook","Facebook"]].forEach(([p,name])=>{const g=document.createElement("button");g.type="button";g.className="go alt";g.id=p+"-login";g.textContent="Continue with "+name;after.after(g);after=g;
+  g.onclick=async()=>{let on;try{on=(await(await fetch(SUPABASE_URL+"/auth/v1/settings",{headers:{apikey:SUPABASE_ANON_KEY}})).json()).external}catch(_){}
+   if(on&&!on[p])return toast(name+" login is not switched on yet");
+   const {error}=await sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)}})}
  if(su){const fb=$("#face-check"),fs=$("#face-check-status");if(fb)fb.onclick=()=>{if(!window.AAMORAFaceVerify)return toast("Face check is loading. Please try again.");window.AAMORAFaceVerify.open(result=>{if(result&&result.passed){fs.textContent="Liveness check completed on this device · not an identity verification.";fb.textContent="✓ Liveness check completed";}else if(result&&result.cancelled){fs.textContent="Not checked · You can skip and do this later in Settings.";}})};}
 if(!su){$("#findaccount").onclick=async()=>{const identifier=$("#em").value.trim();if(!identifier)return toast("Enter your username, email or phone first");const {error}=await sb.functions.invoke("account-access",{body:{action:"recover",identifier,redirectTo:location.origin+location.pathname}});if(error)return toast("Recovery service is not deployed yet. Please contact support.");resetCodeSheet(identifier)}}
 $("#ok").onclick=async()=>{const btn=$("#ok"),identity=$("#em").value.trim(),password=$("#pw").value;
@@ -5011,7 +5013,7 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 <script src="live.js?v=moh-lang-5"></script>
 <script src="live-hub.js?v=2"></script>
 <script src="circles.js?v=2"></script>
-<script src="login-pc.js?v=4"></script>
+<script src="login-pc.js?v=5"></script>
 <script>
 /* Extras: daily quiz (5 questions) and on-phone reminders */
 (function(){

@@ -2788,8 +2788,8 @@ async function aamoraGenderGate(){try{if(!me||!sb||document.getElementById("gend
    if(err){toast(err);const a=aamoraAgeOf(v);if(a>=0&&a<AAMORA_MIN_AGE)setTimeout(out,2500);return}
    e.target.disabled=true;const {error:er}=await sb.rpc("set_my_birthdate",{b:v});
    if(er){e.target.disabled=false;toast(er.message);if(/at least/i.test(er.message))setTimeout(out,2500);return}
-   needB=false;if(needG)drawGender();else ov.remove()}};
- document.body.appendChild(ov);if(needB)drawDob();else drawGender()}catch(_){}}
+   needB=false;ov.remove()}};
+ document.body.appendChild(ov);if(needG)drawGender();else drawDob()}catch(_){}}
 async function aamoraSafetyNote(){try{if(!me||!sb)return;const k="aamora-safety-note-"+me.id;if(localStorage.getItem(k))return;const {data}=await sb.from("profile_private").select("gender").eq("user_id",me.id).maybeSingle();localStorage.setItem(k,"1");if(data&&data.gender==="female")toast("Safety settings are on: locked profile and messages from friends only. Change them in Settings → Privacy.")}catch(_){}}
 /* ---------- auth ---------- */
 function authView(mode="login"){if(!geoReady())return geoGate(()=>authView(mode));const su=mode==="signup";
@@ -3611,6 +3611,7 @@ window.__back=function(){
  ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,arm,{capture:true,passive:true}));
  window.addEventListener("popstate",e=>{
   if(e.state&&e.state.aam===1){armed=true;return}
+  if(!armed)return; /* we never added an entry: e.g. sign-in clearing the #token after Google. Do not go back. */
   armed=false;
   let handled=false;try{handled=window.__back()}catch(_){}
   if(handled){arm();return}

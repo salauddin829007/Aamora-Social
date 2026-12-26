@@ -2767,14 +2767,16 @@ async function aamoraGenderGate(){try{if(!me||!sb||document.getElementById("gend
  const {data,error}=await sb.from("profile_private").select("gender,birthdate").eq("user_id",me.id).maybeSingle();
  if(error)return;
  let needG=!(data&&data.gender),needB=!(data&&data.birthdate);
- if(!needG&&!needB)return;
+ const needU=["google","facebook"].includes(me.app_metadata?.provider)&&/^user_[0-9a-f]{8}$/.test(prof?.username||"");
+ if(!needG&&!needB&&!needU)return;
  const ov=document.createElement("div");ov.id="gender-gate";
  ov.style.cssText="position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);color:var(--ink,#111);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto";
  const bs="width:100%;padding:14px;margin:6px 0;border-radius:14px;border:1px solid var(--line,#ddd);background:var(--chip,#f3f3f3);color:inherit;font:inherit;font-weight:600";
  const wrap=h=>'<div style="max-width:380px;width:100%;text-align:center">'+h+'</div>';
  const outLink='<p style="margin-top:14px"><b id="gg-out" style="cursor:pointer;text-decoration:underline">Log out</b></p>';
  const out=async()=>{try{await sb.auth.signOut()}catch(_){}location.reload()};
- const next=()=>{if(needB)drawDob();else ov.remove()};
+ const finish=()=>{if(needU)drawName();else ov.remove()};
+ const next=()=>{if(needB)drawDob();else finish()};
  const drawGender=()=>{ov.innerHTML=wrap('<h2 style="margin-bottom:8px">Select your gender</h2><p style="margin-bottom:16px;opacity:.8">AAMORA keeps this private. It helps keep accounts safe and cannot be changed later.</p><button style="'+bs+'" data-g="male">Male</button><button style="'+bs+'" data-g="female">Female</button><button style="'+bs+'" data-g="other">Other</button>'+outLink);
   ov.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>stepG(b.dataset.g,b.textContent));
   ov.querySelector("#gg-out").onclick=out};
@@ -2788,8 +2790,16 @@ async function aamoraGenderGate(){try{if(!me||!sb||document.getElementById("gend
    if(err){toast(err);const a=aamoraAgeOf(v);if(a>=0&&a<AAMORA_MIN_AGE)setTimeout(out,2500);return}
    e.target.disabled=true;const {error:er}=await sb.rpc("set_my_birthdate",{b:v});
    if(er){e.target.disabled=false;toast(er.message);if(/at least/i.test(er.message))setTimeout(out,2500);return}
-   needB=false;ov.remove()}};
- document.body.appendChild(ov);if(needG)drawGender();else drawDob()}catch(_){}}
+   needB=false;finish()}};
+  const drawName=()=>{ov.innerHTML=wrap('<h2 style="margin-bottom:8px">Choose your name and username</h2><p style="margin-bottom:16px;opacity:.8">Username: at least 3 characters (a-z, 0-9, _ or .)</p><input id="gg-fn" placeholder="Full name" autocomplete="name" style="'+bs+'"><input id="gg-un" placeholder="Username" autocomplete="username" autocapitalize="none" style="'+bs+'"><button style="'+bs+'" id="gg-ok">Continue</button>'+outLink);
+  ov.querySelector("#gg-fn").value=prof.full_name||me.user_metadata?.full_name||"";
+  ov.querySelector("#gg-out").onclick=out;
+  ov.querySelector("#gg-ok").onclick=async e=>{const full_name=ov.querySelector("#gg-fn").value.trim(),username=ov.querySelector("#gg-un").value.trim().toLowerCase().replace(/[^a-z0-9_.]/g,"");
+   if(!full_name)return toast("Enter your full name");if(username.length<3)return toast("Username needs 3+ letters or numbers.");
+   e.target.disabled=true;const {data:row,error:er}=await sb.from("profiles").update({full_name,username}).eq("id",me.id).select("id").maybeSingle();
+   if(er||!row){e.target.disabled=false;return toast(er&&er.code==="23505"?"That username is taken. Try another.":(er&&er.message)||"Could not save. Please try again.")}
+   Object.assign(prof,{full_name,username});try{localStorage.setItem("aamora-prof-"+me.id,JSON.stringify(prof))}catch(_){}location.reload()}};
+ document.body.appendChild(ov);if(needG)drawGender();else if(needB)drawDob();else drawName()}catch(_){}}
 async function aamoraSafetyNote(){try{if(!me||!sb)return;const k="aamora-safety-note-"+me.id;if(localStorage.getItem(k))return;const {data}=await sb.from("profile_private").select("gender").eq("user_id",me.id).maybeSingle();localStorage.setItem(k,"1");if(data&&data.gender==="female")toast("Safety settings are on: locked profile and messages from friends only. Change them in Settings → Privacy.")}catch(_){}}
 /* ---------- auth ---------- */
 function authView(mode="login"){if(!geoReady())return geoGate(()=>authView(mode));const su=mode==="signup";

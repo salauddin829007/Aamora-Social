@@ -6937,5 +6937,72 @@ button:active{transform:scale(.97)}
 #app .auth button.go:not(.alt){min-height:50px;border:0!important;border-radius:14px!important;font-weight:700;color:#fff;background:linear-gradient(90deg,#12b8b0,#7c6cf2)!important;box-shadow:0 10px 28px rgba(124,108,242,.38)}
 #app .auth a,#app .auth .sw b{color:#7ee8df!important}
 </style>
+<style id="aamora-guide-style">
+#guide{position:fixed;inset:0;z-index:99990;background:#05070dcc;display:flex;align-items:center;justify-content:center;padding:16px}
+#guide .gc{width:min(400px,100%);max-height:92vh;overflow:auto;border-radius:26px;background:var(--bg);border:1px solid var(--line);box-shadow:0 24px 70px #0008;text-align:center;animation:gin .35s ease-out}
+#guide .gh{padding:26px 20px 20px;background:linear-gradient(135deg,#0f9f92,#6d4bf0 55%,#d9368b);color:#fff}
+#guide .gh i{display:block;font-size:44px;font-style:normal}#guide .gh h3{margin:8px 0 4px;color:#fff}#guide .gh p{margin:0;opacity:.92;font-size:14px}
+#guide .gb{padding:18px}#guide .gd{display:flex;gap:6px;justify-content:center;margin-bottom:16px}
+#guide .gd b{width:8px;height:8px;border-radius:9px;background:var(--line)}#guide .gd b.on{width:26px;background:#7c5cff}
+#guide .go{width:100%;border-radius:14px;display:block;text-align:center;box-sizing:border-box}
+#guide .skip{margin-top:10px;background:none;border:0;color:var(--mute);padding:8px}
+#guide .pp{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 0}#guide .pp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#guide .pp button{border:0;border-radius:20px;padding:7px 16px;background:#6d4bf0;color:#fff}#guide .pp button:disabled{background:var(--chip);color:var(--mute)}
+@keyframes gin{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+</style>
+<script id="aamora-guide">
+/* First-time guide: photo, location, follow. Each step is skipped once it is already done. */
+(function(){
+const key=()=>"aamora-guide-"+me.id;
+const load=()=>{try{return JSON.parse(localStorage.getItem(key())||"{}")}catch(_){return{}}};
+const save=v=>{try{localStorage.setItem(key(),JSON.stringify(v))}catch(_){}};
+const T=(bn,en)=>{const c=readAamoraPlace().country||me.country||"";return !c||c==="Bangladesh"?bn:en};
+let busy=false;
+async function guide(){
+  if(busy||document.getElementById("guide")||document.getElementById("gender-gate")||document.querySelector(".sheet"))return;
+  const st=load();if(st.done)return;busy=true;
+  try{
+    const f=await sb.from("follows").select("following").eq("follower",me.id).limit(3);
+    if(f.error)return;
+    const steps=[["photo",!!me.avatar_url],["place",!!(readAamoraPlace().district||me.city)],["follow",(f.data||[]).length>=3]];
+    const i=steps.findIndex(([n,ok])=>!ok&&!(st.skip||[]).includes(n));
+    if(i<0){save({...st,done:true});return}
+    await show(steps[i][0],i,st);
+  }finally{busy=false}
+}
+async function show(name,i,st){
+  const info={photo:["📸",T("আপনার ছবি দিন","Add your photo"),T("ছবি থাকলে বন্ধুরা সহজে চিনবে।","Friends can recognise you.")],
+    place:["📍",T("আপনার এলাকা বেছে নিন","Choose your area"),T("এলাকার খবর আর মানুষ পাবেন।","See local news and people.")],
+    follow:["🤝",T("কয়েকজনকে follow করুন","Follow a few people"),T("তাহলে feed ভরে উঠবে।","This fills your feed.")]}[name];
+  const o=document.createElement("div");o.id="guide";
+  o.innerHTML=`<div class="gc" role="dialog" aria-modal="true"><div class="gh"><i>${info[0]}</i><h3>${info[1]}</h3><p>${info[2]}</p></div><div class="gb"><div class="gd">${[0,1,2].map(n=>`<b class="${n===i?"on":""}"></b>`).join("")}</div><div class="act"></div><button type="button" class="skip">${T("পরে করব","Later")}</button></div></div>`;
+  document.body.appendChild(o);
+  const act=o.querySelector(".act"),next=()=>{o.remove();setTimeout(guide,150)};
+  o.querySelector(".skip").onclick=()=>{const s=load();save({...s,skip:[...(s.skip||[]),name]});next()};
+  if(name==="place"){act.innerHTML=`<button type="button" class="go" data-open-location>${T("এলাকা বেছে নিন","Choose area")}</button>`;
+    /* close so the Location screen is on top; the guide returns after it */
+    act.firstChild.addEventListener("click",()=>setTimeout(()=>o.remove(),0))}
+  if(name==="photo"){act.innerHTML=`<label class="go">${T("ছবি বেছে নিন","Choose photo")}<input type="file" accept="image/*" hidden></label>`;
+    act.querySelector("input").onchange=async e=>{let file=e.target.files[0];if(!file)return;
+      const r=await prepareMedia(file);if(r.error)return toast(r.error);file=r.file;
+      const path=`${me.id}/avatar-${Date.now()}.${(file.name.split(".").pop()||"jpg").toLowerCase()}`;
+      const up=await sb.storage.from("media").upload(path,file,{contentType:file.type});if(up.error)return toast(up.error.message);
+      const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+      const {error}=await sb.from("profiles").update({avatar_url:url}).eq("id",me.id);if(error)return toast(error.message);
+      me.avatar_url=url;toast(T("ছবি যোগ হলো ✅","Photo added ✅"));next()}}
+  if(name==="follow"){
+    const [p,f]=await Promise.all([sb.from("profiles").select("id,username,full_name,avatar_url").neq("id",me.id).limit(8),sb.from("follows").select("following").eq("follower",me.id)]);
+    const had=new Set((f.data||[]).map(x=>x.following)),list=(p.data||[]).filter(x=>x.id!==me.id&&!had.has(x.id)).slice(0,5);
+    if(p.error||!list.length){o.remove();save({...st,done:true});return}
+    act.innerHTML=list.map(x=>`<div class="pp">${av(x)}<span data-user-content>${esc(x.full_name||x.username)}</span><button type="button" data-g="${esc(x.id)}">Follow</button></div>`).join("")+`<button type="button" class="go">${T("হয়ে গেছে","Done")}</button>`;
+    act.onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.g){b.disabled=true;const {error}=await sb.from("follows").insert({following:b.dataset.g});if(error){b.disabled=false;toast(error.message)}else b.textContent="✓"}
+      else{save({...load(),done:true});o.remove()}};
+  }
+}
+/* wait for the signed-in home screen */
+const wait=setInterval(()=>{try{if(me&&me.id&&document.querySelector("#view .stories-shell")){if(load().done)clearInterval(wait);else guide()}}catch(_){}},2500);
+})();
+</script>
 </body>
 </html>

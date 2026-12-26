@@ -6797,10 +6797,24 @@ function openLocation(){
   const cur=find(countries,p.country)||p.country||"Bangladesh";
   const s=sheet(`<h3>📍 Location</h3><label>Country</label><select id="locC">${opts(countries,cur,"Select country")}</select><div id="locBox"></div><button type="button" class="go alt" id="locGps">বর্তমান location দিয়ে বসান</button><button type="button" class="go" id="locSave">Save</button><button type="button" class="go alt" id="locSkip">Not now</button><p class="mut" id="locNote"></p>`);
   const el=q=>s.querySelector(q);
+  // Suggestions for other countries; typing still works if the list cannot load.
+  async function geoLists(country){
+    const d=el("#locD"),z=el("#locZ");if(!d||!z||!country)return;
+    const get=async(path,body)=>{const r=await fetch("https://countriesnow.space/api/v0.1/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok||j.error)throw new Error("no list");return j.data};
+    const attach=(input,id,items,hint)=>{if(!input.isConnected)return;let l=s.querySelector("#"+id);if(!l){l=document.createElement("datalist");l.id=id;input.after(l)}l.innerHTML=items.map(x=>`<option value="${esc(x)}">`).join("");input.setAttribute("list",id);input.placeholder=hint};
+    d.placeholder=z.placeholder="Loading list…";
+    let states=[];
+    const cities=async()=>{const st=states.find(x=>x===d.value);if(states.length&&!st){attach(z,"locZList",[],"Choose a state first, or type");return}
+      try{const c=st?await get("countries/state/cities",{country,state:st}):await get("countries/cities",{country});if(!st||d.value===st)attach(z,"locZList",c||[],"Select or type a city")}catch(_){z.placeholder="Type your city"}};
+    try{const data=await get("countries/states",{country});states=((data&&data.states)||[]).map(x=>x.name||x);attach(d,"locDList",states,states.length?"Select or type a state":"Type your region")}catch(_){d.placeholder="Type your state"}
+    if(!d.isConnected)return;
+    d.onchange=()=>{z.value="";cities()};cities();
+  }
   function fields(pl){
     const box=el("#locBox");
+    el("#locGps").textContent=el("#locC").value==="Bangladesh"?"বর্তমান location দিয়ে বসান":"Use my current location";
     if(el("#locC").value!=="Bangladesh"){
-      box.innerHTML=`<label>State / Division</label><input id="locD" value="${esc(pl.division||"")}"><label>District / City</label><input id="locZ" value="${esc(pl.district||"")}">`;return}
+      box.innerHTML=`<label>State / Division</label><input id="locD" value="${esc(pl.division||"")}"><label>District / City</label><input id="locZ" value="${esc(pl.district||"")}">`;geoLists(el("#locC").value);return}
     let div=find(Object.keys(tree),pl.division),dist="";
     for(const d in tree){const f=find(Object.keys(tree[d]),pl.district);if(f){dist=f;div=d;break}}
     box.innerHTML=`<label>Division</label><select id="locD"></select><label>District</label><select id="locZ"></select><label>Upazila / Thana</label><select id="locU"></select>`;

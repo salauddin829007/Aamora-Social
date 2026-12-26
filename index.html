@@ -1502,6 +1502,11 @@ html body #moh-strip .moh-chips button{display:flex!important;flex-direction:col
 #moh-strip .moh-chips button:hover i{transform:translateY(-3px)}#moh-strip .moh-chips button:active i{transform:scale(.92)}
 #moh-strip .moh-chips span{font-size:11.5px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 </style>
+<style id="aamora-compact-home">
+html body #view .fest{position:relative;padding:7px 36px!important;font-size:13px;border-radius:12px!important;margin-top:4px!important;margin-bottom:8px!important}
+.fest button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:14px;padding:6px 9px}
+html body #view #mc-shortcut,html body #view:has(.stories-shell) #mc-shortcut{width:fit-content!important;display:flex!important;max-width:calc(100% - 24px)!important;min-height:0!important;margin:4px auto 6px!important;padding:6px 14px!important;font-size:12px!important;border-radius:20px!important}
+</style>
 <style id="aamora-desktop-auth">
 #auth-hero{display:none}
 @media(min-width:900px){
@@ -4056,7 +4061,10 @@ function festival(){const d=new Date(),k=(d.getMonth()+1)*100+d.getDate();
  try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",day:"numeric"}).formatToParts(d).map(x=>[x.type,x.value])),m=+p.month,n=+p.day;
  if(m===10&&n<=2)return"🌙 ঈদ মোবারক — Eid Mubarak!";if(m===12&&n>=10&&n<=12)return"🐐 ঈদ মোবারক — Eid ul-Adha Mubarak!"}catch(_){}
  return""}
-const festBanner=()=>{let f=festival();if(f==="🎄 Merry Christmas"&&window.AAMORA_I18N&&AAMORA_I18N.wanted()==="bn")f="🎄 শুভ বড়দিন";return f?`<div class="fest">${esc(f)}</div>`:""};
+const festBanner=()=>{let f=festival();if(f==="🎄 Merry Christmas"&&window.AAMORA_I18N&&AAMORA_I18N.wanted()==="bn")f="🎄 শুভ বড়দিন";return f&&!festHidden()?`<div class="fest">${esc(f)}<button type="button" data-fest-x aria-label="Close">✕</button></div>`:""};
+/* closed for today only */
+const festDay=()=>new Date().toDateString(),festHidden=()=>{try{return localStorage.getItem("aamora-fest-x")===festDay()}catch(_){return false}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fest-x]");if(!b)return;try{localStorage.setItem("aamora-fest-x",festDay())}catch(_){}b.closest(".fest").remove()});
 const queueGet=()=>{try{return JSON.parse(localStorage.getItem("aamora-q")||"[]")}catch(_){return[]}};
 async function flushQ(){if(!navigator.onLine||!me)return;const q=queueGet();if(!q.length)return;localStorage.setItem("aamora-q","[]");let ok=0;const left=[];for(const x of q){const {error}=await sb.from("posts").insert(x);error?left.push(x):ok++}if(left.length)localStorage.setItem("aamora-q",JSON.stringify(left));if(ok)toast(ok+" saved post(s) uploaded")}
 addEventListener("online",flushQ);setTimeout(flushQ,5000);

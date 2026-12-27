@@ -3031,10 +3031,13 @@ async function homeMain(){
 
  const v=$("#view"),tok=++homeSeq;
  const stillHome=()=>tok===homeSeq&&document.querySelector('#nav [data-t="home"].on');
+ /* never leave the Mohalla screen showing under Home while the feed loads */
+ if(v.querySelector(".moh,#moh-strip"))v.innerHTML=FEED_SKEL;
  const sharedPost=new URLSearchParams(location.search).get("post");try{aamoraFeedScope=localStorage.getItem("aamora-feed-scope-"+me.id)||"world"}catch(_){aamoraFeedScope="world"}let scopeIds=null;if(!sharedPost&&!moodFilter){try{scopeIds=await getAamoraScopeIds(aamoraFeedScope)}catch(e){console.warn("feed location filter",e);scopeIds=[]}}let mutedIds=new Set();try{const mr=await sb.from("user_mutes").select("muted_id").eq("muter_id",me.id);mutedIds=new Set((mr.data||[]).map(x=>x.muted_id))}catch(_){}
  if(!CIRCLE.size){try{CIRCLE=new Set(JSON.parse(localStorage.getItem("aamora-circle-"+me.id)||"[]"))}catch(_){}}
  const placeKey=readAamoraPlace(),scopeTag=aamoraFeedScope+"-"+(placeKey.country||"")+(aamoraFeedScope==="local"?"-"+(placeKey.city||placeKey.district||placeKey.division||"")+"-"+(placeKey.upazila||""):"");const ck="aamora-feed-"+me.id+"-"+scopeTag+(localStorage.getItem("aamora-hide-adult")==="1"?"-h":"");
  let cachedStr=null;
+ if(document.querySelector('#nav [data-t="mohalla"].on'))return; /* user already moved to Mohalla */
  if(!sharedPost&&!moodFilter){try{cachedStr=localStorage.getItem(ck);const c=JSON.parse(cachedStr||"null");if(Array.isArray(c)&&c.length){feedFull=c.length>=FEED_WIN;feedOff=FEED_WIN;paintFeed(v,c.filter(p=>p.visibility==="public"&&!mutedIds.has(p.user_id)),false)}else cachedStr=null}catch(_){cachedStr=null}}
  if(!cachedStr&&!v.querySelector(".feed-intro"))v.innerHTML=FEED_SKEL;
  let feedQ=sb.from("posts").select(Q).eq("archived",false).eq("visibility","public").or("media_type.is.null,media_type.neq.video");

@@ -2874,7 +2874,7 @@ navOrbInit();
 function setTop(t){const L=`<div class="brand"><img src="icon.svg" alt=""><span class="logo">AAMORA Social</span></div>`;
 $("#top").style.display=t==="reels"?"none":"";
 $("#top").innerHTML=L+(t==="me"?``:`<div class="tools">${SHOP_ON?`<button class="ib" data-a="shop" aria-label="Shop">${ic("shop")}</button>`:""}<button class="ib" data-a="explore" aria-label="Circles, challenges, ranking and gifts">✦</button><button class="ib" data-a="search" aria-label="Search">${ic("search")}</button><button class="ib" data-a="bell" aria-label="Inbox">${ic("bell")}<span class="dot" id="bd"></span></button><button class="ib" data-a="gear" aria-label="Settings">${ic("gear")}</button></div>`);paintUnread()}
-function go(t,arg){if(t==="mohalla"){window.__inner=false;chatWith=null;$("#nav").classList.remove("dark");setTop("home");Promise.resolve(window.mohallaView()).catch(e=>toast(e.message));$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));return}if(t==="reels"&&!ON.channel)t="home";if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
+function go(t,arg){if(t==="mohalla"){window.__inner=false;chatWith=null;$("#nav").classList.remove("dark");setTop("home");window.mohallaHub();$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));return}if(t==="reels"&&!ON.channel)t="home";if(me&&["home","reels","chat","me"].includes(t)){try{localStorage.setItem("aamora-last-tab-"+me.id,t)}catch(_){}}window.__inner=false;chatWith=null;$$("#nav [data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#nav").classList.toggle("dark",t==="reels");setTop(t);
 if(t==="chat"){localStorage.setItem("seen"+me.id,Date.now());unread=0;paintUnread()}
 ({home,reels,create,chat,me:()=>profile(me.id)})[t](arg)}
 function paintUnread(){const set=(s,n)=>{const e=$(s);if(e)e.textContent=n?(n>9?"9+":n):""};set("#nd",unread);set("#bd",nUnread)}
@@ -5653,7 +5653,7 @@ async function mohallaView(opts){
   <div id="mohList"></div><div id="mohMore" style="text-align:center"></div>
   <p class="moh-note">⚠️ ${M("অপরিচিত কাউকে অগ্রিম টাকা পাঠাবেন না। ৩টি পৃথক রিপোর্ট পেলে কার্ড সাময়িকভাবে লুকানো হয়; Admin যাচাই না করা পর্যন্ত তথ্যকে Verified ভাববেন না।")}</p></div>`;
  paintChips();
- q("#mohBack").onclick=()=>go("home");
+ q("#mohBack").onclick=()=>go("mohalla");
  q("#mohDonor").onclick=donorSheet;
  q("#mohNew").onclick=()=>mohallaCreate(S.kind&&KINDS[S.kind]?S.kind:"");
  let t=null;q("#mohCountry").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{S.country=e.target.value.trim();load(true)},450)};
@@ -5865,18 +5865,20 @@ if(typeof create==="function"){const _c=create;create=function(kind){
   }}catch(e){console.warn("mohalla tile",e)}}
  return r}}
 // 2) strip on Home
-function paintStrip(){
- const v=q("#view");if(!v||document.getElementById("moh-strip"))return;
- const anchor=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!anchor)return;
+/* Mohalla tab: the icon grid. The Home feed no longer shows it. */
+function paintStrip(){}
+window.mohallaHub=function(){
+ const v=q("#view");if(!v)return;notBack();
  const sec=document.createElement("section");sec.id="moh-strip";
  sec.innerHTML=`<h4><span data-user-content>${aamoraLocalLang()!=="bn"?"📍 Mohalla":M("📍 মহল্লা")}</span><button type="button" data-k="">${M("সব দেখুন ›")}</button></h4><div class="moh-chips">${[["news","📰","এলাকার খবর","Local News"],["area","👥","আমার এলাকায়","Near me"],["creators","✦","ক্রিয়েটর","Creators"],["qa","❓","প্রশ্ন","Questions"],["poll","📊","ভোট","Polls"]].map(([k,e,bn,en])=>`<button type="button" data-x="${k}" data-user-content><i>${e}</i><span>${aamoraLocalLang()!=="bn"?en:bn}</span></button>`).join("")}${Object.keys(KINDS).map(x=>`<button type="button" data-k="${x}" style="--kc:${KINDS[x].c}"><i>${KINDS[x].e}</i><span>${KINDS[x].n}</span></button>`).join("")}</div>`;
  sec.onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset.x;
   if(x==="qa"||x==="poll")return window.aamoraHub&&window.aamoraHub[x]();
   if(x==="creators")return window.aamoraCreatorsSheet&&window.aamoraCreatorsSheet();
-  if(x){const t=document.querySelector("#"+x+"-strip button");return t?t.click():toast("একটু পরে আবার চাপুন")}
+  if(x==="news")return window.aamoraOpenNews&&window.aamoraOpenNews();
+  if(x==="area")return window.aamoraOpenArea&&window.aamoraOpenArea();
   mohallaView({kind:b.dataset.k})};
- anchor.insertAdjacentElement("afterend",sec);
-}
+ v.innerHTML='<div style="padding:8px 0 96px"></div>';v.firstChild.append(sec);
+};
 let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});
 (function start(){const v=document.getElementById("app");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})(); /* observe stable #app: #view is rebuilt by start(), which silently detached the old observer */
 })();
@@ -6824,6 +6826,7 @@ async function open(){
 }
 function paint(){const v=document.getElementById("view");if(!v||document.getElementById("news-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
  const d=document.createElement("div");d.id="news-strip";d.style.margin="8px 12px";d.innerHTML='<button type="button" class="go alt" style="width:100%">📰 '+T("এলাকার খবর","Local News")+' ›</button>';d.firstChild.onclick=open;a.insertAdjacentElement("afterend",d)}
+window.aamoraOpenNews=()=>open();
 let t=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(t);t=setTimeout(paint,150)}).observe(v,{childList:true,subtree:true})})();
 })();
 </script>
@@ -6914,6 +6917,7 @@ async function openArea(){
 }
 function paintArea(){const v=document.getElementById("view");if(!v||document.getElementById("area-strip"))return;const a=v.querySelector(".stories-shell")||v.querySelector(".feed-intro");if(!a)return;
   const d=document.createElement("div");d.id="area-strip";d.style.margin="8px 12px";d.innerHTML=`<button type="button" class="go alt" style="width:100%">👥 ${T("আমার এলাকায় AAMORA","AAMORA near me")} ›</button>`;d.firstChild.onclick=openArea;a.insertAdjacentElement("afterend",d)}
+window.aamoraOpenArea=()=>openArea();
 let at=null;(function start(){const v=document.getElementById("app");if(!v)return setTimeout(start,500);new MutationObserver(()=>{clearTimeout(at);at=setTimeout(paintArea,150)}).observe(v,{childList:true,subtree:true})})();
 document.addEventListener("click",e=>{if(e.target.closest("[data-open-location]"))openLocation()});
 })();

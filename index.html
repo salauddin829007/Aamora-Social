@@ -2808,7 +2808,7 @@ function authView(mode="login"){if(!geoReady())return geoGate(()=>authView(mode)
 root.innerHTML=`<div class="auth"><img class="big" src="icon.svg" alt=""><h1 class="logo">AAMORA Social</h1><p>Connect. Share. Discover.</p>
 ${su?'<input id="fn" placeholder="Full name" autocomplete="name"><input id="un" placeholder="Username" autocomplete="username"><label class="gl" for="dob">Date of birth ('+AAMORA_MIN_AGE+'+ only)</label><input id="dob" type="date" min="1900-01-01" max="'+aamoraToday()+'" autocomplete="bday"><label class="gl" for="gender">Gender</label><select id="gender"><option value="">Select gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>':""}
 <input id="em" type="text" placeholder="${su?"Gmail address":"Username, email or phone"}" autocomplete="username"><input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="${su?"new-password":"current-password"}">
-${su?'<p class="gnote">📍 '+esc(geoLabel()||"Location not set. You can add it later in Settings.")+'</p><div class="face-signup"><button type="button" class="go alt" id="face-check" style="margin:0">◎ Verify face (optional)</button><small id="face-check-status">Not checked · You can skip and do this later in Settings.</small></div>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
+${su?'<p class="gnote">📍 '+esc(geoLabel()||"Location not set. You can add it later in Settings.")+'</p><p class="gnote">📸 Account খোলার পর একটা সেলফি দিতে হবে।</p>':""}<button class="go" id="ok">${su?"Create account":"Log in"}</button>
 ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b></div>'}
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
@@ -3330,7 +3330,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
-${me&&me.is_admin?'<button type="button" class="setting-row" data-open-verify><span class="si">🛡️</span><span class="st"><b>Verification requests</b><small>Admin review</small></span></button>':""}
+${prof&&prof.is_admin?'<button type="button" class="setting-row" data-open-verify><span class="si">🛡️</span><span class="st"><b>Verification requests</b><small>Admin review</small></span></button>':""}
 <button type="button" class="setting-row" data-open-memory><span class="si">🌅</span><span class="st"><b>Memory Lane</b><small>Your posts from this day in earlier years</small></span></button>
 <button type="button" class="setting-row" data-open-saved><span class="si">🔖</span><span class="st"><b>Saved &amp; Collections</b><small>Your saved posts in folders</small></span></button>
 <button type="button" class="setting-row" data-open-location><span class="si">📍</span><span class="st"><b>Location</b><small>Country, district, upazila</small></span></button>
@@ -6988,7 +6988,7 @@ button:active{transform:scale(.97)}
 const key=()=>"aamora-guide-"+me.id;
 const load=()=>{try{return JSON.parse(localStorage.getItem(key())||"{}")}catch(_){return{}}};
 const save=v=>{try{localStorage.setItem(key(),JSON.stringify(v))}catch(_){}};
-const T=(bn,en)=>{const c=readAamoraPlace().country||me.country||"";return !c||c==="Bangladesh"?bn:en};
+const T=(bn,en)=>{const c=readAamoraPlace().country||(prof&&prof.country)||"";return !c||c==="Bangladesh"?bn:en};
 let busy=false;
 async function guide(){
   if(busy||document.getElementById("guide")||document.getElementById("gender-gate")||document.querySelector(".sheet"))return;
@@ -6996,7 +6996,7 @@ async function guide(){
   try{
     const f=await sb.from("follows").select("following").eq("follower",me.id).limit(3);
     if(f.error)return;
-    const steps=[["photo",!!me.avatar_url],["place",!!(readAamoraPlace().district||me.city)],["follow",(f.data||[]).length>=3]];
+    const steps=[["photo",!!prof.avatar_url],["place",!!(readAamoraPlace().district||prof.city)],["follow",(f.data||[]).length>=3]];
     const i=steps.findIndex(([n,ok])=>!ok&&!(st.skip||[]).includes(n));
     if(i<0){save({...st,done:true});return}
     await show(steps[i][0],i,st);
@@ -7021,7 +7021,7 @@ async function show(name,i,st){
       const up=await sb.storage.from("media").upload(path,file,{contentType:file.type});if(up.error)return toast(up.error.message);
       const url=sb.storage.from("media").getPublicUrl(path).data.publicUrl;
       const {error}=await sb.from("profiles").update({avatar_url:url}).eq("id",me.id);if(error)return toast(error.message);
-      me.avatar_url=url;toast(T("ছবি যোগ হলো ✅","Photo added ✅"));next()}}
+      prof.avatar_url=url;toast(T("ছবি যোগ হলো ✅","Photo added ✅"));next()}}
   if(name==="follow"){
     const [p,f]=await Promise.all([sb.from("profiles").select("id,username,full_name,avatar_url").neq("id",me.id).limit(8),sb.from("follows").select("following").eq("follower",me.id)]);
     const had=new Set((f.data||[]).map(x=>x.following)),list=(p.data||[]).filter(x=>x.id!==me.id&&!had.has(x.id)).slice(0,5);
@@ -7033,7 +7033,7 @@ async function show(name,i,st){
   }
 }
 /* wait for the signed-in home screen */
-const wait=setInterval(()=>{try{if(me&&me.id&&document.querySelector("#view .stories-shell")){if(load().done)clearInterval(wait);else guide()}}catch(_){}},2500);
+const wait=setInterval(()=>{try{if(me&&me.id&&prof&&!document.getElementById("selfie-gate")&&document.querySelector("#view .stories-shell")){if(load().done)clearInterval(wait);else guide()}}catch(_){}},2500);
 })();
 </script>
 <style>.stat>span:first-child{cursor:pointer}.rxbar{height:8px;border-radius:9px;background:var(--chip);overflow:hidden}.rxbar b{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,#7c5cff)}.rxrow{display:flex;align-items:center;gap:10px;padding:6px 0}.rxrow .rxbar{flex:1}</style>
@@ -7190,7 +7190,7 @@ html:root body:not(#_x) .top .brand .logo{white-space:nowrap}
 @media(max-width:340px){html:root body:not(#_x) .top .brand .logo{font-size:13px!important}}
 </style>
 <script id="aamora-verify-admin">
-/* Admin: review blue badge requests. The selfie is deleted once a decision is made. */
+/* Admin: review blue badge requests. */
 document.addEventListener("click",async e=>{
   if(!e.target.closest("[data-open-verify]"))return;
   const s=sheet('<h3>🛡️ Verification requests</h3><div class="vr"><p class="mut">Loading…</p></div>'),box=s.querySelector(".vr");
@@ -7204,10 +7204,31 @@ document.addEventListener("click",async e=>{
     d.querySelectorAll("[data-v]").forEach(b=>b.onclick=async()=>{b.disabled=true;
       const r=await sb.rpc("admin_review_verification_request",{p_request_id:x.id,p_status:b.dataset.v});
       if(r.error){b.disabled=false;return toast(r.error.message)}
-      const del=await sb.storage.from("selfies").remove([path]);toast(del.error?"Saved, but the selfie was not deleted":"Saved ✅");d.remove()});
+      toast("Saved ✅");d.remove()});
     box.appendChild(d);
   }
 });
+</script>
+<script id="aamora-signup-selfie">
+/* Accounts created from 27 Dec 2026 give one selfie. It is stored privately; nothing is matched. */
+(function(){
+const SINCE=Date.parse("2026-12-27T00:00:00Z");
+const toJpeg=async f=>{const im=await createImageBitmap(f),k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",.82))};
+function ask(){
+  const o=document.createElement("div");o.id="selfie-gate";o.style.cssText="position:fixed;inset:0;z-index:100000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center";
+  o.innerHTML='<div style="max-width:360px;width:100%"><div style="font-size:52px">📸</div><h3>একটা সেলফি দিন</h3><p class="mut">Account চালু করতে লাগবে। শুধু আপনি আর AAMORA admin দেখতে পারবে। <a href="privacy.html" target="_blank">Privacy</a></p><label class="go" style="display:block">সেলফি তুলুন<input type="file" accept="image/*" capture="user" hidden></label><button type="button" class="go alt">Log out</button></div>';
+  document.body.appendChild(o);
+  o.querySelector("button").onclick=async()=>{await sb.auth.signOut();location.reload()};
+  o.querySelector("input").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    let jpg;try{jpg=await toJpeg(f)}catch(_){}if(!jpg)return toast("এই ছবি পড়া যায়নি");
+    const {error}=await sb.storage.from("selfies").upload(me.id+"/selfie.jpg",jpg,{contentType:"image/jpeg",upsert:true});
+    if(error)return toast(error.message);o.remove();toast("ধন্যবাদ ✅")};
+}
+const wait=setInterval(async()=>{let ready=false;try{ready=!!(me&&me.id&&me.created_at)}catch(_){}if(!ready)return;clearInterval(wait);
+  if(!(Date.parse(me.created_at)>=SINCE))return;
+  const {data,error}=await sb.storage.from("selfies").list(me.id);
+  if(!error&&!(data||[]).some(x=>x.name==="selfie.jpg"))ask()},1500);
+})();
 </script>
 </body>
 </html>

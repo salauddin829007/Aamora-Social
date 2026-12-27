@@ -12,7 +12,7 @@ padding:calc(18px + env(safe-area-inset-top,0px)) 14px calc(8px + env(safe-area-
 #mb .hd{display:flex;justify-content:center;align-items:center;gap:12px}#mb .hd img{width:56px;border-radius:14px}#mb .hd b{font-size:26px;display:block}#mb .hd em{font-style:normal;color:#b07cff}
 #mb .art{display:block;width:74%;max-height:24vh;object-fit:contain;margin:6px auto}
 #mb h2{margin:0;font-size:25px;color:#fff}#mb h2 span{color:#25e6ff}#mb p{margin:4px 0 12px;color:#fff}
-#mb .card{padding:16px 16px 12px;border-radius:26px;border:1px solid #a98bff88;background:linear-gradient(160deg,#5a2fc0aa,#1a0a78cc 55%,#2a22b0aa);box-shadow:0 0 24px #6c5cff55}
+#app#app #mb .card{color:#fff!important;margin:0;padding:16px 16px 12px;border-radius:26px;border:1px solid #a98bff88;background:linear-gradient(160deg,#5a2fc0aa,#1a0a78cc 55%,#2a22b0aa);box-shadow:0 0 24px #6c5cff55}
 #mb h3{margin:0;font-size:22px;color:#fff}
 #mb .f{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;margin-bottom:10px;border-radius:24px;border:1px solid #ffffff44;background:#ffffff14}
 #app#app #mb .f input{flex:1;min-width:0;width:auto!important;height:44px;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#fff!important;font-size:16px!important}

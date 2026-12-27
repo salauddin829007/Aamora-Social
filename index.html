@@ -3330,6 +3330,7 @@ const s=sheet(`<section class="control-hero"><span class="control-kicker">AAMORA
 <button class="setting-row" id="emergency-numbers"><span class="si" style="color:#e34b60">🆘</span><span class="st"><b>Emergency numbers</b><small>Verified helplines for your country · Tap to call</small></span><span class="arr">›</span></button>
 </div>
 <div class="setting-group"><h4>Preferences</h4>
+${me&&me.is_admin?'<button type="button" class="setting-row" data-open-verify><span class="si">🛡️</span><span class="st"><b>Verification requests</b><small>Admin review</small></span></button>':""}
 <button type="button" class="setting-row" data-open-memory><span class="si">🌅</span><span class="st"><b>Memory Lane</b><small>Your posts from this day in earlier years</small></span></button>
 <button type="button" class="setting-row" data-open-saved><span class="si">🔖</span><span class="st"><b>Saved &amp; Collections</b><small>Your saved posts in folders</small></span></button>
 <button type="button" class="setting-row" data-open-location><span class="si">📍</span><span class="st"><b>Location</b><small>Country, district, upazila</small></span></button>
@@ -4708,8 +4709,12 @@ async function verifySheet(){
   const {data,error}=await sb.from("verification_requests").select("status,created_at").eq("user_id",uid()).order("created_at",{ascending:false}).limit(1);
   if(error){body.innerHTML='<p class="mut">This needs the new database update (update7.sql).</p>';return}
   if(data&&data[0]&&data[0].status==="pending"){body.innerHTML='<p>⏳ Your request is pending review.</p>';return}
-  body.innerHTML=`<p class="setting-note">Tell us who you are (creator, business, public figure…). We review real identity and activity before giving the blue tick.</p><textarea id="vfnote" maxlength="500" rows="4" placeholder="About you / links" style="${IN}"></textarea><button class="go" id="vfsend">Send request</button>`;
-  body.querySelector("#vfsend").onclick=async()=>{const r=await sb.from("verification_requests").insert({note:body.querySelector("#vfnote").value.trim()||null});
+  body.innerHTML=`<p class="setting-note">Tell us who you are (creator, business, public figure…). We review real identity and activity before giving the blue tick.</p><textarea id="vfnote" maxlength="500" rows="4" placeholder="About you / links" style="${IN}"></textarea><label class="setting-note">📸 সেলফি দিন (শুধু review-এর জন্য, পরে মুছে ফেলা হবে)<input type="file" id="vfselfie" accept="image/*" capture="user"></label><button class="go" id="vfsend">Send request</button>`;
+  body.querySelector("#vfsend").onclick=async()=>{const f=body.querySelector("#vfselfie").files[0];if(!f)return say("আগে একটা সেলফি দিন");
+    /* re-encode: small JPEG with no camera or location data */
+    let jpg;try{const im=await createImageBitmap(f),k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);jpg=await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}catch(_){}
+    if(!jpg)return say("এই ছবি পড়া যায়নি");
+    const up=await sb.storage.from("selfies").upload(uid()+"/selfie.jpg",jpg,{contentType:"image/jpeg",upsert:true});if(up.error)return say(up.error.message);const r=await sb.from("verification_requests").insert({note:body.querySelector("#vfnote").value.trim()||null});
     if(r.error)return say(r.error.code==="23505"?"Request already pending":r.error.message);say("Request sent");verifySheet()};
 }
 
@@ -7184,5 +7189,25 @@ html:root body:not(#_x) .top .brand .logo{white-space:nowrap}
 @media(max-width:460px){html:root body:not(#_x) .top{gap:6px!important;padding-left:10px!important;padding-right:8px!important}html:root body:not(#_x) .top .brand{gap:6px!important;min-width:0}html:root body:not(#_x) .top .brand img{width:26px!important;height:26px!important}html:root body:not(#_x) .top .brand .logo{font-size:14.5px!important;letter-spacing:0!important}html:root body:not(#_x) .top .tools{gap:3px!important}html:root body:not(#_x) .top .tools .ib{width:33px!important;height:33px!important;min-width:33px!important;padding:0!important}}
 @media(max-width:340px){html:root body:not(#_x) .top .brand .logo{font-size:13px!important}}
 </style>
+<script id="aamora-verify-admin">
+/* Admin: review blue badge requests. The selfie is deleted once a decision is made. */
+document.addEventListener("click",async e=>{
+  if(!e.target.closest("[data-open-verify]"))return;
+  const s=sheet('<h3>🛡️ Verification requests</h3><div class="vr"><p class="mut">Loading…</p></div>'),box=s.querySelector(".vr");
+  const {data,error}=await sb.rpc("admin_verification_requests");
+  if(error)return void(box.textContent=error.message);
+  const list=(data||[]).filter(x=>x.status==="pending");
+  box.innerHTML=list.length?"":'<p class="mut">No pending requests.</p>';
+  for(const x of list){
+    const path=x.user_id+"/selfie.jpg",link=await sb.storage.from("selfies").createSignedUrl(path,300),d=document.createElement("div");d.className="setting-group";
+    d.innerHTML=`<h4 data-user-content>${esc(x.full_name||x.username||"User")} · @${esc(x.username||"")}</h4><p data-user-content>${esc(x.note||"")}</p>${link.data?`<img src="${esc(link.data.signedUrl)}" alt="Selfie" style="max-width:100%;border-radius:12px">`:'<p class="mut">No selfie</p>'}<button type="button" class="go" data-v="approved">Approve</button><button type="button" class="go alt" data-v="rejected">Reject</button>`;
+    d.querySelectorAll("[data-v]").forEach(b=>b.onclick=async()=>{b.disabled=true;
+      const r=await sb.rpc("admin_review_verification_request",{p_request_id:x.id,p_status:b.dataset.v});
+      if(r.error){b.disabled=false;return toast(r.error.message)}
+      const del=await sb.storage.from("selfies").remove([path]);toast(del.error?"Saved, but the selfie was not deleted":"Saved ✅");d.remove()});
+    box.appendChild(d);
+  }
+});
+</script>
 </body>
 </html>

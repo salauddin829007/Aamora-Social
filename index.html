@@ -4752,7 +4752,7 @@ async function feedScopeTrending(){
   const result=q?await q:{data:[],error:null};if(result.error)throw result.error;
   const counts=new Map();(result.data||[]).forEach(p=>{for(const tag of new Set((String(p.caption||"").toLowerCase().match(/#[\p{L}\p{N}_]+/gu))||[]))counts.set(tag,(counts.get(tag)||0)+1)});
   const tags=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),row=wrap.querySelector(".trow");
-  if(!tags.length){wrap.remove();return}
+  if(!tags.length){row.innerHTML='<span class="mut">'+esc(aamoraT("এই সপ্তাহে কোনো ট্রেন্ডিং হ্যাশট্যাগ নেই। পোস্টে #হ্যাশট্যাগ দিন।","No trending hashtags this week. Add a #hashtag to your post."))+'</span>';return}
   row.innerHTML=tags.map(([tag,n])=>'<button type="button" class="tchip" data-feed-tag="'+esc(tag)+'">'+esc(tag)+' <small>'+n+'</small></button>').join("");
   row.querySelectorAll("[data-feed-tag]").forEach(btn=>btn.onclick=()=>{searchSheet();setTimeout(()=>{const input=document.querySelector(".sheet #sq"),tab=document.querySelector('.sheet [data-sk="tags"]');if(tab)tab.click();if(input){input.value=btn.dataset.feedTag.replace(/^#/,"");input.dispatchEvent(new Event("input",{bubbles:true}))}},40)});
  }catch(e){console.warn("feed trends",e);wrap.remove()}

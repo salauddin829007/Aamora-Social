@@ -5877,7 +5877,13 @@ window.mohallaHub=function(){
   if(x==="news")return window.aamoraOpenNews&&window.aamoraOpenNews();
   if(x==="area")return window.aamoraOpenArea&&window.aamoraOpenArea();
   mohallaView({kind:b.dataset.k})};
- v.innerHTML='<div style="padding:8px 0 96px"></div>';v.firstChild.append(sec);
+ v.innerHTML='<div style="padding-top:8px"></div><div class="moh"><h3 style="margin:14px 0 8px">'+(aamoraLocalLang()!=="bn"?"All posts":"সব পোস্ট")+'</h3><div id="mohList"></div><div id="mohMore" style="text-align:center"></div></div>';v.firstChild.append(sec);
+ /* every category, newest first, below the icons */
+ const saved=(()=>{try{return JSON.parse(localStorage.getItem("aamora-world-place")||"{}")}catch(_){return {}}})(),sc=typeof aamoraFeedScope!=="undefined"?aamoraFeedScope:"world";
+ Object.assign(S,{kind:"",country:sc==="world"?"":saved.country||"",dist:sc==="local"?saved.district||"":"",area:"",bg:"",mine:false,text:"",max:"",page:0,shown:0});
+ q("#mohList").onclick=onAct;
+ q("#mohMore").onclick=e=>{if(e.target.closest("button")){S.page++;load(false)}};
+ load(true);
 };
 let ot=null;const ob=new MutationObserver(()=>{clearTimeout(ot);ot=setTimeout(paintStrip,150)});
 (function start(){const v=document.getElementById("app");if(v)ob.observe(v,{childList:true,subtree:true});else setTimeout(start,500)})(); /* observe stable #app: #view is rebuilt by start(), which silently detached the old observer */

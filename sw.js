@@ -1,6 +1,6 @@
 // AAMORA Social service worker: opens instantly and keeps working on a weak connection.
 // Change VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION="v258";
+const VERSION="v259";
 const SHELL="aamora-shell-"+VERSION, MEDIA="aamora-media";
 const FILES=["./","index.html","supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","favicon.ico","favicon-32.png","apple-touch-icon.png","creator.jpg","live.js","live-hub.js","circles.js","login-pc.js","login-mobile.js","post-assist.js","login-art.webp","login-city.webp","face-verify.js","privacy.html","terms.html","i18n-ar.js","i18n-bn.js","i18n-de.js","i18n-en.js","i18n-es.js","i18n-fr.js","i18n-hi.js","i18n-id.js","i18n-ja.js","i18n-pt.js","i18n-ru.js","i18n-tr.js","i18n-ur.js","i18n-zh.js"];
 
@@ -32,9 +32,13 @@ self.addEventListener("fetch",e=>{
 
   // the app page itself: always try the newest copy first (4 seconds), use the saved copy only when offline
   if(r.mode==="navigate"||u.pathname.endsWith("/")||u.pathname.endsWith("index.html")){
+    // wait 1.5 seconds for the newest copy, then open the saved one; a late reply still updates the saved copy
+    const net=fetch(r.url,{cache:"no-cache"}).then(async res=>{if(res.ok)await (await caches.open(SHELL)).put(r,res.clone());return res});
+    e.waitUntil(net.catch(()=>{}));
     e.respondWith((async()=>{const c=await caches.open(SHELL);
-      try{const res=await Promise.race([fetch(r.url,{cache:"no-cache"}),new Promise((_,no)=>setTimeout(no,4000))]);if(res&&res.ok){c.put(r,res.clone());return res}return (await c.match(r,{ignoreSearch:true}))||res}
-      catch(_){return (await c.match(r,{ignoreSearch:true}))||Response.error()}})());
+      const res=await Promise.race([net,new Promise(ok=>setTimeout(ok,1500))]).catch(()=>null);
+      if(res&&res.ok)return res;
+      return (await c.match(r,{ignoreSearch:true}))||res||net.catch(()=>Response.error())})());
     return}
   // app files: show the saved copy at once, refresh it in the background
   e.respondWith(caches.open(SHELL).then(async c=>{

@@ -2813,7 +2813,7 @@ ${su?"":'<div class="sw"><b id="findaccount">Find account / Forgot password?</b>
 <div class="sw">${su?'Already have an account? <b id="sw">Log in</b>':'New here? <b id="sw">Create account</b>'}</div></div>`;
 $("#sw").onclick=()=>authView(su?"login":"signup");
  /* Google and Facebook sign-in on every screen size. Hidden in the Android app: both block or limit sign-in inside a WebView. */
- if(!window.Capacitor?.isNativePlatform?.()){let after=$("#ok");[["google","Google"],["facebook","Facebook"]].forEach(([p,name])=>{const g=document.createElement("button");g.type="button";g.className="go alt";g.id=p+"-login";g.textContent="Continue with "+name;after.after(g);after=g;
+ if(!window.Capacitor?.isNativePlatform?.()){let after=$("#ok");[["google","Google"]].forEach(([p,name])=>{const g=document.createElement("button");g.type="button";g.className="go alt";g.id=p+"-login";g.textContent="Continue with "+name;after.after(g);after=g;
   g.onclick=async()=>{let on;try{on=(await(await fetch(SUPABASE_URL+"/auth/v1/settings",{headers:{apikey:SUPABASE_ANON_KEY}})).json()).external}catch(_){}
    if(on&&!on[p])return toast(name+" login is not switched on yet");
    const {error}=await sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)}})}
@@ -5023,8 +5023,8 @@ const boot=setInterval(()=>{if(uid()){clearInterval(boot);startLive()}},1000);
 <script src="live.js?v=moh-lang-5"></script>
 <script src="live-hub.js?v=2"></script>
 <script src="circles.js?v=2"></script>
-<script src="login-pc.js?v=5"></script>
-<script src="login-mobile.js?v=2"></script>
+<script src="login-pc.js?v=6"></script>
+<script src="login-mobile.js?v=3"></script>
 <script src="post-assist.js?v=1"></script>
 <script>
 /* Extras: daily quiz (5 questions) and on-phone reminders */

@@ -34,7 +34,7 @@ function apply(){
   const a=document.querySelector("#app .auth");
   if(!a||a.classList.contains("mb")||a.classList.contains("pc")||!mq.matches||!a.querySelector("#findaccount"))return;
   const $=s=>a.querySelector(s),em=$("#em"),pw=$("#pw"),ok=$("#ok"),fp=$("#findaccount"),sw=$("#sw");
-  const social=[["google",G,"Google","background:#fff!important;color:#17142b!important"],["facebook",F,"Facebook","background:#1c62ff!important;color:#fff!important"]].map(x=>[$("#"+x[0]+"-login"),...x.slice(1)]).filter(x=>x[0]);
+  const social=[["google",G,"Google","background:#fff!important;color:#17142b!important"]].map(x=>[$("#"+x[0]+"-login"),...x.slice(1)]).filter(x=>x[0]);
   const m=document.createElement("div");m.id="mb";
   m.innerHTML=`<div class="hd"><img src="icon.svg" alt=""><div><b>AAMORA <em>Social</em></b>Connect • Share • Discover</div></div>
 <img class="art" src="login-art.webp" alt=""><h2>আমরা সবাই, <span>একসাথে</span></h2><p>ঘনিষ্ঠ হোন, শেয়ার করুন, নতুন কিছু আবিষ্কার করুন…</p>

@@ -79,7 +79,7 @@ ${feat(84,584,"📰","Local News","Know what is happening\nnearby")}${feat(499,5
 <div class="a" style="left:1303px;top:556px;width:2px;height:28px;background:#ffffff55"></div>
 <div class="a c" style="${at(978,605,18)}">——————— &nbsp;<span data-t="or"></span>&nbsp; ———————</div>
 ${soc("google","Google",658,"background:#f5f6ff;color:#14122b",'<b style="color:#4285f4;font-size:30px">G</b>')}
-${soc("facebook","Facebook",732,"background:#0a5cf5;color:#fff",'<b style="background:#fff;color:#0a5cf5;width:32px;height:32px;border-radius:50%;text-align:center;font-size:28px;line-height:36px">f</b>')}
+
 <div class="a c" style="${at(978,843,18)}">🛡️ <span data-t="priv"></span></div>
 <select class="lang" aria-label="Language"><option value="en">🌐 English</option><option value="bn">🌐 বাংলা</option></select>`;
   const fields=st.querySelectorAll(".field");fields[0].appendChild(em);fields[1].appendChild(pw);
